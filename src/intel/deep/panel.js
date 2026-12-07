@@ -2,11 +2,12 @@
 // with pan/zoom in lat/lon, a side column, a footer. Engines draw into it through draw(ctx, proj, dpr, now).
 import '../intel.css';
 import './deep.css';
+import { $t } from '../../i18n/index.js';
 const D2R = Math.PI / 180;
 
 export function theatre({ tag, title, cls = '', segs = null, seg = null, onSeg, view, side = '', onClose, draw, onPick }) {
   const el = document.createElement('div'); el.className = `smt-panel dp ${cls}`;
-  el.innerHTML = `<header><span class="smt-tag">${tag}</span><b>${title}</b>${segs ? `<div class="smt-seg">${segs.map(([k, l]) => `<button data-w="${k}" class="${k === seg ? 'on' : ''}">${l}</button>`).join('')}</div>` : '<span style="margin-left:auto"></span>'}<button class="smt-x" aria-label="Fechar">✕</button></header>
+  el.innerHTML = $t`<header><span class="smt-tag">${tag}</span><b>${title}</b>${segs ? `<div class="smt-seg">${segs.map(([k, l]) => `<button data-w="${k}" class="${k === seg ? 'on' : ''}">${l}</button>`).join('')}</div>` : '<span style="margin-left:auto"></span>'}<button class="smt-x" aria-label="Close">✕</button></header>
     <div class="gn-body"><canvas></canvas><aside>${side}</aside></div><footer></footer>`;
   document.body.appendChild(el);
   const cv = el.querySelector('canvas'), ctx = cv.getContext('2d'), aside = el.querySelector('aside'), foot = el.querySelector('footer');

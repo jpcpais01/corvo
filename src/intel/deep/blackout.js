@@ -12,6 +12,7 @@ import { registerLayer, geo } from '../../layers/registry.js';
 import { createOverlay } from '../../layers/overlay.js';
 import { theatre } from './panel.js';
 import { report, esc, kmBetween } from './bus.js';
+import { $t } from '../../i18n/index.js';
 
 const BB = { s: 38.55, n: 38.95, w: -9.5, e: -9.0 };
 const DNB = { z: 7, r: 22, c: 75, deg: 2.25, lat0: 40.5, lon0: -11.25 }, CSK = { z: 6, r: 11, c: 37, deg: 4.5, lat0: 40.5, lon0: -13.5 };
@@ -82,8 +83,8 @@ export function initBlackout({ invalidate = () => {}, marks }) {
       const nights = [];
       for (let k = 0; k <= 30; k++) for (const [sat] of SATS) nights.push([sat, day(k)]);
       const got = [];
-      for (let i = 0; i < nights.length; i += 6) { const part = await Promise.all(nights.slice(i, i + 6).map(([s, d]) => night(s, d).then((n) => (n ? { sat: s, date: d, ...n } : null)))); got.push(...part.filter(Boolean)); if (panel) paintSide(`a ler noites do VIIRS… ${Math.min(nights.length, i + 6)}/${nights.length}`); }
-      if (!got.length) throw new Error('GIBS sem imagens VIIRS para a região');
+      for (let i = 0; i < nights.length; i += 6) { const part = await Promise.all(nights.slice(i, i + 6).map(([s, d]) => night(s, d).then((n) => (n ? { sat: s, date: d, ...n } : null)))); got.push(...part.filter(Boolean)); if (panel) paintSide($t`reading VIIRS nights… ${Math.min(nights.length, i + 6)}/${nights.length}`); }
+      if (!got.length) throw new Error($t('GIBS has no VIIRS images for the region'));
       const clearFrac = (n) => { let c = 0, v = 0; for (let k = 0; k < W * H; k++) { if (n.g[k] === 1) continue; v++; if (n.c[k] !== 255 && n.c[k] >= 85) c++; } return v ? c / v : 0; };
       // last night = most recent date with data; both passes of that night (NOAA-20 and NOAA-21, ~50 min apart) are
       // judged separately and a dark patch must show in every clear pass of the night to count as confirmed
@@ -149,21 +150,21 @@ export function initBlackout({ invalidate = () => {}, marks }) {
         else if (r > 0) { const a = Math.min(1, Math.sqrt(r / 38)); ov.data[o] = 255; ov.data[o + 1] = 190; ov.data[o + 2] = 90; ov.data[o + 3] = Math.round(a * 150); }
       }
       ov.upload();
-      report('blackout', patches.filter((p) => p.f < 0).map((p) => ({ id: `bo:${st.last.date}:${p.parish}:${Math.round(p.lat * 100)}`, sev: p.planned || !p.confirmed ? 0 : 1, kind: 'APAGÃO', title: `${p.planned ? 'Corte programado visível do espaço' : 'Zona às escuras vista do espaço'} · ${p.area.toFixed(1)} km²`, where: `${p.parish || ''} · ${Math.round((p.now / Math.max(0.1, p.base)) * 100)} % do brilho normal · ${st.last.sat.replace('NOAA', 'NOAA-')} ${st.last.date}${p.planned ? ' · E-Redes: trabalhos programados' : ''}${p.confirmed ? ' · confirmado pelas 2 passagens' : ' · 1 passagem só'}`, lat: p.lat, lon: p.lon, t: Date.parse(st.last.date + 'T02:00:00Z') / 1000, layer: 'apagoes' })));
+      report('blackout', patches.filter((p) => p.f < 0).map((p) => ({ id: `bo:${st.last.date}:${p.parish}:${Math.round(p.lat * 100)}`, sev: p.planned || !p.confirmed ? 0 : 1, kind: $t('BLACKOUT'), title: `${p.planned ? $t('Planned cut visible from space') : $t('Dark area seen from space')} · ${p.area.toFixed(1)} km²`, where: $t`${p.parish || ''} · ${Math.round((p.now / Math.max(0.1, p.base)) * 100)} % of normal brightness · ${st.last.sat.replace('NOAA', 'NOAA-')} ${st.last.date}${p.planned ? $t(' · E-Redes: planned works') : ''}${p.confirmed ? $t(' · confirmed by both passes') : $t(' · 1 pass only')}`, lat: p.lat, lon: p.lon, t: Date.parse(st.last.date + 'T02:00:00Z') / 1000, layer: 'apagoes' })));
     } catch (e) { err = String(e.message || e); }
     busy = false; paintSide(); if (on) { ov.show(me, { k: 0.85, mode: 1 }); invalidate(); }
   }
   function paintSide(msg) {
     if (!panel) return;
-    if (!st) { panel.aside.innerHTML = `<p class="muted">${esc(msg || err || 'a ler as noites do VIIRS…')}</p>`; return; }
+    if (!st) { panel.aside.innerHTML = `<p class="muted">${esc(msg || err || $t('reading the VIIRS nights…'))}</p>`; return; }
     const dark = st.patches.filter((p) => p.f < 0), bright = st.patches.filter((p) => p.f > 0);
     const nextDnb = (window.__orbits?.passes || []).find((p) => p.s.kind === 'dnb' && p.a > Date.now() && p.ok);
-    panel.aside.innerHTML = `<div class="gn-stats"><div><b class="${dark.some((p) => !p.planned) ? 'amb' : ''}">${dark.length}</b><span>zonas às escuras</span></div><div><b>${bright.length}</b><span>clarões</span></div><div><b>${Math.round(st.clear * 100)}%</b><span>céu limpo na passagem</span></div></div>`
-      + `<p class="orb-next">Última noite: <b>${st.last.sat.replace('NOAA', 'NOAA-')} · ${st.last.date}</b> contra a mediana de ${st.baseN} passagens limpas com luar semelhante (lua ${Math.round(st.moon * 100)} %)${st.passes.length > 1 ? `, confirmado com ${st.passes.map((x) => x.replace('NOAA', 'NOAA-')).join(' + ')}` : ''}.${nextDnb ? ` Próxima passagem noturna: ${nextDnb.name} às ${new Date(nextDnb.a).toLocaleTimeString('pt-PT', { timeZone: 'Europe/Lisbon', hour: '2-digit', minute: '2-digit' })}.` : ''}</p>`
-      + (st.patches.length ? `<div class="dp-list">${st.patches.map((p, i) => `<button data-i="${i}" class="${sel === i ? 'sel' : ''}"><i style="background:${p.f < 0 ? '#ff3b3b' : '#7FE7FF'}"></i><span><b>${p.f < 0 ? (p.planned ? 'Corte programado' : 'Às escuras') : 'Clarão'} · ${esc(p.parish || '')}</b><small>${p.area.toFixed(1)} km² · ${p.base.toFixed(1)} → ${p.now.toFixed(1)} nW/cm²/sr</small></span><em>${Math.round((p.now / Math.max(0.1, p.base)) * 100)}%</em></button>`).join('')}</div>`
-        : '<p class="muted">Nenhuma zona iluminada às escuras (nem clarões) na última passagem com céu limpo. A cidade tem o brilho habitual.</p>')
-      + `<div class="gn-legend"><i style="background:#ffbe5a"></i>luzes na última noite <i style="background:#ff2828"></i>&lt; 35 % do normal <i style="background:#7FE7FF"></i>&gt; ×3</div>`;
-    panel.foot.textContent = `NASA GIBS · VIIRS DNB (NOAA-20/21, 500 m) + máscara de céu limpo · ${st.nights} noites em cache · E-Redes trabalhos programados · nuvens finas podem escurecer: confirmar com a próxima passagem`;
+    panel.aside.innerHTML = $t`<div class="gn-stats"><div><b class="${dark.some((p) => !p.planned) ? 'amb' : ''}">${dark.length}</b><span>dark areas</span></div><div><b>${bright.length}</b><span>flares</span></div><div><b>${Math.round(st.clear * 100)}%</b><span>clear sky on the pass</span></div></div>`
+      + $t`<p class="orb-next">Last night: <b>${st.last.sat.replace('NOAA', 'NOAA-')} · ${st.last.date}</b> against the median of ${st.baseN} clear passes with similar moonlight (moon ${Math.round(st.moon * 100)} %)${st.passes.length > 1 ? $t`, confirmed with ${st.passes.map((x) => x.replace('NOAA', 'NOAA-')).join(' + ')}` : ''}.${nextDnb ? $t` Next night pass: ${nextDnb.name} at ${new Date(nextDnb.a).toLocaleTimeString('pt-PT', { timeZone: 'Europe/Lisbon', hour: '2-digit', minute: '2-digit' })}.` : ''}</p>`
+      + (st.patches.length ? `<div class="dp-list">${st.patches.map((p, i) => `<button data-i="${i}" class="${sel === i ? 'sel' : ''}"><i style="background:${p.f < 0 ? '#ff3b3b' : '#7FE7FF'}"></i><span><b>${p.f < 0 ? (p.planned ? $t('Planned cut') : $t('Dark')) : $t('Flare')} · ${esc(p.parish || '')}</b><small>${p.area.toFixed(1)} km² · ${p.base.toFixed(1)} → ${p.now.toFixed(1)} nW/cm²/sr</small></span><em>${Math.round((p.now / Math.max(0.1, p.base)) * 100)}%</em></button>`).join('')}</div>`
+        : $t('<p class="muted">No lit area went dark (and no flares) on the last clear-sky pass. The city has its usual brightness.</p>'))
+      + $t`<div class="gn-legend"><i style="background:#ffbe5a"></i>lights last night <i style="background:#ff2828"></i>&lt; 35 % of normal <i style="background:#7FE7FF"></i>&gt; ×3</div>`;
+    panel.foot.textContent = $t`NASA GIBS · VIIRS DNB (NOAA-20/21, 500 m) + clear-sky mask · ${st.nights} nights cached · E-Redes planned works · thin cloud can darken: confirm with the next pass`;
     panel.aside.querySelectorAll('[data-i]').forEach((b) => (b.onclick = () => { sel = +b.dataset.i; const p = st.patches[sel]; Object.assign(panel.view, { cx: p.lon, cy: p.lat, k: 4 }); const [x, y] = geo.toLocal(p.lat, p.lon); marks?.flyTo?.(x, y, 4000, { orbit: true }); paintSide(); }));
   }
   function drawMap(ctx, proj, dpr) {
@@ -179,15 +180,15 @@ export function initBlackout({ invalidate = () => {}, marks }) {
   setTimeout(() => { run(); setInterval(run, 3 * 3600e3); }, 20000);
 
   const handle = registerLayer({
-    id: 'apagoes', label: 'Apagões (do espaço)', group: 'intel',
+    id: 'apagoes', label: $t('Blackouts (from space)'), group: 'intel',
     icon: '<circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><path d="M4 20 20 4"/>',
-    status: () => (st ? `${st.patches.filter((p) => p.f < 0).length} zonas às escuras · ${st.last.date}` : busy ? 'a ler o VIIRS…' : err),
+    status: () => (st ? $t`${st.patches.filter((p) => p.f < 0).length} dark areas · ${st.last.date}` : busy ? 'a ler o VIIRS…' : err),
     about: 'Night-light blackouts from space: VIIRS Day/Night Band (NOAA-20/21, 500 m, nightly ~01:30–02:30, ~3 h latency, NASA GIBS) decoded to radiance, last night vs the median of ~30 clear nights per pixel, cloud-masked; lit areas below 35 % = blackout candidates (matched against E-Redes planned works), brightenings ×3 flagged. Lisbon, Almada, Oeiras, Amadora, Loures.',
     ask: [{ name: 'blackouts_space', label: ['Apagões vistos do espaço', 'Blackouts from space'], description: 'Areas around Lisbon that were dark (or unusually bright) on the last VIIRS night pass compared with their normal, with area, brightness vs normal, parish, whether a planned E-Redes cut explains it, and the satellite/date.',
       input_schema: { type: 'object', properties: {} }, run: async () => { if (!st) await run(); return st ? { night: st.last.date, satellite: st.last.sat, clear_sky_share: +st.clear.toFixed(2), baseline_nights: st.baseN, patches: st.patches.map((p) => ({ kind: p.f < 0 ? 'dark' : 'bright', parish: p.parish, area_km2: +p.area.toFixed(2), brightness_vs_normal: +(p.now / Math.max(0.1, p.base)).toFixed(2), planned_cut: !!p.planned, lat: +p.lat.toFixed(4), lon: +p.lon.toFixed(4) })), source: 'NASA GIBS VIIRS DNB + clear-sky; E-Redes open data' } : { error: err || 'sem dados' }; } }],
     set(v) {
       on = v;
-      if (v) { panel = theatre({ tag: 'CORVO · APAGÕES', title: 'A cidade vista de noite, do espaço', cls: 'blk', view: { cx: -9.22, cy: 38.75, span: 0.5 }, onClose: () => handle.setOn(false), draw: drawMap }); if (st) { paintSide(); ov.show(me, { k: 0.85, mode: 1 }); } else run(); }
+      if (v) { panel = theatre({ tag: $t('CORVO · BLACKOUTS'), title: $t('The city at night, seen from space'), cls: 'blk', view: { cx: -9.22, cy: 38.75, span: 0.5 }, onClose: () => handle.setOn(false), draw: drawMap }); if (st) { paintSide(); ov.show(me, { k: 0.85, mode: 1 }); } else run(); }
       else { panel?.close(); panel = null; ov.hide(me); }
       invalidate();
     },

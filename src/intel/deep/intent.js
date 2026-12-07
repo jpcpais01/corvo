@@ -12,6 +12,7 @@ import { createLabels } from '../../layers/labels.js';
 import { theatre } from './panel.js';
 import { report, esc, hm, kmBetween } from './bus.js';
 import { planes, ships, startTracks, onTracks, want, dist, bearing, angDiff, turned, move, feedStats } from './tracks.js';
+import { $t } from '../../i18n/index.js';
 
 const FT = 0.3048, KT = 0.514444;
 // runway landing ends: [airfield, runway, threshold lat, lon, landing heading °true] (others: approximate, ±200 m)
@@ -21,15 +22,15 @@ const RWY = [
   ['LPCS', '17', 38.7329, -9.3576, 168], ['LPCS', '35', 38.7180, -9.3540, 348],
   ['LPAR', '04', 38.8770, -9.0350, 42], ['LPST', '17', 38.8410, -9.3410, 172], ['LPST', '35', 38.8215, -9.3370, 352],
 ];
-const AF = { LPPT: ['Humberto Delgado (Lisboa)', 38.7742, -9.1342], LPMT: ['Base Aérea 6 Montijo', 38.7039, -9.0359], LPCS: ['Cascais-Tires', 38.7256, -9.3553], LPAR: ['Alverca (OGMA)', 38.8833, -9.0300], LPST: ['Base Aérea 1 Sintra', 38.8311, -9.3394] };
+const AF = { LPPT: [$t('Humberto Delgado (Lisbon)'), 38.7742, -9.1342], LPMT: [$t('Air Base 6 Montijo'), 38.7039, -9.0359], LPCS: ['Cascais-Tires', 38.7256, -9.3553], LPAR: ['Alverca (OGMA)', 38.8833, -9.0300], LPST: [$t('Air Base 1 Sintra'), 38.8311, -9.3394] };
 const MIL = /^(NATO|RCH|RRR|CTM|FAF|GAF|IAM|BAF|NAF|HUAF|PLF|CFC|ASY|AME|SHF|HKY|CNV|PAT|VVV|LAGR|DUKE|FORTE|AIO|MMF|BRK|SPAR|SAM)\d*/;
 // Tagus terminals by cargo: [name, lat, lon, kinds]
 const TERM = [
-  ['Terminal de Contentores de Alcântara', 38.7017, -9.1700, ['container', 'cargo']], ['Terminal de Contentores de Santa Apolónia', 38.7155, -9.1145, ['container', 'cargo']],
-  ['Terminal de Cruzeiros de Lisboa', 38.7105, -9.1235, ['cruise', 'passenger']], ['Terminal Multiusos do Beato / Poço do Bispo', 38.7365, -9.0985, ['bulk', 'cargo']],
-  ['Silos da Trafaria', 38.6720, -9.2365, ['bulk']], ['Barreiro (Atlanport / granéis líquidos)', 38.6575, -9.0760, ['tanker', 'bulk']],
-  ['Siderurgia / Seixal', 38.6395, -9.0995, ['bulk', 'cargo']], ['Base Naval de Lisboa (Alfeite)', 38.6730, -9.1500, ['military']],
-  ['Doca de Pedrouços', 38.6935, -9.2245, ['fishing']], ['Fundeadouro do Tejo (Paço de Arcos)', 38.6850, -9.2900, ['anchor']],
+  [$t('Alcântara Container Terminal'), 38.7017, -9.1700, ['container', 'cargo']], [$t('Santa Apolónia Container Terminal'), 38.7155, -9.1145, ['container', 'cargo']],
+  [$t('Lisbon Cruise Terminal'), 38.7105, -9.1235, ['cruise', 'passenger']], [$t('Beato / Poço do Bispo Multipurpose Terminal'), 38.7365, -9.0985, ['bulk', 'cargo']],
+  [$t('Trafaria Silos'), 38.6720, -9.2365, ['bulk']], [$t('Barreiro (Atlanport / liquid bulk)'), 38.6575, -9.0760, ['tanker', 'bulk']],
+  [$t('Steelworks / Seixal'), 38.6395, -9.0995, ['bulk', 'cargo']], [$t('Lisbon Naval Base (Alfeite)'), 38.6730, -9.1500, ['military']],
+  [$t('Pedrouços Dock'), 38.6935, -9.2245, ['fishing']], [$t('Tagus Anchorage (Paço de Arcos)'), 38.6850, -9.2900, ['anchor']],
   // river ferries (Transtejo / Soflusa piers): AIS type 60–69 under 140 m and the 40s high-speed catamarans are ferries,
   // not cruise ships (until Dec 7 every Soflusa catamaran was "→ Terminal de Cruzeiros")
   ['Cais do Sodré', 38.7056, -9.1453, ['ferry']], ['Terreiro do Paço', 38.7068, -9.1335, ['ferry']], ['Cacilhas', 38.6873, -9.1477, ['ferry']],
@@ -38,7 +39,7 @@ const TERM = [
 ];
 const shipKind = (t, L) => (t >= 70 && t < 80 ? (L > 150 ? 'container' : 'cargo') : t >= 80 && t < 90 ? 'tanker' : t >= 60 && t < 70 ? (L > 140 ? 'cruise' : 'ferry') : t >= 40 && t < 50 ? 'ferry' : t === 30 ? 'fishing' : t === 35 ? 'military' : t === 52 ? 'tug' : t === 36 || t === 37 ? 'pleasure' : 'other');
 const NAV = { 1: 'fundeado', 5: 'atracado', 7: 'a pescar', 2: 'sem governo', 3: 'manobra restrita', 6: 'encalhado' };
-const DEST = [[/PT\s?LIS|LISBO|LISBON|^LIS$/, 'Lisboa'], [/SETUB|PT\s?SET/, 'Setúbal'], [/SINES|PT\s?SIE/, 'Sines'], [/LEIXO|PORTO|PT\s?LEI/, 'Leixões'], [/BARREIRO/, 'Barreiro'], [/SEIXAL/, 'Seixal'], [/FUNCHAL|MADEIRA/, 'Funchal'], [/AZOR|PONTA DELGADA/, 'Açores']];
+const DEST = [[/PT\s?LIS|LISBO|LISBON|^LIS$/, 'Lisboa'], [/SETUB|PT\s?SET/, 'Setúbal'], [/SINES|PT\s?SIE/, 'Sines'], [/LEIXO|PORTO|PT\s?LEI/, 'Leixões'], [/BARREIRO/, 'Barreiro'], [/SEIXAL/, 'Seixal'], [/FUNCHAL|MADEIRA/, 'Funchal'], [/AZOR|PONTA DELGADA/, $t('Azores')]];
 const destName = (d) => { const u = (d || '').toUpperCase(); for (const [re, n] of DEST) if (re.test(u)) return n; return d || ''; };
 
 export function initIntent({ scene, camera, canvas, invalidate = () => {}, marks }) {
@@ -93,7 +94,7 @@ export function initIntent({ scene, camera, canvas, invalidate = () => {}, marks
         if (along > 0 && xt < 1.5 + along * 0.06 && Math.abs(angDiff(hd, f.trk ?? 0)) < 25 && alt < 400 + along * 330 * 1.4 && vr < 300 && gs > 25) {
           const eta = (along * 1000) / gs;
           const pred = [[f.lat, f.lon, alt, 0], [la, lo, 0, eta]];
-          it = { ...base, cls: 'final', what: `Aproximação final pista ${rw} · ${AF[af][0]}`, eta: now + eta, how: [`alinhado com a pista ${rw} (Δ ${Math.round(Math.abs(angDiff(hd, f.trk ?? 0)))}°), ${along.toFixed(1)} km da soleira, ${Math.round(alt)} ft (rampa de 3° ≈ ${Math.round(along * 318)} ft)`, `toque às ${hm(now + eta)} (em ${Math.max(1, Math.round(eta / 60))} min) a ${Math.round(f.gs)} kt`], pred };
+          it = { ...base, cls: 'final', what: $t`Final approach runway ${rw} · ${AF[af][0]}`, eta: now + eta, how: [$t`aligned with runway ${rw} (Δ ${Math.round(Math.abs(angDiff(hd, f.trk ?? 0)))}°), ${along.toFixed(1)} km from the threshold, ${Math.round(alt)} ft (3° glide path ≈ ${Math.round(along * 318)} ft)`, $t`touchdown at ${hm(now + eta)} (in ${Math.max(1, Math.round(eta / 60))} min) at ${Math.round(f.gs)} kt`], pred };
           break;
         }
       }
@@ -105,9 +106,9 @@ export function initIntent({ scene, camera, canvas, invalidate = () => {}, marks
         const nearAF = Object.entries(AF).some(([, [, la, lo]]) => kmBetween(cLat, cLon, la, lo) < 4);
         const nLegs = survey(legs(H20));
         const heli = /A7/.test(p.cat || '');
-        if (nLegs) it = { ...base, cls: 'survey', sev: 0, what: `Levantamento aéreo em faixas sobre ${placeName(cLat, cLon)}`, how: [`${nLegs} passagens paralelas em sentidos alternados (padrão "corta-relva")`, 'típico de fotogrametria, LiDAR ou cartografia'], pred: null, center: [cLat, cLon] };
-        else if (Math.abs(T20) > 700 && rad < 4 && alt < 6000 && !nearAF) it = { ...base, cls: 'orbit', sev: (now - p.first[0]) > 1500 ? 1 : 0, what: `${heli ? 'Helicóptero' : 'Aeronave'} em órbita sobre ${placeName(cLat, cLon)}`, how: [`${Math.round(Math.abs(T20) / 360)} voltas em 20 min, raio ${rad.toFixed(1)} km, ${Math.round(alt)} ft`, heli ? 'helicóptero a orbitar um ponto: policial, emergência médica ou imprensa é o mais provável' : 'órbita persistente de asa fixa: vigilância, fotografia aérea ou calibração', 'nada se conclui sobre quem está no solo'], pred: null, center: [cLat, cLon], r: rad };
-        else if (Math.abs(T12) > 540 && alt > 3000) it = { ...base, cls: 'hold', sev: 0, what: `Em espera (holding) a ${Math.round(alt / 100) * 100} ft`, how: [`${Math.round(Math.abs(T12))}° de viragem em 12 min sem progredir`, 'à espera de vez para aterrar: congestionamento ou meteorologia'], pred: null, center: [cLat, cLon] };
+        if (nLegs) it = { ...base, cls: 'survey', sev: 0, what: $t`Aerial survey in strips over ${placeName(cLat, cLon)}`, how: [$t`${nLegs} parallel passes in alternating directions ("lawnmower" pattern)`, $t('typical of photogrammetry, LiDAR or mapping')], pred: null, center: [cLat, cLon] };
+        else if (Math.abs(T20) > 700 && rad < 4 && alt < 6000 && !nearAF) it = { ...base, cls: 'orbit', sev: (now - p.first[0]) > 1500 ? 1 : 0, what: $t`${heli ? $t('Helicopter') : $t('Aircraft')} orbiting over ${placeName(cLat, cLon)}`, how: [$t`${Math.round(Math.abs(T20) / 360)} turns in 20 min, radius ${rad.toFixed(1)} km, ${Math.round(alt)} ft`, heli ? $t('a helicopter orbiting a point: police, medical emergency or press is most likely') : $t('persistent fixed-wing orbit: surveillance, aerial photography or calibration'), $t('nothing can be concluded about who is on the ground')], pred: null, center: [cLat, cLon], r: rad };
+        else if (Math.abs(T12) > 540 && alt > 3000) it = { ...base, cls: 'hold', sev: 0, what: $t`Holding at ${Math.round(alt / 100) * 100} ft`, how: [$t`${Math.round(Math.abs(T12))}° of turning in 12 min without progress`, $t('waiting its turn to land: congestion or weather')], pred: null, center: [cLat, cLon] };
       }
       // 3. descending toward an airfield / departing
       if (!it) {
@@ -122,15 +123,15 @@ export function initIntent({ scene, camera, canvas, invalidate = () => {}, marks
           const tDown = (alt / -vr) * 60, tGo = d / gs, k = tDown / Math.max(1, tGo);
           if (toward && k > 0.35 && k < 3 && (!best || Math.abs(Math.log(k)) < best.s)) best = { code, nm, s: Math.abs(Math.log(k)), tGo, d };
         }
-        if (best) it = { ...base, cls: 'descent', what: `A descer para ${best.nm}`, eta: now + best.tGo * 1.25, how: [`desce a ${Math.round(-vr)} ft/min de ${Math.round(alt)} ft, a ${(best.d / 1000).toFixed(0)} km e a apontar ao aeródromo${destCode ? ' · confirmado pela rota declarada' : big ? ' · avião de linha: só o Humberto Delgado serve' : ''}`, `chegada estimada ~${hm(now + best.tGo * 1.25)}${routeTxt ? ` · rota declarada ${routeTxt}` : ''}`] };
+        if (best) it = { ...base, cls: 'descent', what: $t`Descending to ${best.nm}`, eta: now + best.tGo * 1.25, how: [$t`descending at ${Math.round(-vr)} ft/min from ${Math.round(alt)} ft, ${(best.d / 1000).toFixed(0)} km out and pointing at the airfield${destCode ? $t(' · confirmed by the filed route') : big ? $t(' · airliner: only Humberto Delgado can take it') : ''}`, $t`estimated arrival ~${hm(now + best.tGo * 1.25)}${routeTxt ? $t` · filed route ${routeTxt}` : ''}`] };
         else {
           const [ft0, la0, lo0, al0] = p.first, fromAF = Object.entries(AF).find(([, [, la, lo]]) => kmBetween(la0, lo0, la, lo) < 8);
-          if (vr > 500 && fromAF && al0 < 3000) it = { ...base, cls: 'depart', what: `Partida de ${fromAF[1][0]}${routeTxt ? ` · ${routeTxt}` : ''}`, how: [`a subir a ${Math.round(vr)} ft/min, ${Math.round(alt)} ft, rumo ${Math.round(f.trk ?? 0)}°`, routeTxt ? 'rota: base de dados de indicativos (adsb.lol)' : 'destino desconhecido (indicativo sem rota pública)'] };
-          else if (gs > 40) it = { ...base, cls: 'transit', what: `${vr > 300 ? 'Em subida' : vr < -300 ? 'Em descida' : alt > 20000 ? 'Em cruzeiro' : 'Em voo nivelado'} a ${Math.round(alt / 100) * 100} ft${routeTxt ? ` · ${routeTxt}` : ''}`, how: [`${Math.round(f.gs)} kt, rumo ${Math.round(f.trk ?? 0)}°, ${vr > 300 ? 'a subir' : vr < -300 ? 'a descer' : 'nivelado'}`] };
+          if (vr > 500 && fromAF && al0 < 3000) it = { ...base, cls: 'depart', what: $t`Departure from ${fromAF[1][0]}${routeTxt ? ` · ${routeTxt}` : ''}`, how: [`a subir a ${Math.round(vr)} ft/min, ${Math.round(alt)} ft, rumo ${Math.round(f.trk ?? 0)}°`, routeTxt ? $t('route: callsign database (adsb.lol)') : $t('destination unknown (callsign with no public route)')] };
+          else if (gs > 40) it = { ...base, cls: 'transit', what: `${vr > 300 ? $t('Climbing') : vr < -300 ? $t('Descending') : alt > 20000 ? $t('Cruising') : $t('Level flight')} a ${Math.round(alt / 100) * 100} ft${routeTxt ? ` · ${routeTxt}` : ''}`, how: [`${Math.round(f.gs)} kt, rumo ${Math.round(f.trk ?? 0)}°, ${vr > 300 ? 'a subir' : vr < -300 ? 'a descer' : 'nivelado'}`] };
         }
       }
       if (!it) { intents.delete(base.id); continue; }
-      if (MIL.test(p.cs || '')) { it.how.push(`indicativo militar (${p.cs})`); it.mil = 1; }
+      if (MIL.test(p.cs || '')) { it.how.push($t`military callsign (${p.cs})`); it.mil = 1; }
       if (!it.pred) it.pred = project(h, 10, { gs, vr: it.cls === 'transit' ? 0 : vr, alt, floor: 0 });
       intents.set(base.id, it);
     }
@@ -145,18 +146,18 @@ export function initIntent({ scene, camera, canvas, invalidate = () => {}, marks
       const base = { id, dom: 'sea', subj: who, lat: f.lat, lon: f.lon, alt: 0, sev: 0, how: [], kind };
       const dn = destName(v.dest);
       let it;
-      if (NAV[f.nav] && sog < 0.8) it = { ...base, cls: 'still', what: `${NAV[f.nav][0].toUpperCase() + NAV[f.nav].slice(1)}${dn ? ` · destino declarado ${dn}` : ''}`, how: [`estado AIS: ${NAV[f.nav]}`] };
-      else if (sog < 0.5) it = { ...base, cls: 'still', what: 'Parado', how: [`${(sog * 1.944).toFixed(1)} nós`] };
+      if (NAV[f.nav] && sog < 0.8) it = { ...base, cls: 'still', what: `${NAV[f.nav][0].toUpperCase() + NAV[f.nav].slice(1)}${dn ? $t` · declared destination ${dn}` : ''}`, how: [$t`AIS status: ${NAV[f.nav]}`] };
+      else if (sog < 0.5) it = { ...base, cls: 'still', what: $t('Stopped'), how: [$t`${(sog * 1.944).toFixed(1)} knots`] };
       else {
         const H = h.filter((x) => x.t > f.t - 1800), nLegs = survey(legs(H)), T = turned(H, 1800, f.t);
-        if (nLegs) it = { ...base, cls: 'survey', what: `Levantamento em faixas (${nLegs} passagens)`, how: ['passagens paralelas em sentidos alternados: hidrografia, sonar ou dragagem'] };
-        else if (Math.abs(T) > 600 && kind !== 'tug' && kind !== 'pleasure') it = { ...base, cls: 'loiter', sev: kind === 'other' ? 1 : 0, what: 'A pairar em círculos', how: [`${Math.round(Math.abs(T))}° de viragem em 30 min sem destino aparente`] };
+        if (nLegs) it = { ...base, cls: 'survey', what: $t`Survey in strips (${nLegs} passes)`, how: [$t('parallel passes in alternating directions: hydrography, sonar or dredging')] };
+        else if (Math.abs(T) > 600 && kind !== 'tug' && kind !== 'pleasure') it = { ...base, cls: 'loiter', sev: kind === 'other' ? 1 : 0, what: $t('Loitering in circles'), how: [$t`${Math.round(Math.abs(T))}° of turning in 30 min with no apparent destination`] };
         else {
           // entering / leaving the Tagus only means something at the river mouth (west of Belém–Trafaria); in the inner
           // estuary a north–south course is a crossing, anything else is just sailing
           const crs = f.cog ?? f.hdg ?? 0, mouth = f.lon < -9.22 && f.lon > -9.45 && kind !== 'ferry';
           const cross = Math.abs(angDiff(crs, 0)) < 50 || Math.abs(angDiff(crs, 180)) < 50;
-          const dir = mouth ? (Math.abs(angDiff(crs, 75)) < 60 ? 'a entrar no Tejo' : Math.abs(angDiff(crs, 255)) < 60 ? 'a sair para o Atlântico' : 'a navegar') : f.lon > -9.25 && cross ? 'a atravessar o Tejo' : 'a navegar';
+          const dir = mouth ? (Math.abs(angDiff(crs, 75)) < 60 ? $t('entering the Tagus') : Math.abs(angDiff(crs, 255)) < 60 ? $t('heading out to the Atlantic') : 'a navegar') : f.lon > -9.25 && cross ? 'a atravessar o Tejo' : 'a navegar';
           // likely berth: a terminal that takes this kind of ship, ahead of the bow
           let best = null;
           for (const [nm, la, lo, ks] of TERM) {
@@ -166,7 +167,7 @@ export function initIntent({ scene, camera, canvas, invalidate = () => {}, marks
           }
           const eta = best ? (best.d * 1000 * 1.25) / Math.max(1, sog) : null;
           it = { ...base, cls: 'move', what: `${dir[0].toUpperCase() + dir.slice(1)}${best ? ` → ${best.nm}` : ''}`, eta: eta ? now + eta : null,
-            how: [`${(sog * 1.944).toFixed(1)} nós, rumo ${Math.round(crs)}°${now - f.t > 180 ? ` (última posição há ${Math.round((now - f.t) / 60)} min)` : ''}${dn ? ` · destino declarado no AIS: ${dn}` : ''}`, best ? `terminal provável pelo tipo (${kind}) e pela proa, chegada ~${hm(now + eta)}` : 'sem terminal compatível à proa'],
+            how: [$t`${(sog * 1.944).toFixed(1)} knots, heading ${Math.round(crs)}°${now - f.t > 180 ? $t` (last position ${Math.round((now - f.t) / 60)} min ago)` : ''}${dn ? $t` · destination declared in AIS: ${dn}` : ''}`, best ? $t`likely terminal by type (${kind}) and heading, arrival ~${hm(now + eta)}` : $t('no compatible terminal ahead')],
             pred: best ? [[f.lat, f.lon, 0, 0], [best.la, best.lo, 0, eta]] : project(h, 20, { gs: sog, vr: 0, alt: 0 }) };
         }
       }
@@ -185,7 +186,7 @@ export function initIntent({ scene, camera, canvas, invalidate = () => {}, marks
   function think() {
     const now = Date.now() / 1000;
     air(now); sea(now); fetchRoutes();
-    report('intent', [...intents.values()].filter((i) => ['orbit', 'survey', 'loiter'].includes(i.cls) || (i.mil && i.dom === 'air')).map((i) => ({ id: 'i:' + i.id + ':' + i.cls, sev: i.sev, kind: 'INTENÇÃO', title: `${i.subj}: ${i.what}`, where: i.how[0], lat: i.lat, lon: i.lon, t: now, layer: 'intencao' })));
+    report('intent', [...intents.values()].filter((i) => ['orbit', 'survey', 'loiter'].includes(i.cls) || (i.mil && i.dom === 'air')).map((i) => ({ id: 'i:' + i.id + ':' + i.cls, sev: i.sev, kind: $t('INTENT'), title: `${i.subj}: ${i.what}`, where: i.how[0], lat: i.lat, lon: i.lon, t: now, layer: 'intencao' })));
     paint();
   }
 
@@ -206,14 +207,14 @@ export function initIntent({ scene, camera, canvas, invalidate = () => {}, marks
     labels.set(L); labels.show(true); paths.visible = true; invalidate();
     paintSide();
   }
-  const short = (i) => ({ final: `final ${i.eta ? hm(i.eta) : ''}`, descent: 'a descer', depart: 'partida', hold: 'espera', orbit: 'órbita', survey: 'levantamento', loiter: 'a pairar', move: i.eta ? `ETA ${hm(i.eta)}` : 'a navegar', still: 'parado', transit: 'trânsito' }[i.cls] || i.cls);
+  const short = (i) => ({ final: `final ${i.eta ? hm(i.eta) : ''}`, descent: 'a descer', depart: 'partida', hold: 'espera', orbit: $t('orbit'), survey: 'levantamento', loiter: 'a pairar', move: i.eta ? `ETA ${hm(i.eta)}` : 'a navegar', still: 'parado', transit: $t('transit') }[i.cls] || i.cls);
   function paintSide() {
     if (!panel) return;
     const I = [...intents.values()], fs = feedStats();
-    const grp = [['Atenção', I.filter((i) => ['orbit', 'survey', 'loiter'].includes(i.cls) || i.mil)], ['A aterrar', I.filter((i) => i.cls === 'final' || i.cls === 'descent').sort((a, b) => (a.eta || 0) - (b.eta || 0))], ['Partidas', I.filter((i) => i.cls === 'depart')], ['Em espera', I.filter((i) => i.cls === 'hold')], ['Navios', I.filter((i) => i.dom === 'sea' && !['loiter', 'survey'].includes(i.cls)).sort((a, b) => (b.cls === 'move') - (a.cls === 'move'))], ['Trânsito aéreo', I.filter((i) => i.cls === 'transit')]];
-    panel.aside.innerHTML = `<div class="gn-stats"><div><b>${I.filter((i) => i.dom === 'air').length}</b><span>aeronaves lidas</span></div><div><b>${I.filter((i) => i.cls === 'final' || i.cls === 'descent').length}</b><span>a aterrar</span></div><div><b>${I.filter((i) => i.dom === 'sea' && i.cls === 'move').length}</b><span>navios a navegar</span></div></div>`
+    const grp = [[$t('Attention'), I.filter((i) => ['orbit', 'survey', 'loiter'].includes(i.cls) || i.mil)], ['A aterrar', I.filter((i) => i.cls === 'final' || i.cls === 'descent').sort((a, b) => (a.eta || 0) - (b.eta || 0))], [$t('Departures'), I.filter((i) => i.cls === 'depart')], [$t('Holding'), I.filter((i) => i.cls === 'hold')], [$t('Ships'), I.filter((i) => i.dom === 'sea' && !['loiter', 'survey'].includes(i.cls)).sort((a, b) => (b.cls === 'move') - (a.cls === 'move'))], [$t('Air traffic'), I.filter((i) => i.cls === 'transit')]];
+    panel.aside.innerHTML = $t`<div class="gn-stats"><div><b>${I.filter((i) => i.dom === 'air').length}</b><span>aircraft read</span></div><div><b>${I.filter((i) => i.cls === 'final' || i.cls === 'descent').length}</b><span>landing</span></div><div><b>${I.filter((i) => i.dom === 'sea' && i.cls === 'move').length}</b><span>ships under way</span></div></div>`
       + grp.filter(([, L]) => L.length).map(([t, L]) => `<h4>${t} · ${L.length}</h4><div class="dp-list">${L.slice(0, 14).map((i) => `<button data-id="${esc(i.id)}" class="${sel === i.id ? 'sel' : ''}"><i style="background:${i.sev ? '#ffb020' : i.dom === 'sea' ? '#6fa8b8' : '#7FE7FF'}"></i><span><b>${esc(i.subj)}${i.type ? ` <small>${esc(i.type)}</small>` : ''}</b><small>${esc(i.what)}</small></span><em>${i.eta ? hm(i.eta) : ''}</em></button>${sel === i.id ? `<ul class="dp-why">${i.how.map((e) => `<li>${esc(e)}</li>`).join('')}</ul>` : ''}`).join('')}</div>`).join('');
-    panel.foot.textContent = `inferido da própria trajetória (ADS-B ${fs.pErr ? '⚠' : 'ok'}, AIS ${fs.sErr ? '⚠' : 'ok'}) · rotas: base de indicativos adsb.lol · terminais e pistas: geometria pública · previsões a 10 min (ar) / 20 min (mar)`;
+    panel.foot.textContent = $t`inferred from their own tracks (ADS-B ${fs.pErr ? '⚠' : 'ok'}, AIS ${fs.sErr ? '⚠' : 'ok'}) · routes: adsb.lol callsign database · terminals and runways: public geometry · predictions 10 min (air) / 20 min (sea)`;
     panel.aside.querySelectorAll('.dp-list button').forEach((b) => (b.onclick = () => select(b.dataset.id)));
   }
   function select(id) {
@@ -239,19 +240,19 @@ export function initIntent({ scene, camera, canvas, invalidate = () => {}, marks
   onTracks(() => think());
 
   const handle = registerLayer({
-    id: 'intencao', label: 'Intenção', group: 'intel',
+    id: 'intencao', label: $t('Intent'), group: 'intel',
     icon: '<path d="M4 18c4-1 6-5 8-8s4-5 8-6"/><path d="M16 4h4v4"/><circle cx="4" cy="18" r="1.5"/>',
-    status: () => { const I = [...intents.values()]; return `${I.filter((i) => i.cls === 'final' || i.cls === 'descent').length} a aterrar · ${I.filter((i) => ['orbit', 'survey', 'loiter'].includes(i.cls)).length} em órbita/levantamento · ${I.filter((i) => i.dom === 'sea' && i.cls === 'move').length} navios`; },
+    status: () => { const I = [...intents.values()]; return $t`${I.filter((i) => i.cls === 'final' || i.cls === 'descent').length} landing · ${I.filter((i) => ['orbit', 'survey', 'loiter'].includes(i.cls)).length} orbiting/surveying · ${I.filter((i) => i.dom === 'sea' && i.cls === 'move').length} ships`; },
     about: 'Intent prediction for aircraft and ships from their own tracks: final approach runway and touchdown time, descent toward which airfield, departures with filed route, holding, orbits over a place (police/medical/press helicopters likely), lawnmower survey legs, military callsigns; ships entering/leaving the Tagus, declared destination, likely terminal by type and heading with ETA, loitering. 10–20 min projected paths drawn in 3D.',
     ask: [{
-      name: 'intent_tracks', label: ['Intenção de aeronaves e navios', 'Aircraft and ship intent'],
+      name: 'intent_tracks', label: [$t('Aircraft and ship intent'), 'Aircraft and ship intent'],
       description: 'What aircraft and ships around Lisbon are about to do: landings with runway and ETA, departures with route, holdings, orbits/surveys over places, ships heading to which terminal with ETA. Each with how it was inferred.',
       input_schema: { type: 'object', properties: { domain: { type: 'string', enum: ['all', 'air', 'sea'] }, only: { type: 'string', enum: ['all', 'attention', 'landing', 'ships'] } } },
       run: ({ domain = 'all', only = 'all' } = {}) => ({ intents: [...intents.values()].filter((i) => (domain === 'all' || i.dom === domain) && (only === 'all' || (only === 'attention' && (['orbit', 'survey', 'loiter'].includes(i.cls) || i.mil)) || (only === 'landing' && (i.cls === 'final' || i.cls === 'descent')) || (only === 'ships' && i.dom === 'sea'))).slice(0, 30).map((i) => ({ who: i.subj, type: i.type || i.kind, what: i.what, eta: i.eta ? new Date(i.eta * 1000).toISOString() : null, how: i.how, lat: +i.lat.toFixed(4), lon: +i.lon.toFixed(4), alt_ft: Math.round(i.alt) })), note: 'inferred from track geometry; not knowledge of anyone\'s plans' }),
     }],
     set(v) {
       on = v; want(v);
-      if (v) { panel = theatre({ tag: 'CORVO · INTENÇÃO', title: 'O que cada aeronave e navio vai fazer', cls: 'int', view: { cx: -9.15, cy: 38.72, span: 1.6 }, onClose: () => handle.setOn(false), draw: drawMap,
+      if (v) { panel = theatre({ tag: $t('CORVO · INTENT'), title: $t('What each aircraft and ship is about to do'), cls: 'int', view: { cx: -9.15, cy: 38.72, span: 1.6 }, onClose: () => handle.setOn(false), draw: drawMap,
         onPick: (la, lo) => { let best = null, bd = 1e9; for (const i of intents.values()) { const d = kmBetween(la, lo, i.lat, i.lon); if (d < bd) { bd = d; best = i; } } if (best && bd < 3) select(best.id); } }); think(); }
       else { panel?.close(); panel = null; labels.show(false); paths.visible = false; sel = null; invalidate(); }
     },

@@ -12,17 +12,18 @@ import { theatre } from './panel.js';
 import { report, esc, hm, kmBetween } from './bus.js';
 import { archiveToday, sigXY } from './archive.js';
 import { planes, ships } from './tracks.js';
+import { $t } from '../../i18n/index.js';
 
 export const SITES = [
-  { id: 'sbento', name: 'São Bento', what: 'Parlamento e residência do Primeiro-Ministro', lat: 38.7136, lon: -9.1561 },
-  { id: 'belem', name: 'Palácio de Belém', what: 'Presidência da República', lat: 38.6976, lon: -9.2004 },
-  { id: 'restelo', name: 'Restelo', what: 'Ministério da Defesa Nacional / EMGFA', lat: 38.7045, lon: -9.2115 },
-  { id: 'tpaco', name: 'Terreiro do Paço', what: 'Ministérios (Administração Interna, Finanças…)', lat: 38.7076, lon: -9.1365 },
-  { id: 'alfeite', name: 'Alfeite', what: 'Base Naval de Lisboa', lat: 38.6710, lon: -9.1530, sea: 1 },
-  { id: 'figo', name: 'Figo Maduro', what: 'Aeródromo de Trânsito nº 1 (militar, Portela)', lat: 38.7813, lon: -9.1240, air: 1 },
-  { id: 'montijo', name: 'Montijo', what: 'Base Aérea nº 6', lat: 38.7039, lon: -9.0359, air: 1 },
-  { id: 'sintra', name: 'Sintra', what: 'Base Aérea nº 1', lat: 38.8311, lon: -9.3394, air: 1 },
-  { id: 'smaria', name: 'Santa Maria', what: 'Hospital de Santa Maria (urgência central)', lat: 38.7491, lon: -9.1610 },
+  { id: 'sbento', name: 'São Bento', what: $t('Parliament and Prime Minister\'s residence'), lat: 38.7136, lon: -9.1561 },
+  { id: 'belem', name: $t('Belém Palace'), what: $t('Presidency of the Republic'), lat: 38.6976, lon: -9.2004 },
+  { id: 'restelo', name: 'Restelo', what: $t('Ministry of National Defence / EMGFA'), lat: 38.7045, lon: -9.2115 },
+  { id: 'tpaco', name: 'Terreiro do Paço', what: $t('Ministries (Internal Affairs, Finance…)'), lat: 38.7076, lon: -9.1365 },
+  { id: 'alfeite', name: 'Alfeite', what: $t('Lisbon Naval Base'), lat: 38.6710, lon: -9.1530, sea: 1 },
+  { id: 'figo', name: 'Figo Maduro', what: $t('Transit Airfield No. 1 (military, Portela)'), lat: 38.7813, lon: -9.1240, air: 1 },
+  { id: 'montijo', name: 'Montijo', what: $t('Air Base No. 6'), lat: 38.7039, lon: -9.0359, air: 1 },
+  { id: 'sintra', name: 'Sintra', what: $t('Air Base No. 1'), lat: 38.8311, lon: -9.3394, air: 1 },
+  { id: 'smaria', name: 'Santa Maria', what: $t('Santa Maria Hospital (central A&E)'), lat: 38.7491, lon: -9.1610 },
 ];
 const SIGN = { tr: -1, bs: -1, ap: 1, sh: 1 };   // slower roads / buses = busier; more movements / ships = busier
 const offHours = (d) => { const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Lisbon', weekday: 'short', hour: 'numeric', hourCycle: 'h23' }).formatToParts(d).map((x) => [x.type, x.value])); return +p.hour >= 20 || +p.hour < 7 || p.weekday === 'Sat' || p.weekday === 'Sun'; };
@@ -55,13 +56,13 @@ export function initActivity({ camera, canvas, invalidate = () => {}, marks, eng
       let live = 0;
       for (const p of planes.values()) { const f = p.h[p.h.length - 1]; if (!f || now - f.t > 90 || f.alt < 0) continue; const d = kmBetween(f.lat, f.lon, s.lat, s.lon); if (d < 3 && f.alt < 2000) { live += /A7/.test(p.cat) ? 1.5 : s.air ? 0.4 : 1; drv.push(`${p.cs || p.hex} a ${Math.round(f.alt)} ft, ${d.toFixed(1)} km`); } }
       for (const i of engines.intent?.intents?.values() || []) if ((i.cls === 'orbit' || i.cls === 'loiter') && kmBetween(i.lat, i.lon, s.lat, s.lon) < 3) { live += 2; drv.push(`${i.subj}: ${i.what}`); }
-      if (s.sea) for (const v of ships.values()) { const f = v.h[v.h.length - 1]; if (f && now - f.t < 900 && kmBetween(f.lat, f.lon, s.lat, s.lon) < 1.5) { live += 0.5; drv.push(`${v.name || v.mmsi} junto à base`); } }
+      if (s.sea) for (const v of ships.values()) { const f = v.h[v.h.length - 1]; if (f && now - f.t < 900 && kmBetween(f.lat, f.lon, s.lat, s.lon) < 1.5) { live += 0.5; drv.push($t`${v.name || v.mmsi} near the base`); } }
       const z = zNow + live, k = z > 0 && off ? 1.5 : 1, idx = Math.max(0, Math.min(100, Math.round(50 + 14 * z * k)));
-      const sigTxt = used.length ? `${used.length} sinais (${[...new Set(used.map((u) => u[0]))].join(', ')}) · agora ${zNow >= 0 ? '+' : ''}${zNow.toFixed(1)} σ` : 'sem sinal do coletor perto deste local';
+      const sigTxt = used.length ? $t`${used.length} signals (${[...new Set(used.map((u) => u[0]))].join(', ')}) · now ${zNow >= 0 ? '+' : ''}${zNow.toFixed(1)} σ` : 'sem sinal do coletor perto deste local';
       return { ...s, idx, z, zNow, live, Z, li, drv, sigTxt, off, used: used.length };
     }).sort((a, b) => b.idx - a.idx);
     at = now;
-    report('activity', res.filter((r) => r.idx >= 75 && learn >= 3).map((r) => ({ id: `act:${r.id}:${Math.floor(now / 3600)}`, sev: r.idx >= 88 ? 2 : 1, kind: 'ATIVIDADE', title: `${r.name}: atividade invulgar (${r.idx}/100)${r.off ? ' fora de horas' : ''}`, where: `${r.what} · ${r.drv[0] || r.sigTxt}`, lat: r.lat, lon: r.lon, t: now, layer: 'atividade' })));
+    report('activity', res.filter((r) => r.idx >= 75 && learn >= 3).map((r) => ({ id: `act:${r.id}:${Math.floor(now / 3600)}`, sev: r.idx >= 88 ? 2 : 1, kind: $t('ACTIVITY'), title: $t`${r.name}: unusual activity (${r.idx}/100)${r.off ? ' fora de horas' : ''}`, where: `${r.what} · ${r.drv[0] || r.sigTxt}`, lat: r.lat, lon: r.lon, t: now, layer: 'atividade' })));
     paint();
   }
   const col = (i) => (i >= 75 ? '#ff3b3b' : i >= 62 ? '#ffb020' : '#7FE7FF');
@@ -75,10 +76,10 @@ export function initActivity({ camera, canvas, invalidate = () => {}, marks, eng
     labels.set(res.map((r) => { const [x, y] = geo.toLocal(r.lat, r.lon); return { x, y, z: 70, maxD: 70000, cls: `int-pin${r.idx >= 62 ? ' s1' : ''}${sel === r.id ? ' sel' : ''}`, html: `<i style="background:${col(r.idx)}"></i><b>${r.idx}</b><span>${esc(r.name)}</span>`, onClick: () => select(r.id) }; }));
     labels.show(true); invalidate();
     if (!panel) return;
-    panel.aside.innerHTML = `<div class="gn-stats"><div><b class="${res[0]?.idx >= 75 ? 'red' : res[0]?.idx >= 62 ? 'amb' : ''}">${res[0]?.idx ?? '—'}</b><span>índice mais alto</span></div><div><b>${res.filter((r) => r.idx >= 62).length}</b><span>locais acima do normal</span></div><div><b>${learn >= 3 ? learn : '<3'}</b><span>dias de normal aprendido</span></div></div>`
-      + `<p class="orb-next">${offHours(new Date()) ? 'Fora de horas: atividade acima do normal conta a dobrar.' : 'Horário de expediente: só desvios grandes contam.'}${learn < 3 ? ' O normal ainda é uma estimativa (coletor com pouco histórico): sem alertas até haver ≥ 3 dias.' : ''}</p>`
-      + `<div class="dp-list">${res.map((r) => `<button data-id="${r.id}" class="${sel === r.id ? 'sel' : ''}"><i style="background:${col(r.idx)}"></i><span><b>${esc(r.name)}</b><small>${esc(r.what)}</small><span class="dp-bar"><i style="width:${r.idx}%;background:${col(r.idx)}"></i></span></span><em>${r.idx}<small>${r.zNow >= 0 ? '+' : ''}${r.zNow.toFixed(1)}σ${r.live ? ` +${r.live.toFixed(1)}` : ''}</small></em></button>${sel === r.id ? `<div class="dp-card"><span class="k">hoje vs normal (σ, ao quarto de hora)</span>${spark(r.Z)}<ul class="dp-why"><li>${esc(r.sigTxt)}</li>${r.drv.slice(0, 5).map((d) => `<li>${esc(d)}</li>`).join('')}</ul></div>` : ''}`).join('')}</div>`;
-    panel.foot.textContent = `sinais: coletor Padrões (TomTom, GPS Carris/CM, ADS-B, AIS) ${today ? `de ${hm(today.t)}` : 'indisponível'} + ADS-B/AIS ao vivo · locais institucionais públicos · nada sobre pessoas`;
+    panel.aside.innerHTML = $t`<div class="gn-stats"><div><b class="${res[0]?.idx >= 75 ? 'red' : res[0]?.idx >= 62 ? 'amb' : ''}">${res[0]?.idx ?? '—'}</b><span>highest index</span></div><div><b>${res.filter((r) => r.idx >= 62).length}</b><span>sites above normal</span></div><div><b>${learn >= 3 ? learn : '<3'}</b><span>days of learned normal</span></div></div>`
+      + `<p class="orb-next">${offHours(new Date()) ? $t('Out of hours: activity above normal counts double.') : $t('Office hours: only large deviations count.')}${learn < 3 ? $t(' The normal is still an estimate (collector with little history): no alerts until there are ≥ 3 days.') : ''}</p>`
+      + `<div class="dp-list">${res.map((r) => `<button data-id="${r.id}" class="${sel === r.id ? 'sel' : ''}"><i style="background:${col(r.idx)}"></i><span><b>${esc(r.name)}</b><small>${esc(r.what)}</small><span class="dp-bar"><i style="width:${r.idx}%;background:${col(r.idx)}"></i></span></span><em>${r.idx}<small>${r.zNow >= 0 ? '+' : ''}${r.zNow.toFixed(1)}σ${r.live ? ` +${r.live.toFixed(1)}` : ''}</small></em></button>${sel === r.id ? $t`<div class="dp-card"><span class="k">today vs normal (σ, per quarter-hour)</span>${spark(r.Z)}<ul class="dp-why"><li>${esc(r.sigTxt)}</li>${r.drv.slice(0, 5).map((d) => `<li>${esc(d)}</li>`).join('')}</ul></div>` : ''}`).join('')}</div>`;
+    panel.foot.textContent = $t`signals: Patterns collector (TomTom, Carris/CM GPS, ADS-B, AIS) ${today ? $t`of ${hm(today.t)}` : $t('unavailable')} + live ADS-B/AIS · public institutional sites · nothing about people`;
     panel.aside.querySelectorAll('.dp-list button').forEach((b) => (b.onclick = () => select(b.dataset.id)));
   }
   function select(id) { sel = sel === id ? null : id; const r = res.find((x) => x.id === id); if (r && sel) { const [x, y] = geo.toLocal(r.lat, r.lon); marks?.flyTo?.(x, y, 1600, { orbit: true }); if (panel) Object.assign(panel.view, { cx: r.lon, cy: r.lat }); } paint(); }
@@ -89,7 +90,7 @@ export function initActivity({ camera, canvas, invalidate = () => {}, marks, eng
   setTimeout(() => { compute(); setInterval(() => { if (on || Date.now() / 1000 - at > 600) compute(); }, 60000); }, 9000);
 
   const handle = registerLayer({
-    id: 'atividade', label: 'Atividade (índice pizza)', group: 'intel',
+    id: 'atividade', label: $t('Activity (pizza index)'), group: 'intel',
     icon: '<path d="M12 3 21 20H3z"/><circle cx="10" cy="13" r="1"/><circle cx="14" cy="15" r="1"/><circle cx="12" cy="9.5" r="1"/>',
     status: () => (res.length ? `${res[0].name} ${res[0].idx}/100${learn < 3 ? ' · a aprender' : ''}` : ''),
     about: 'Activity signatures ("pizza index") at key public institutions — parliament/PM (São Bento), presidency (Belém), defence ministry (Restelo), ministries (Terreiro do Paço), naval base (Alfeite), military airfields (Figo Maduro, Montijo, Sintra), central hospital: surrounding road congestion and bus slow-downs vs their normal for this quarter-hour, airport movements, ships nearby, plus live helicopters/low aircraft and orbits overhead. Out-of-hours activity counts double. 0–100, 50 = normal.',
@@ -97,7 +98,7 @@ export function initActivity({ camera, canvas, invalidate = () => {}, marks, eng
       input_schema: { type: 'object', properties: {} }, run: async () => { if (!res.length) await compute(); return { off_hours: offHours(new Date()), normal_days_learned: learn, sites: res.map((r) => ({ site: r.name, what: r.what, index: r.idx, deviation_sigma: +r.zNow.toFixed(2), live_points: +r.live.toFixed(1), drivers: r.drv.slice(0, 4), signals: r.sigTxt, lat: r.lat, lon: r.lon })), note: 'proxies (traffic, transport, air, sea), not deliveries; public institutions only' }; } }],
     set(v) {
       on = v;
-      if (v) { panel = theatre({ tag: 'CORVO · ATIVIDADE', title: 'Índice pizza: há movimento onde se decide?', cls: 'act', view: { cx: -9.17, cy: 38.74, span: 0.5 }, onClose: () => handle.setOn(false), draw: drawMap }); compute(); }
+      if (v) { panel = theatre({ tag: $t('CORVO · ACTIVITY'), title: $t('Pizza index: is there movement where decisions are made?'), cls: 'act', view: { cx: -9.17, cy: 38.74, span: 0.5 }, onClose: () => handle.setOn(false), draw: drawMap }); compute(); }
       else { panel?.close(); panel = null; labels.show(false); invalidate(); }
     },
   });

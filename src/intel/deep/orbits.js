@@ -14,6 +14,7 @@ import { createLabels } from '../../layers/labels.js';
 import { theatre } from './panel.js';
 import { report, esc, hm, LIS, D2R } from './bus.js';
 import { KIND_PT } from './sensors.js';
+import { $t } from '../../i18n/index.js';
 
 const COL = { opt: '#7FE7FF', sar: '#c9a2ff', wide: '#6fa8b8', dnb: '#ffd27a', mil: '#ff7a59' };
 const CACHE = 'corvo.tle.v1';
@@ -43,7 +44,7 @@ export function initOrbits({ scene, camera, controls, canvas, invalidate = () =>
     } catch (e) {   // fall back to CelesTrak directly (CORS-enabled) for the two largest imaging groups
       const g = await Promise.allSettled(['resource', 'planet'].map((q) => fetch(`https://celestrak.org/NORAD/elements/gp.php?GROUP=${q}&FORMAT=json`).then((r) => r.json())));
       sats = g.flatMap((x) => (x.status === 'fulfilled' ? x.value : [])); tleT = Date.now() / 1000;
-      if (!sats.length) { err = 'catálogo orbital indisponível'; return; }
+      if (!sats.length) { err = $t('orbital catalogue unavailable'); return; }
     }
     try { localStorage.setItem(CACHE, JSON.stringify({ t: tleT, sats })); } catch { /* quota */ }
   }
@@ -57,7 +58,7 @@ export function initOrbits({ scene, camera, controls, canvas, invalidate = () =>
         for (const p of passes) if (!recs.has(p.id)) { const o = sats.find((s) => s.NORAD_CAT_ID === p.id); if (o) try { recs.set(p.id, json2satrec(o)); } catch { /* bad element set */ } }
         busy = false; w.terminate(); publish(); paintSide(); handle.refresh(); res();
       };
-      w.onerror = (e) => { err = 'cálculo orbital falhou: ' + e.message; busy = false; w.terminate(); res(); };
+      w.onerror = (e) => { err = $t('orbit calculation failed: ') + e.message; busy = false; w.terminate(); res(); };
       const now = Date.now();
       w.postMessage({ sats, lat: LIS.lat, lon: LIS.lon, t0: now - 12 * 3600e3, t1: now + 24 * 3600e3 });
     });
@@ -69,8 +70,8 @@ export function initOrbits({ scene, camera, controls, canvas, invalidate = () =>
   function publish() {
     const now = Date.now();
     const A = active(now).filter((p) => p.ok && (vhr(p) || p.s.kind === 'sar')).map((p) => ({
-      id: `o:${p.id}:${Math.round(p.a / 1000)}`, sev: vhr(p) ? 1 : 0, kind: 'ÓRBITA', layer: 'orbitas', lat: LIS.lat, lon: LIS.lon, t: p.a / 1000,
-      title: `${p.name} com acesso a Lisboa · ${KIND_PT[p.s.kind]} ${p.s.res}`, where: `${p.s.own} · até ${hm(p.b / 1000)} · ${p.off}° fora do nadir`,
+      id: `o:${p.id}:${Math.round(p.a / 1000)}`, sev: vhr(p) ? 1 : 0, kind: $t('ORBIT'), layer: 'orbitas', lat: LIS.lat, lon: LIS.lon, t: p.a / 1000,
+      title: $t`${p.name} with access to {city} · ${KIND_PT[p.s.kind]} ${p.s.res}`, where: $t`${p.s.own} · until ${hm(p.b / 1000)} · ${p.off}° off nadir`,
     }));
     report('orbits', A);
   }
@@ -189,16 +190,16 @@ export function initOrbits({ scene, camera, controls, canvas, invalidate = () =>
     // longest stretch in the next 24 h with no usable sub-metre/radar access: the city's quiet window
     const iv = passes.filter((p) => p.ok && (vhr(p) || p.s.kind === 'sar') && p.b > t).map((p) => [Math.max(p.a, t), p.b]).sort((a, b) => a[0] - b[0]);
     let gap = [0, 0], c = t; for (const [a, b] of iv) { if (a - c > gap[1] - gap[0]) gap = [c, a]; c = Math.max(c, b); }
-    panel.aside.innerHTML = `<div class="gn-stats"><div><b class="${cur.length ? 'amb' : ''}">${act.length}</b><span>sensores com acesso agora</span></div><div><b>${passes.filter((p) => p.a > t && p.a < t + 3600e3 && p.ok).length}</b><span>próxima hora</span></div><div><b>${passes.filter((p) => p.a > t && p.a < t + 86400e3 && p.ok && vhr(p)).length}</b><span>sub-métricas 24 h</span></div></div>`
-      + (act.length ? `<h4>Agora</h4><div class="orb-list">${act.map((p) => row(p, true)).join('')}</div>` : '<h4>Agora</h4><p class="muted">Nenhum sensor modelado com a cidade no campo de visão.</p>')
-      + (nextV ? `<p class="orb-next">Próximo sub-métrico: <b>${esc(nextV.name)}</b> às ${hm(nextV.a / 1000)} (em ${Math.round((nextV.a - t) / 60e3)} min)</p>` : '')
-      + (gap[1] > gap[0] ? `<p class="orb-next">Maior janela sem sub-métrico/radar nas próximas 24 h: ${hm(gap[0] / 1000)}–${hm(gap[1] / 1000)} (${((gap[1] - gap[0]) / 3600e3).toFixed(1)} h)</p>` : '')
-      + `<h4>24 h · por operador</h4>${gantt()}<h4>Próximas passagens</h4><div class="orb-list">${next.map((p) => row(p)).join('')}</div>`
-      + (persistent.length ? `<h4>Vigilância permanente (geoestacionários)</h4><p class="muted">${persistent.map((p) => esc(p.name)).slice(0, 8).join(' · ')}</p>` : '');
-    panel.foot.textContent = err || `elementos orbitais CelesTrak (NORAD, públicos) de ${hm(tleT)} · SGP4 · ${passes.length} passagens calculadas · satélites de reconhecimento classificados não constam do catálogo público · acesso possível ≠ imagem tirada`;
+    panel.aside.innerHTML = $t`<div class="gn-stats"><div><b class="${cur.length ? 'amb' : ''}">${act.length}</b><span>sensors with access now</span></div><div><b>${passes.filter((p) => p.a > t && p.a < t + 3600e3 && p.ok).length}</b><span>next hour</span></div><div><b>${passes.filter((p) => p.a > t && p.a < t + 86400e3 && p.ok && vhr(p)).length}</b><span>sub-metre in 24 h</span></div></div>`
+      + (act.length ? $t`<h4>Now</h4><div class="orb-list">${act.map((p) => row(p, true)).join('')}</div>` : $t('<h4>Now</h4><p class="muted">No modelled sensor has the city in view.</p>'))
+      + (nextV ? $t`<p class="orb-next">Next sub-metre: <b>${esc(nextV.name)}</b> at ${hm(nextV.a / 1000)} (in ${Math.round((nextV.a - t) / 60e3)} min)</p>` : '')
+      + (gap[1] > gap[0] ? $t`<p class="orb-next">Longest window with no sub-metre/radar in the next 24 h: ${hm(gap[0] / 1000)}–${hm(gap[1] / 1000)} (${((gap[1] - gap[0]) / 3600e3).toFixed(1)} h)</p>` : '')
+      + $t`<h4>24 h · by operator</h4>${gantt()}<h4>Next passes</h4><div class="orb-list">${next.map((p) => row(p)).join('')}</div>`
+      + (persistent.length ? $t`<h4>Permanent watch (geostationary)</h4><p class="muted">${persistent.map((p) => esc(p.name)).slice(0, 8).join(' · ')}</p>` : '');
+    panel.foot.textContent = err || $t`CelesTrak orbital elements (NORAD, public) from ${hm(tleT)} · SGP4 · ${passes.length} passes computed · classified reconnaissance satellites are not in the public catalogue · possible access ≠ image taken`;
     panel.aside.querySelectorAll('[data-k]').forEach((b) => (b.onclick = () => { const [id, a] = b.dataset.k.split(':').map(Number); const p = passes.find((x) => x.id === id && x.a === a); if (p) select(p); }));
   }
-  const row = (p, live) => `<button data-k="${p.id}:${p.a}" class="orb-row${p === sel ? ' sel' : ''}"><i style="background:${COL[p.s.kind]}"></i><span><b>${esc(p.name)}</b><small>${KIND_PT[p.s.kind]} ${esc(p.s.res)} · ${esc(p.s.own)}</small></span><em>${live ? `até ${hm(p.b / 1000)}` : hm(p.a / 1000)}<small>${p.off}° · el ${Math.round(p.el)}°</small></em></button>`;
+  const row = (p, live) => `<button data-k="${p.id}:${p.a}" class="orb-row${p === sel ? ' sel' : ''}"><i style="background:${COL[p.s.kind]}"></i><span><b>${esc(p.name)}</b><small>${KIND_PT[p.s.kind]} ${esc(p.s.res)} · ${esc(p.s.own)}</small></span><em>${live ? $t`until ${hm(p.b / 1000)}` : hm(p.a / 1000)}<small>${p.off}° · el ${Math.round(p.el)}°</small></em></button>`;
   function select(p) {
     sel = sel === p ? null : p; skyKey = ''; paintSide(); invalidate();
     if (panel && sel) { const q = posNow(p.id, Math.max(Date.now(), Math.min(p.b, p.tc))); if (q) Object.assign(panel.view, { cx: q[1] * 0.5 + LIS.lon * 0.5, cy: q[0] * 0.5 + LIS.lat * 0.5 }); }
@@ -206,11 +207,11 @@ export function initOrbits({ scene, camera, controls, canvas, invalidate = () =>
 
   const ICON = '<path d="M5 19 19 5"/><rect x="9" y="9" width="6" height="6" transform="rotate(45 12 12)"/><path d="M3 9l4-4 3 3-4 4zM14 19l4-4 3 3-4 4z"/>';
   const handle = registerLayer({
-    id: 'orbitas', label: 'Órbitas', group: 'analysis', icon: ICON,
-    status: () => (passes.length ? `${active().filter((p) => p.ok).length} com acesso agora · ${passes.filter((p) => p.a > Date.now() && p.a < Date.now() + 3600e3 && p.ok).length} na próxima hora` : busy ? 'a calcular órbitas…' : err),
+    id: 'orbitas', label: $t('Orbits'), group: 'analysis', icon: ICON,
+    status: () => (passes.length ? $t`${active().filter((p) => p.ok).length} with access now · ${passes.filter((p) => p.a > Date.now() && p.a < Date.now() + 3600e3 && p.ok).length} in the next hour` : busy ? $t('computing orbits…') : err),
     about: 'Satellite overpasses: which imaging satellites (optical, radar/SAR, military, night-lights) can image Lisbon now and in the next 24 h, from public NORAD orbital elements (CelesTrak) propagated with SGP4 and each sensor\'s swath / field of regard; optical counts only in daylight. Shows them in the 3D sky at true azimuth/elevation and on a theatre map with ground tracks and swaths.',
     ask: [{
-      name: 'orbit_passes', label: ['Passagens de satélites', 'Satellite passes'],
+      name: 'orbit_passes', label: [$t('Satellite passes'), 'Satellite passes'],
       description: 'Imaging satellites with access to Lisbon now and upcoming (name, operator, sensor kind, best resolution, window start/end, off-nadir angle, whether light allows an image), plus the longest window with no sub-metre or radar coverage.',
       input_schema: { type: 'object', properties: { hours: { type: 'number', description: 'look-ahead, default 6' }, kind: { type: 'string', enum: ['all', 'optical', 'sar', 'military', 'submetre'] } } },
       run: async ({ hours = 6, kind = 'all' } = {}) => {
@@ -223,11 +224,11 @@ export function initOrbits({ scene, camera, controls, canvas, invalidate = () =>
     async set(v) {
       on = v;
       if (v) {
-        panel = theatre({ tag: 'CORVO · ÓRBITAS', title: 'Quem vê Lisboa do espaço', cls: 'orb', view: { cx: -8, cy: 39.5, span: 34 },
-          segs: [['all', 'TODOS'], ['vhr', 'SUB-MÉTRICOS'], ['sar', 'RADAR'], ['mil', 'MILITAR']], seg: filt, onSeg: (w) => { filt = w; paintSide(); },
+        panel = theatre({ tag: $t('CORVO · ORBITS'), title: $t('Who sees {city} from space'), cls: 'orb', view: { cx: -8, cy: 39.5, span: 34 },
+          segs: [['all', $t('ALL')], ['vhr', $t('SUB-METRE')], ['sar', 'RADAR'], ['mil', $t('MILITARY')]], seg: filt, onSeg: (w) => { filt = w; paintSide(); },
           onClose: () => handle.setOn(false), draw: drawMap,
           onPick: (la, lo, proj, dpr) => { const t = Date.now(); let best = null, bd = 14 * dpr; for (const p of shown()) { const q = posNow(p.id, p.a <= t && p.b >= t ? t : p.tc); if (!q) continue; const [x, y] = proj(q[0], q[1]), [cx, cy] = proj(la, lo), d = Math.hypot(x - cx, y - cy); if (d < bd) { bd = d; best = p; } } if (best) select(best); } });
-        panel.aside.innerHTML = '<p class="muted">a carregar o catálogo orbital…</p>';
+        panel.aside.innerHTML = $t('<p class="muted">loading the orbital catalogue…</p>');
         if (!sats.length) await loadTle();
         if (!passes.length || Date.now() - lastRun > 30 * 60e3) await run(); else paintSide();
       } else { panel?.close(); panel = null; sky.visible = false; labels.show(false); sel = null; }

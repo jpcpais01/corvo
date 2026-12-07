@@ -4,6 +4,7 @@
 // Jamming is regional (hundreds of km), so it lives on a 2D theatre map, not in the 3D city.
 import { registerLayer } from '../layers/registry.js';
 import './intel.css';
+import { $t } from '../i18n/index.js';
 
 const HEX_KM = 28, R_KM = 6371.0088, D2R = Math.PI / 180, BAD = 8;
 const toXY = (lat, lon) => [R_KM * lon * D2R * Math.cos(lat * D2R), R_KM * lat * D2R];
@@ -26,7 +27,7 @@ const COL = ['rgba(43,212,122,.16)', 'rgba(255,176,32,.42)', 'rgba(255,59,59,.55
 export function initGnss() {
   let on = false, panel = null, cv = null, ctx = null, land = null, data = null, timer = 0, raf = 0, win = '24h', sel = null;
   let view = { lon0: 8, cx: 8, cy: 47, k: 1 };   // centre lon/lat, zoom (px per degree of latitude at k = 1 → fit)
-  const st = { msg: 'a carregar…' };
+  const st = { msg: $t('loading…') };
 
   const proj = (lat, lon) => {   // sinusoidal around view.lon0 → canvas px
     const W = cv.width, H = cv.height, s = (Math.min(W / 62, H / 40)) * view.k;
@@ -90,7 +91,7 @@ export function initGnss() {
       ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.stroke(); ctx.setLineDash([]);
       ctx.beginPath(); ctx.moveTo(x - 8 * dpr, y); ctx.lineTo(x + 8 * dpr, y); ctx.moveTo(x, y - 8 * dpr); ctx.lineTo(x, y + 8 * dpr); ctx.stroke();
       ctx.fillStyle = '#ff6b6b'; ctx.font = `${10 * dpr}px ui-monospace, monospace`;
-      ctx.fillText(`FONTE PROVÁVEL ±${s.rmsKm} km · ${s.conf}`, x + 10 * dpr, y - 8 * dpr);
+      ctx.fillText($t`LIKELY SOURCE ±${s.rmsKm} km · ${s.conf}`, x + 10 * dpr, y - 8 * dpr);
     }
     st.red = red; st.amber = amber;
   }
@@ -101,24 +102,24 @@ export function initGnss() {
     const live = data?.live || [], bad = live.filter((a) => a[4] < BAD || a[5]).length;
     const age = data?.hist?.t ? Math.round((Date.now() / 1000 - data.hist.t) / 60) : null;
     panel.querySelector('.gn-stats').innerHTML =
-      `<div><b>${live.length}</b><span>aeronaves sobre PT agora</span></div><div><b class="${bad ? 'red' : ''}">${bad}</b><span>com GPS degradado</span></div>` +
-      `<div><b>${(data?.hist?.sources || []).length}</b><span>fontes estimadas</span></div>`;
+      $t`<div><b>${live.length}</b><span>aircraft over PT now</span></div><div><b class="${bad ? 'red' : ''}">${bad}</b><span>with degraded GPS</span></div>` +
+      $t`<div><b>${(data?.hist?.sources || []).length}</b><span>estimated sources</span></div>`;
     panel.querySelector('.gn-list').innerHTML = C.length
       ? C.map(([id, n, b]) => { const c = data.hist?.cells?.find((x) => x[0] === id) || []; return `<button data-id="${id}" data-lat="${c[1] ?? ''}" data-lon="${c[2] ?? ''}"><i class="l${level(n, b)}"></i>${(pct(n, b) * 100).toFixed(0)}%<span>${c[1] != null ? `${(+c[1]).toFixed(1)}°, ${(+c[2]).toFixed(1)}°` : id}</span><em>${n} obs</em></button>`; }).join('')
-      : `<p class="muted">${data ? 'Sem interferência acima de 2 % nesta janela.' : st.msg}</p>`;
-    panel.querySelector('.gn-foot').textContent = data?.hist ? `mapa 24 h atualizado há ${age} min · ao vivo ${data.liveOk ? 'ok' : 'indisponível'} · fonte: adsb.lol (ADS-B aberto), método gpsjam (NACp < 8)` : 'histórico ainda não publicado: o coletor começa a acumular nas próximas horas · ao vivo: adsb.lol';
+      : `<p class="muted">${data ? $t('No interference above 2 % in this window.') : st.msg}</p>`;
+    panel.querySelector('.gn-foot').textContent = data?.hist ? $t`24 h map updated ${age} min ago · live ${data.liveOk ? 'ok' : $t('unavailable')} · source: adsb.lol (open ADS-B), gpsjam method (NACp < 8)` : $t('history not published yet: the collector starts accumulating in the next few hours · live: adsb.lol');
   }
 
   async function load() {
-    try { const r = await fetch('/api/planes?kind=gnss'); data = await r.json(); st.msg = ''; } catch (e) { st.msg = 'sem dados (' + e.message + ')'; }
+    try { const r = await fetch('/api/planes?kind=gnss'); data = await r.json(); st.msg = ''; } catch (e) { st.msg = $t('no data (') + e.message + ')'; }
     renderSide(); handle?.refresh();
   }
 
   function open() {
     panel = document.createElement('div'); panel.className = 'smt-panel gn';
-    panel.innerHTML = `<header><span class="smt-tag">SMTH · GNSS</span><b>Interferência GPS</b><div class="smt-seg">${['live', '1h', '24h'].map((w) => `<button data-w="${w}" class="${w === win ? 'on' : ''}">${w === 'live' ? 'AO VIVO' : w.toUpperCase()}</button>`).join('')}</div><button class="smt-x" aria-label="Fechar">✕</button></header>
-      <div class="gn-body"><canvas></canvas><aside><div class="gn-stats"></div><h4>Pontos quentes</h4><div class="gn-list"></div>
-      <div class="gn-legend"><i class="l0"></i>&lt; 2 % <i class="l1"></i>2–10 % <i class="l2"></i>&gt; 10 % das aeronaves com precisão &lt; 93 m</div></aside></div><footer class="gn-foot"></footer>`;
+    panel.innerHTML = $t`<header><span class="smt-tag">SMTH · GNSS</span><b>GPS interference</b><div class="smt-seg">${['live', '1h', '24h'].map((w) => `<button data-w="${w}" class="${w === win ? 'on' : ''}">${w === 'live' ? $t('LIVE') : w.toUpperCase()}</button>`).join('')}</div><button class="smt-x" aria-label="Close">✕</button></header>
+      <div class="gn-body"><canvas></canvas><aside><div class="gn-stats"></div><h4>Hot spots</h4><div class="gn-list"></div>
+      <div class="gn-legend"><i class="l0"></i>&lt; 2 % <i class="l1"></i>2–10 % <i class="l2"></i>&gt; 10 % of aircraft with accuracy &lt; 93 m</div></aside></div><footer class="gn-foot"></footer>`;
     document.body.appendChild(panel);
     cv = panel.querySelector('canvas'); ctx = cv.getContext('2d');
     panel.querySelector('.smt-x').onclick = () => handle.setOn(false);
@@ -142,23 +143,23 @@ export function initGnss() {
       const c = cells().find((x) => x[0] === sel);
       const tip = panel.querySelector('.gn-tip') || panel.querySelector('aside').appendChild(Object.assign(document.createElement('div'), { className: 'gn-tip' }));
       const s = data?.hist?.series?.[sel];
-      tip.innerHTML = c ? `<b>${la.toFixed(2)}°, ${lo.toFixed(2)}°</b> · ${(pct(c[1], c[2]) * 100).toFixed(1)}% degradado · ${c[1]} obs` + (s ? spark(s) : '') : `<b>${la.toFixed(2)}°, ${lo.toFixed(2)}°</b> · sem aeronaves nesta janela`;
+      tip.innerHTML = c ? `<b>${la.toFixed(2)}°, ${lo.toFixed(2)}°</b> · ${(pct(c[1], c[2]) * 100).toFixed(1)}% degradado · ${c[1]} obs` + (s ? spark(s) : '') : $t`<b>${la.toFixed(2)}°, ${lo.toFixed(2)}°</b> · no aircraft in this window`;
     });
     fetch('/intel-land.json').then((r) => r.json()).then((j) => { land = j; }).catch(() => {});
     raf = requestAnimationFrame(draw);
   }
   const spark = (s) => {   // 24 h of the bad share, one bar per hour
     const w = 4;
-    return `<svg class="spark" viewBox="0 0 ${s.length * w} 24">${s.map(([n, b], i) => { const p = pct(n, b), h = n ? Math.max(1, Math.min(24, p * 120)) : 0; return `<rect x="${i * w}" y="${24 - h}" width="${w - 1}" height="${h}" fill="${p > 0.1 ? '#ff3b3b' : p >= 0.02 ? '#ffb020' : '#2bd47a'}"/>`; }).join('')}</svg><small>últimas 24 h</small>`;
+    return $t`<svg class="spark" viewBox="0 0 ${s.length * w} 24">${s.map(([n, b], i) => { const p = pct(n, b), h = n ? Math.max(1, Math.min(24, p * 120)) : 0; return `<rect x="${i * w}" y="${24 - h}" width="${w - 1}" height="${h}" fill="${p > 0.1 ? '#ff3b3b' : p >= 0.02 ? '#ffb020' : '#2bd47a'}"/>`; }).join('')}</svg><small>last 24 h</small>`;
   };
 
   const handle = registerLayer({
-    id: 'gnss', label: 'Interferência GPS', group: 'analysis',
+    id: 'gnss', label: $t('GPS interference'), group: 'analysis',
     icon: '<circle cx="12" cy="12" r="3"/><path d="M5 12a7 7 0 0 1 14 0M2 12a10 10 0 0 1 20 0"/><path d="M4 20 20 4" stroke-dasharray="2 2"/>',
-    status: () => (data ? `${(data.live || []).filter((a) => a[4] < BAD || a[5]).length} aeronaves com GPS degradado agora` + (data.hist?.sources?.length ? ` · ${data.hist.sources.length} fonte(s) estimada(s)` : '') : ''),
+    status: () => (data ? $t`${(data.live || []).filter((a) => a[4] < BAD || a[5]).length} aircraft with degraded GPS now` + (data.hist?.sources?.length ? $t` · ${data.hist.sources.length} estimated source(s)` : '') : ''),
     about: 'GNSS (GPS) jamming/spoofing map: share of aircraft broadcasting degraded navigation accuracy (ADS-B NACp<8) per ~50 km hexagon over Portugal and European reference theatres, live and over 1 h / 24 h, plus estimated jammer locations from where aircraft lost GPS (least-squares on radio-horizon rings). Source: adsb.lol open ADS-B.',
     ask: [{
-      name: 'gnss_interference', label: ['Interferência GPS', 'GPS interference'],
+      name: 'gnss_interference', label: [$t('GPS interference'), 'GPS interference'],
       description: 'GPS/GNSS interference now and in the last 24 h: degraded aircraft over Portugal right now, the worst hexagons (lat/lon, % of aircraft degraded, observations) and any estimated jammer locations with their uncertainty.',
       input_schema: { type: 'object', properties: { window: { type: 'string', enum: ['live', '1h', '24h'] } } },
       run: async ({ window: w = '24h' } = {}) => {

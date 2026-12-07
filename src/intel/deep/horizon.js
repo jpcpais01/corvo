@@ -11,9 +11,10 @@ import { createLabels } from '../../layers/labels.js';
 import { theatre } from './panel.js';
 import { report, esc, hm, kmBetween, LIS } from './bus.js';
 import { planes } from './tracks.js';
+import { $t } from '../../i18n/index.js';
 
 const KC = { air: '#7FE7FF', sea: '#6fa8b8', orb: '#c9a2ff', event: '#ffb020', rain: '#7fb8da', power: '#ff7a59', traffic: '#e8553f' };
-const KN = { air: 'Aterragem', sea: 'Navio', orb: 'Satélite', event: 'Evento', rain: 'Chuva', power: 'Corte de energia', traffic: 'Trânsito' };
+const KN = { air: $t('Landing'), sea: $t('Ship'), orb: $t('Satellite'), event: $t('Event'), rain: $t('Rain'), power: $t('Power cut'), traffic: $t('Traffic') };
 const SCORE = 'corvo.eta.v1';
 const MUNI = ['Lisboa', 'Oeiras', 'Amadora', 'Loures', 'Odivelas', 'Almada', 'Seixal', 'Barreiro', 'Cascais', 'Sintra'];
 
@@ -42,25 +43,25 @@ export function initHorizon({ camera, canvas, invalidate = () => {}, engines }) 
     // landings and ships (Intenção)
     for (const i of engines.intent?.intents?.values() || []) {
       if (!i.eta || i.eta < now || i.eta > end) continue;
-      if (i.dom === 'air') L.push({ k: 'air', t: i.eta, title: `${i.subj}${i.type ? ` (${i.type})` : ''} aterra${i.cls === 'final' ? ` · ${i.what.split('·')[0].replace('Aproximação final ', '')}` : ''}`, where: i.what, lat: i.lat, lon: i.lon, src: i.cls === 'final' ? 'trajetória medida, na rampa final' : 'trajetória medida (descida)', conf: i.cls === 'final' ? 0.85 : 0.55 });
-      else L.push({ k: 'sea', t: i.eta, title: `${i.subj} chega`, where: i.what, lat: i.lat, lon: i.lon, src: 'rumo + velocidade AIS, terminal provável pelo tipo', conf: 0.45 });
+      if (i.dom === 'air') L.push({ k: 'air', t: i.eta, title: `${i.subj}${i.type ? ` (${i.type})` : ''} aterra${i.cls === 'final' ? ` · ${i.what.split('·')[0].replace($t('Final approach '), '')}` : ''}`, where: i.what, lat: i.lat, lon: i.lon, src: i.cls === 'final' ? $t('measured trajectory, on final') : $t('measured trajectory (descending)'), conf: i.cls === 'final' ? 0.85 : 0.55 });
+      else L.push({ k: 'sea', t: i.eta, title: `${i.subj} chega`, where: i.what, lat: i.lat, lon: i.lon, src: $t('AIS heading + speed, likely terminal by type'), conf: 0.45 });
     }
     // satellites
     for (const p of window.__orbits?.passes || []) if (p.ok && p.a > now * 1000 && p.a < end * 1000 && (/0,[2-8]|< 0,/.test(p.s.res) || p.s.kind === 'sar' || p.s.kind === 'mil'))
-      L.push({ k: 'orb', t: p.a / 1000, t2: p.b / 1000, title: `${p.name} sobre Lisboa`, where: `${p.s.res} · ${p.s.own}`, lat: LIS.lat, lon: LIS.lon, src: 'órbita SGP4 (elementos NORAD)', conf: 0.95 });
+      L.push({ k: 'orb', t: p.a / 1000, t2: p.b / 1000, title: $t`${p.name} over {city}`, where: `${p.s.res} · ${p.s.own}`, lat: LIS.lat, lon: LIS.lon, src: $t('SGP4 orbit (NORAD elements)'), conf: 0.95 });
     // events: arrival and egress pulses
     for (const e of ev?.ev || []) {
       if (!e.n || e.n < 1000 || e.b - e.a > 18 * 3600) continue;
       const [lat, lon] = geo.toLatLon(e.x, e.y), r = e.imp?.r || 600;
-      if (e.a > now && e.a - 3600 < end) L.push({ k: 'event', t: e.a - 3600, t2: e.a, title: `Chegada de ~${e.n >= 10000 ? Math.round(e.n / 1000) + ' mil' : e.n} pessoas · ${e.t}`, where: `${e.s || ''} · trânsito carregado num raio de ${r} m na hora antes`, lat, lon, src: e.src || 'calendário', conf: 0.7, n: e.n });
-      if (e.b > now && e.b < end) L.push({ k: 'event', t: e.b, t2: e.b + 2700, title: `Saída de ~${e.n >= 10000 ? Math.round(e.n / 1000) + ' mil' : e.n} pessoas · ${e.t}`, where: `${e.s || ''} · pico de saída 45 min, transportes e estradas num raio de ${r} m`, lat, lon, src: e.src || 'calendário', conf: 0.65, n: e.n, sev: e.n >= 20000 ? 1 : 0 });
+      if (e.a > now && e.a - 3600 < end) L.push({ k: 'event', t: e.a - 3600, t2: e.a, title: $t`Arrival of ~${e.n >= 10000 ? Math.round(e.n / 1000) + ' mil' : e.n} people · ${e.t}`, where: $t`${e.s || ''} · heavy traffic within ${r} m in the hour before`, lat, lon, src: e.src || $t('calendar'), conf: 0.7, n: e.n });
+      if (e.b > now && e.b < end) L.push({ k: 'event', t: e.b, t2: e.b + 2700, title: $t`Departure of ~${e.n >= 10000 ? Math.round(e.n / 1000) + ' mil' : e.n} people · ${e.t}`, where: $t`${e.s || ''} · egress peak 45 min, transport and roads within ${r} m`, lat, lon, src: e.src || $t('calendar'), conf: 0.65, n: e.n, sev: e.n >= 20000 ? 1 : 0 });
     }
     // rain (15-minute forecast)
     const T = wx?.minutely_15?.time || [], P = wx?.minutely_15?.precipitation || [];
     const k0 = T.findIndex((s, i) => Date.parse(s + 'Z') / 1000 >= now - 900 && P[i] >= 0.2);
     if (k0 >= 0) {
       const t = Math.max(now, Date.parse(T[k0] + 'Z') / 1000), peak = Math.max(...P.slice(k0)), mmh = peak * 4;
-      if (t < end) L.push({ k: 'rain', t, title: `${t <= now + 60 ? 'Chuva agora' : 'Começa a chover'} · até ${mmh.toFixed(1)} mm/h`, where: `trânsito ${mmh >= 4 ? '15–20 %' : '5–10 %'} mais lento com chuva (efeito medido em estudos de tráfego urbano)`, lat: LIS.lat, lon: LIS.lon, src: 'Open-Meteo (previsão a 15 min)', conf: 0.6, sev: mmh >= 10 ? 1 : 0 });
+      if (t < end) L.push({ k: 'rain', t, title: $t`${t <= now + 60 ? $t('Raining now') : $t('Rain starts')} · up to ${mmh.toFixed(1)} mm/h`, where: $t`traffic ${mmh >= 4 ? '15–20 %' : '5–10 %'} slower in rain (effect measured in urban traffic studies)`, lat: LIS.lat, lon: LIS.lon, src: $t('Open-Meteo (15-min forecast)'), conf: 0.6, sev: mmh >= 10 ? 1 : 0 });
     }
     // planned power cuts (E-Redes): grouped by parish and window
     const G = new Map();
@@ -69,16 +70,16 @@ export function initHorizon({ camera, canvas, invalidate = () => {}, engines }) 
       const t = Date.parse(g.startdatetime + (g.startdatetime.endsWith('Z') ? '' : 'Z')) / 1000 - lisOffset(), t2 = Date.parse(g.enddatetime + 'Z') / 1000 - lisOffset();
       if (t2 < now || t > now + 24 * 3600) continue;
       const c = window.__deepParishes?.[norm(g.parish)];
-      L.push({ k: 'power', t, t2, parish: g.parish, muni: g.municipality, zips: g.zips, title: `Corte programado de eletricidade · ${g.parish}`, where: `${g.municipality} · ${g.zips} códigos postais · ${hm(t)}–${hm(t2)}`, lat: c?.[0] ?? LIS.lat, lon: c?.[1] ?? LIS.lon, src: 'E-Redes (dados abertos, trabalhos programados)', conf: 0.9, far: t > end });
+      L.push({ k: 'power', t, t2, parish: g.parish, muni: g.municipality, zips: g.zips, title: $t`Planned power cut · ${g.parish}`, where: $t`${g.municipality} · ${g.zips} postcodes · ${hm(t)}–${hm(t2)}`, lat: c?.[0] ?? LIS.lat, lon: c?.[1] ?? LIS.lon, src: $t('E-Redes (open data, planned works)'), conf: 0.9, far: t > end });
     }
     // traffic anomalies now → decay toward normal (no learned normal yet: say so)
     for (const e of (pat?.events || []).filter((x) => x.kind === 'tr' && !x.learning).slice(0, 6)) {
       const z = e.sigs?.[0]?.z ?? -3, back = now + 45 * 60 * Math.log(Math.max(1.5, Math.abs(z)) / 1);
-      L.push({ k: 'traffic', t: Math.min(end, back), title: `${e.title} deve normalizar`, where: `${e.where} · agora ${z.toFixed(1)} σ; decaimento com meia-vida de ~30 min (modelo)`, lat: e.lat, lon: e.lon, src: 'Padrões + modelo de decaimento', conf: 0.35 });
+      L.push({ k: 'traffic', t: Math.min(end, back), title: $t`${e.title} should return to normal`, where: $t`${e.where} · now ${z.toFixed(1)} σ; decaying with a ~30 min half-life (model)`, lat: e.lat, lon: e.lon, src: $t('Patterns + decay model'), conf: 0.35 });
     }
     items = L.sort((a, b) => a.t - b.t);
     // the ops bar: what is coming within the hour that matters
-    report('horizon', items.filter((i) => i.t < now + 3600 && !i.far && (i.sev || i.k === 'power')).map((i) => ({ id: `h:${i.k}:${Math.round(i.t)}:${i.title}`, sev: i.sev || 0, kind: 'PREVISÃO', title: `${hm(i.t)} · ${i.title}`, where: i.where, lat: i.lat, lon: i.lon, t: now, layer: 'horizonte' })));
+    report('horizon', items.filter((i) => i.t < now + 3600 && !i.far && (i.sev || i.k === 'power')).map((i) => ({ id: `h:${i.k}:${Math.round(i.t)}:${i.title}`, sev: i.sev || 0, kind: $t('FORECAST'), title: `${hm(i.t)} · ${i.title}`, where: i.where, lat: i.lat, lon: i.lon, t: now, layer: 'horizonte' })));
   }
   const lisOffset = () => { const d = new Date(); const l = new Date(d.toLocaleString('en-US', { timeZone: 'Europe/Lisbon' })); const u = new Date(d.toLocaleString('en-US', { timeZone: 'UTC' })); return (l - u) / 1000; };
   const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z]/g, '');
@@ -121,11 +122,11 @@ export function initHorizon({ camera, canvas, invalidate = () => {}, engines }) 
     const kinds = Object.keys(KC).filter((k) => cnt(k));
     const strip = `<svg class="orb-gantt" viewBox="0 0 ${W} ${kinds.length * 12 + 12}">${[0, 0.25, 0.5, 0.75, 1].map((f) => `<line class="g" x1="${f * W}" x2="${f * W}" y1="0" y2="${kinds.length * 12}"/><text x="${Math.min(W - 10, Math.max(8, f * W))}" y="${kinds.length * 12 + 9}">+${Math.round(f * H)}</text>`).join('')}`
       + kinds.map((k, r) => S.filter((i) => i.k === k).map((i) => `<rect x="${X(i.t)}" y="${r * 12 + 2}" width="${Math.max(2, (i.t2 ? X(i.t2) : X(i.t) + 2) - X(i.t))}" height="8" fill="${KC[k]}" opacity=".85"><title>${esc(i.title)}</title></rect>`).join('')).join('') + '</svg>';
-    panel.aside.innerHTML = `<div class="gn-stats"><div><b>${cnt('air')}</b><span>aterragens</span></div><div><b>${cnt('event')}</b><span>vagas de multidão</span></div><div><b>${cnt('orb')}</b><span>passagens de satélite</span></div></div>`
-      + `<h4>Próximos ${H} min · ${kinds.map((k) => `<span style="color:${KC[k]}">${KN[k]}</span>`).join(' · ')}</h4>${strip}`
-      + `<div class="dp-list">${S.map((i, n) => `<button data-n="${n}" class="${sel === i ? 'sel' : ''}"><i style="background:${KC[i.k]}"></i><span><b>${esc(i.title)}</b><small>${esc(i.where)}</small></span><em>${hm(i.t)}<small>${i.t <= now ? 'agora' : '+' + Math.round((i.t - now) / 60) + ' min'}</small></em></button>${sel === i ? `<ul class="dp-why"><li>fonte: ${esc(i.src)}</li><li>confiança ${Math.round(i.conf * 100)} %</li></ul>` : ''}`).join('') || '<p class="muted">Nada previsto nesta janela.</p>'}</div>`
-      + (later.length ? `<h4>Mais tarde (24 h)</h4><div class="dp-list">${later.slice(0, 8).map((i) => `<button><i style="background:${KC[i.k]}"></i><span><b>${esc(i.title)}</b><small>${esc(i.where)}</small></span><em>${hm(i.t)}</em></button>`).join('')}</div>` : '');
-    panel.foot.textContent = score.n ? `Teste contra a realidade — erro médio da hora de aterragem: CORVO ${Math.round(score.ours / score.n / 6) / 10} min vs linha reta ${Math.round(score.naive / score.n / 6) / 10} min (${score.n} aterragens)` : 'Teste contra a realidade: cada aterragem prevista é comparada com o toque real (e com uma ETA ingénua em linha reta); o erro aparece aqui após as primeiras aterragens.';
+    panel.aside.innerHTML = $t`<div class="gn-stats"><div><b>${cnt('air')}</b><span>landings</span></div><div><b>${cnt('event')}</b><span>crowd waves</span></div><div><b>${cnt('orb')}</b><span>satellite passes</span></div></div>`
+      + $t`<h4>Next ${H} min · ${kinds.map((k) => `<span style="color:${KC[k]}">${KN[k]}</span>`).join(' · ')}</h4>${strip}`
+      + `<div class="dp-list">${S.map((i, n) => `<button data-n="${n}" class="${sel === i ? 'sel' : ''}"><i style="background:${KC[i.k]}"></i><span><b>${esc(i.title)}</b><small>${esc(i.where)}</small></span><em>${hm(i.t)}<small>${i.t <= now ? 'agora' : '+' + Math.round((i.t - now) / 60) + ' min'}</small></em></button>${sel === i ? $t`<ul class="dp-why"><li>source: ${esc(i.src)}</li><li>confidence ${Math.round(i.conf * 100)} %</li></ul>` : ''}`).join('') || $t('<p class="muted">Nothing expected in this window.</p>')}</div>`
+      + (later.length ? $t`<h4>Later (24 h)</h4><div class="dp-list">${later.slice(0, 8).map((i) => `<button><i style="background:${KC[i.k]}"></i><span><b>${esc(i.title)}</b><small>${esc(i.where)}</small></span><em>${hm(i.t)}</em></button>`).join('')}</div>` : '');
+    panel.foot.textContent = score.n ? $t`Tested against reality — mean landing-time error: CORVO ${Math.round(score.ours / score.n / 6) / 10} min vs straight line ${Math.round(score.naive / score.n / 6) / 10} min (${score.n} landings)` : $t('Tested against reality: each predicted landing is compared with the real touchdown (and with a naive straight-line ETA); the error shows here after the first landings.');
     panel.aside.querySelectorAll('.dp-list button[data-n]').forEach((b) => (b.onclick = () => { const i = S[+b.dataset.n]; sel = sel === i ? null : i; if (sel) Object.assign(panel.view, { cx: i.lon, cy: i.lat }); paintSide(); }));
   }
   function drawMap(ctx, proj, dpr, t) {
@@ -149,16 +150,16 @@ export function initHorizon({ camera, canvas, invalidate = () => {}, engines }) 
   setTimeout(() => { tick(); setInterval(tick, 30000); }, 5000);
 
   const handle = registerLayer({
-    id: 'horizonte', label: 'Horizonte', group: 'intel',
+    id: 'horizonte', label: $t('Horizon'), group: 'intel',
     icon: '<path d="M3 17h18"/><path d="M6 17a6 6 0 0 1 12 0"/><path d="M12 5v3M5.6 7.6l2 2M18.4 7.6l-2 2"/>',
-    status: () => { const now = Date.now() / 1000; return `${items.filter((i) => i.t < now + 3600 && !i.far).length} coisas na próxima hora`; },
+    status: () => { const now = Date.now() / 1000; return $t`${items.filter((i) => i.t < now + 3600 && !i.far).length} things in the next hour`; },
     about: 'Predictive horizon (next 30–120 min): LPPT landings with touchdown times from measured trajectories, ships reaching terminals, imaging-satellite passes, crowd arrival/egress pulses at events and their traffic radius, rain onset (15-min forecast) and its traffic drag, planned E-Redes power cuts, current traffic anomalies decaying to normal. Each item names its source and confidence; landing ETAs are scored against real touchdowns.',
-    ask: [{ name: 'horizon_next', label: ['O que vem aí', 'What is coming'], description: 'Everything expected around Lisbon in the next N minutes (landings, ships, satellite passes, event crowds, rain, planned power cuts, traffic returning to normal), with time, place, source and confidence; plus the measured ETA accuracy.',
+    ask: [{ name: 'horizon_next', label: [$t('What is coming'), 'What is coming'], description: 'Everything expected around Lisbon in the next N minutes (landings, ships, satellite passes, event crowds, rain, planned power cuts, traffic returning to normal), with time, place, source and confidence; plus the measured ETA accuracy.',
       input_schema: { type: 'object', properties: { minutes: { type: 'number', description: '30–240, default 120' } } },
       run: async ({ minutes = 120 } = {}) => { if (!items.length) await tick(); const now = Date.now() / 1000; return { now: new Date().toISOString(), items: items.filter((i) => i.t < now + minutes * 60).slice(0, 30).map((i) => ({ at: new Date(i.t * 1000).toISOString(), kind: i.k, what: i.title, detail: i.where, lat: +(+i.lat).toFixed(4), lon: +(+i.lon).toFixed(4), source: i.src, confidence: i.conf })), eta_accuracy: score.n ? { landings: score.n, corvo_mae_min: +(score.ours / score.n / 60).toFixed(1), naive_mae_min: +(score.naive / score.n / 60).toFixed(1) } : null }; } }],
     set(v) {
       on = v;
-      if (v) { panel = theatre({ tag: 'CORVO · HORIZONTE', title: 'As próximas duas horas', cls: 'hor', view: { cx: -9.15, cy: 38.73, span: 0.8 }, segs: [['30', '+30'], ['60', '+60'], ['120', '+120']], seg: String(H), onSeg: (w) => { H = +w; paint(); }, onClose: () => handle.setOn(false), draw: drawMap }); tick(); }
+      if (v) { panel = theatre({ tag: $t('CORVO · HORIZON'), title: $t('The next two hours'), cls: 'hor', view: { cx: -9.15, cy: 38.73, span: 0.8 }, segs: [['30', '+30'], ['60', '+60'], ['120', '+120']], seg: String(H), onSeg: (w) => { H = +w; paint(); }, onClose: () => handle.setOn(false), draw: drawMap }); tick(); }
       else { panel?.close(); panel = null; labels.show(false); invalidate(); }
     },
   });
