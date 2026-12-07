@@ -79,7 +79,7 @@ export function initHorizon({ camera, canvas, invalidate = () => {}, engines }) 
     }
     items = L.sort((a, b) => a.t - b.t);
     // the ops bar: what is coming within the hour that matters
-    report('horizon', items.filter((i) => i.t < now + 3600 && !i.far && (i.sev || i.k === 'power')).map((i) => ({ id: `h:${i.k}:${Math.round(i.t)}:${i.title}`, sev: i.sev || 0, kind: $t('FORECAST'), title: `${hm(i.t)} · ${i.title}`, where: i.where, lat: i.lat, lon: i.lon, t: now, layer: 'horizonte' })));
+    report('horizon', items.filter((i) => i.t < now + 3600 && !i.far && (i.sev || i.k === 'power')).map((i) => ({ id: `h:${i.k}:${Math.round(i.t)}:${i.title}`, sev: i.sev || 0, kind: 'PREVISÃO', title: `${hm(i.t)} · ${i.title}`, where: i.where, lat: i.lat, lon: i.lon, t: now, layer: 'horizonte' })));
   }
   const lisOffset = () => { const d = new Date(); const l = new Date(d.toLocaleString('en-US', { timeZone: CITY.tz })); const u = new Date(d.toLocaleString('en-US', { timeZone: 'UTC' })); return (l - u) / 1000; };
   const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z]/g, '');
@@ -154,7 +154,7 @@ export function initHorizon({ camera, canvas, invalidate = () => {}, engines }) 
     icon: '<path d="M3 17h18"/><path d="M6 17a6 6 0 0 1 12 0"/><path d="M12 5v3M5.6 7.6l2 2M18.4 7.6l-2 2"/>',
     status: () => { const now = Date.now() / 1000; return $t`${items.filter((i) => i.t < now + 3600 && !i.far).length} things in the next hour`; },
     about: 'Predictive horizon (next 30–120 min): LPPT landings with touchdown times from measured trajectories, ships reaching terminals, imaging-satellite passes, crowd arrival/egress pulses at events and their traffic radius, rain onset (15-min forecast) and its traffic drag, planned E-Redes power cuts, current traffic anomalies decaying to normal. Each item names its source and confidence; landing ETAs are scored against real touchdowns.',
-    ask: [{ name: 'horizon_next', label: [$t('What is coming'), 'What is coming'], description: 'Everything expected around Lisbon in the next N minutes (landings, ships, satellite passes, event crowds, rain, planned power cuts, traffic returning to normal), with time, place, source and confidence; plus the measured ETA accuracy.',
+    ask: [{ name: 'horizon_next', label: [$t('What is coming'), 'What is coming'], description: 'Everything expected around the city in the next N minutes (landings, ships, satellite passes, event crowds, rain, planned power cuts, traffic returning to normal), with time, place, source and confidence; plus the measured ETA accuracy.',
       input_schema: { type: 'object', properties: { minutes: { type: 'number', description: '30–240, default 120' } } },
       run: async ({ minutes = 120 } = {}) => { if (!items.length) await tick(); const now = Date.now() / 1000; return { now: new Date().toISOString(), items: items.filter((i) => i.t < now + minutes * 60).slice(0, 30).map((i) => ({ at: new Date(i.t * 1000).toISOString(), kind: i.k, what: i.title, detail: i.where, lat: +(+i.lat).toFixed(4), lon: +(+i.lon).toFixed(4), source: i.src, confidence: i.conf })), eta_accuracy: score.n ? { landings: score.n, corvo_mae_min: +(score.ours / score.n / 60).toFixed(1), naive_mae_min: +(score.naive / score.n / 60).toFixed(1) } : null }; } }],
     set(v) {

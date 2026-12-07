@@ -186,7 +186,7 @@ export function initIntent({ scene, camera, canvas, invalidate = () => {}, marks
   function think() {
     const now = Date.now() / 1000;
     air(now); sea(now); fetchRoutes();
-    report('intent', [...intents.values()].filter((i) => ['orbit', 'survey', 'loiter'].includes(i.cls) || (i.mil && i.dom === 'air')).map((i) => ({ id: 'i:' + i.id + ':' + i.cls, sev: i.sev, kind: $t('INTENT'), title: `${i.subj}: ${i.what}`, where: i.how[0], lat: i.lat, lon: i.lon, t: now, layer: 'intencao' })));
+    report('intent', [...intents.values()].filter((i) => ['orbit', 'survey', 'loiter'].includes(i.cls) || (i.mil && i.dom === 'air')).map((i) => ({ id: 'i:' + i.id + ':' + i.cls, sev: i.sev, kind: 'INTENÇÃO', title: `${i.subj}: ${i.what}`, where: i.how[0], lat: i.lat, lon: i.lon, t: now, layer: 'intencao' })));
     paint();
   }
 
@@ -246,7 +246,7 @@ export function initIntent({ scene, camera, canvas, invalidate = () => {}, marks
     about: 'Intent prediction for aircraft and ships from their own tracks: final approach runway and touchdown time, descent toward which airfield, departures with filed route, holding, orbits over a place (police/medical/press helicopters likely), lawnmower survey legs, military callsigns; ships entering/leaving the Tagus, declared destination, likely terminal by type and heading with ETA, loitering. 10–20 min projected paths drawn in 3D.',
     ask: [{
       name: 'intent_tracks', label: [$t('Aircraft and ship intent'), 'Aircraft and ship intent'],
-      description: 'What aircraft and ships around Lisbon are about to do: landings with runway and ETA, departures with route, holdings, orbits/surveys over places, ships heading to which terminal with ETA. Each with how it was inferred.',
+      description: 'What aircraft and ships around the city are about to do: landings with runway and ETA, departures with route, holdings, orbits/surveys over places, ships heading to which terminal with ETA. Each with how it was inferred.',
       input_schema: { type: 'object', properties: { domain: { type: 'string', enum: ['all', 'air', 'sea'] }, only: { type: 'string', enum: ['all', 'attention', 'landing', 'ships'] } } },
       run: ({ domain = 'all', only = 'all' } = {}) => ({ intents: [...intents.values()].filter((i) => (domain === 'all' || i.dom === domain) && (only === 'all' || (only === 'attention' && (['orbit', 'survey', 'loiter'].includes(i.cls) || i.mil)) || (only === 'landing' && (i.cls === 'final' || i.cls === 'descent')) || (only === 'ships' && i.dom === 'sea'))).slice(0, 30).map((i) => ({ who: i.subj, type: i.type || i.kind, what: i.what, eta: i.eta ? new Date(i.eta * 1000).toISOString() : null, how: i.how, lat: +i.lat.toFixed(4), lon: +i.lon.toFixed(4), alt_ft: Math.round(i.alt) })), note: 'inferred from track geometry; not knowledge of anyone\'s plans' }),
     }],

@@ -48,7 +48,7 @@ export function createShell() {
     <button type="button" class="cx-threat s0" title="City state · open alerts"><b>NORMAL</b><span class="cx-say"></span></button>
     <button type="button" class="cx-search" aria-label="Search (⌘K)">${svg(I.search)}<span>Search place, alert, layer…</span><kbd>⌘K</kbd></button>
     <div class="cx-tr">
-      <div class="cx-clock" title="{city} time · Zulu time (UTC)"><b class="lis">--:--:--</b><small>LIS</small><span class="z">--:--Z</span></div>
+      <div class="cx-clock" title="{city} time · Zulu time (UTC)"><b class="lis">--:--:--</b><small>{code}</small><span class="z">--:--Z</span></div>
       <div class="cx-envslot"></div>
       <button type="button" class="cx-feeds" title="Source health"><span class="bars"></span><small>--</small></button>
       <div class="cx-vista" role="group" aria-label="View"><button type="button" data-v="1" title="Tactical view (V)">TAC</button><button type="button" data-v="0" title="Real view (V)">REAL</button></div>
@@ -195,7 +195,7 @@ export function createShell() {
       alerts.chime();
       if (!a) return;
       const t = document.createElement('div'); t.className = 'cx-toast'; t.setAttribute('role', 'alert');
-      t.innerHTML = $t`<div class="hd"><b>ALERT</b><span>${esc(kindLabel(a.kind))}</span><em>${new Intl.DateTimeFormat(LOC, { timeZone: CITY.tz, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date())} LIS</em></div>
+      t.innerHTML = $t`<div class="hd"><b>ALERT</b><span>${esc(kindLabel(a.kind))}</span><em>${new Intl.DateTimeFormat(LOC, { timeZone: CITY.tz, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date())} {code}</em></div>
         <p class="ti">${esc(a.title)}</p>${a.where ? `<p class="wh">${esc(a.where)}</p>` : ''}${a.why ? `<p class="wy">${esc(a.why)}</p>` : ''}
         <div class="acts"><button type="button" class="go">${svg(I.dossier)}Investigate</button><button type="button" class="ack">${svg(I.check)}Seen</button></div>`;
       t.querySelector('.go').onclick = () => { dossier.openAlert(a); t.remove(); };

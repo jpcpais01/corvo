@@ -197,10 +197,11 @@ const nearest = (lat, lon, seats) => { let best = Infinity; for (const [a, b] of
 // 300 m) before it takes over, so sweeping along a boundary doesn't make the guide flicker between two mascots.
 // CORVO: one analyst everywhere, drawn as the raven mark (no regional mascots)
 import { RAVEN_PATH, RAVEN_EYE } from '../corvo/raven.js';
+import { CITY } from '../i18n/index.js';
 MASCOTS.corvo = {
   svg: `<svg class="alf-svg m-corvo" viewBox="0 0 32 32" aria-hidden="true"><path class="rv-b" d="${RAVEN_PATH}"/><path class="rv-e" d="${RAVEN_EYE}"/></svg>`,
-  pt: { name: 'CORVO', sub: 'analista · Lisboa', hello: 'Analista CORVO. Pergunte o que se passa na cidade: anomalias, trânsito, multidões, voos, interferência GPS, linha de vista.' },
-  en: { name: 'CORVO', sub: 'analyst · Lisbon', hello: 'CORVO analyst. Ask what is happening in the city: anomalies, traffic, crowds, flights, GPS interference, line of sight.' },
+  pt: { name: 'CORVO', sub: `analista · ${CITY.name}`, hello: 'Analista CORVO. Pergunte o que se passa na cidade: anomalias, trânsito, multidões, voos, interferência GPS, linha de vista.' },
+  en: { name: 'CORVO', sub: `analyst · ${CITY.name}`, hello: 'CORVO analyst. Ask what is happening in the city: anomalies, traffic, crowds, flights, GPS interference, line of sight.' },
 };
 export function regionAt() { return 'corvo'; }
 function regionAtOld(lat, lon, current) {

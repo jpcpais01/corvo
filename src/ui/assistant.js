@@ -9,17 +9,17 @@ import { setLayer, listLayers, listAskTools, getAskTool, geo } from '../layers/r
 import { createLabels } from '../layers/labels.js';
 import { MASCOTS, regionAt } from './mascots.js';
 import './assistant.css';
-import { lang, LOC } from '../i18n/index.js';
+import { lang, LOC, CITY } from '../i18n/index.js';
 
 const PT = lang === 'pt';   // the app's language (src/i18n), not the browser's
 const T = PT ? {
-  title: 'CORVO', sub: 'analista · Lisboa', ph: 'Pergunte ao analista…', hello: 'Analista CORVO. Pergunte o que se passa na cidade: anomalias, trânsito, multidões, voos, interferência GPS, linha de vista.',
+  title: 'CORVO', sub: `analista · ${CITY.name}`, ph: 'Pergunte ao analista…', hello: 'Analista CORVO. Pergunte o que se passa na cidade: anomalias, trânsito, multidões, voos, interferência GPS, linha de vista.',
   tips: ['Há anomalias na cidade agora?', 'Onde há mais gente neste momento?', 'Há interferência GPS em Portugal?', 'O que se vê do topo do Castelo?', 'Se a Ponte 25 de Abril fechar, o que acontece?'],
   open: 'Falar com o analista', close: 'Fechar', reset: 'Nova conversa', send: 'Enviar', thinking: 'a pensar', back: 'Toca para voltar à conversa',
   busy: 'Estou com muita gente a perguntar ao mesmo tempo. Tenta outra vez daqui a um minuto.', minute: 'Muitas perguntas seguidas! Dá-me um minuto para respirar.', day: 'Por hoje já falámos muito. Volta amanhã!',
   off: 'Ainda estou a acordar: o assistente não está configurado neste site.', fail: 'Perdi o fio à meada. Tenta outra vez?', retry: 'Tentar outra vez', sources: 'Fontes',
 } : {
-  title: 'CORVO', sub: 'analyst · Lisbon', ph: 'Ask the analyst…', hello: 'CORVO analyst. Ask what is happening in the city: anomalies, traffic, crowds, flights, GPS interference, line of sight.',
+  title: 'CORVO', sub: `analyst · ${CITY.name}`, ph: 'Ask the analyst…', hello: 'CORVO analyst. Ask what is happening in the city: anomalies, traffic, crowds, flights, GPS interference, line of sight.',
   tips: ['Any anomalies in the city now?', 'Where are the crowds right now?', 'Any GPS interference over Portugal?', 'What can you see from the castle?', 'What if the 25 de Abril bridge closes?'],
   open: 'Talk to the analyst', close: 'Close', reset: 'New chat', send: 'Send', thinking: 'thinking', back: 'Tap to go back to the chat',
   busy: 'Lots of people are asking right now. Try again in a minute.', minute: 'Lots of questions in a row! Give me a minute.', day: "We've talked a lot today. Come back tomorrow!",

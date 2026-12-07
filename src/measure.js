@@ -669,7 +669,7 @@ export function initMeasure({ scene, camera, canvas, farHidden = () => false, gr
   // the measurement as small JSON
   function summary() {
     const r = (v, d = 1) => Math.round(v * 10 ** d) / 10 ** d, geoP = (p) => { const [la, lo] = toLL(p); return { lat: r(la, 6), lon: r(lo, 6), alt_m: r(p.y) }; };
-    const src = 'iLisboa 3D model: DGT 2024 LiDAR building heights and terrain (Copernicus DEM where no LiDAR); altitudes ≈ metres above mean sea level';
+    const src = 'CORVO 3D model: DGT 2024 LiDAR building heights and terrain (Copernicus DEM where no LiDAR); altitudes ≈ metres above mean sea level';
     if (mode === 'h') return { kind: 'height', unit: 'm', results: heights.map((H) => ({ ...geoP(H.foot), building: !H.ground, height_m: H.ground ? 0 : r(H.top - H.base), top_alt_m: r(H.top), base_alt_m: r(H.base) })), source: src };
     const st = stats();
     if (mode === 'a') return { kind: 'area', area_m2: Math.round(st.area), area_ha: r(st.area / 1e4, 2), perimeter_m: r(st.per), points: pts.map((q) => geoP(q.p)), source: src };

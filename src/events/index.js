@@ -283,7 +283,7 @@ export function initEvents({ scene, camera, canvas, live, marks, hud, mobile = f
     about: 'City events and closures pinned on the map: football at the Lisbon stadiums (ESPN fixtures), MEO Arena shows, Agenda Cultural de Lisboa (concerts, theatre…), CML licensed street events (races, parades, fairs, demonstrations, filming), CML public works and urgent utility works, and live TomTom road closures/incidents. Crowd and traffic impact are estimates (capacity × typical fill, typical race/parade sizes).',
     ask: [{
       name: 'events_search', label: ['a ver a agenda da cidade', 'checking the city agenda'],
-      description: 'Events, road closures and public works in and around Lisbon from the Eventos layer. Filter by day (today, tomorrow, a date YYYY-MM-DD, or the next 7 days), by kind, by minimum expected crowd and by distance to a point. Returns events with start/end in Lisbon time, venue, lat/lon, estimated crowd (with how it was estimated), traffic impact (radius, level, time window) and source.',
+      description: 'Events, road closures and public works in and around the city from the Eventos layer. Filter by day (today, tomorrow, a date YYYY-MM-DD, or the next 7 days), by kind, by minimum expected crowd and by distance to a point. Returns events with start/end in local time, venue, lat/lon, estimated crowd (with how it was estimated), traffic impact (radius, level, time window) and source.',
       input_schema: { type: 'object', properties: {
         when: { type: 'string', description: "'now', 'today', 'tomorrow', 'week' (next 7 days) or a date YYYY-MM-DD (default today)" },
         kinds: { type: 'array', items: { type: 'string', enum: Object.keys(KINDS) }, description: 'Only these kinds (default all)' },

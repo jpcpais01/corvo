@@ -136,7 +136,7 @@ export function initAnalysis({ renderer, scene, camera, controls, canvas, hud, g
         street_avg_hours: avg(street.map((p) => p.h)), roofs_avg_hours: roofs.length ? avg(roofs) : null,
         street_share_under_2h: Math.round((street.filter((p) => p.h < 2).length / street.length) * 100) + '%',
         sunniest_streets: pick(street), darkest_streets: pick([...street].reverse()),
-        source: 'iLisboa 3D city (DGT LiDAR 2024 heights, mapped trees) + astronomical sun every 10 min, clear sky' };
+        source: 'CORVO 3D city (DGT LiDAR 2024 heights, mapped trees) + astronomical sun every 10 min, clear sky' };
     },
   };
   const askSolar = {
@@ -171,7 +171,7 @@ export function initAnalysis({ renderer, scene, camera, controls, canvas, hud, g
       return { ...where(), complete: P.done, buildings: list.length, roof_area_m2: Math.round(totA), potential_kWp: Math.round(totKWp), potential_MWh_per_year: Math.round(totKWh / 1000),
         homes_equivalent: Math.round(totKWh / PANEL.house), home_kWh_per_year_assumed: PANEL.house,
         best_roofs: list.slice(0, Math.min(12, top)).map((b) => ({ ...ll(x0 + (b.x / b.w + 0.5) * px, y0 + (b.y / b.w + 0.5) * px), kWh_per_year: Math.round(b.kWh / 100) * 100, kWp: Math.round(b.kWp * 10) / 10, roof_m2: Math.round(b.area), sun_kWh_m2_year: Math.round(b.e / b.area) })),
-        source: 'PVGIS-SARAH3 irradiance (EU JRC), Hay–Davies sky, shading from the iLisboa 3D city; 21 % modules, 14 % losses, flat roofs at 15°' };
+        source: 'PVGIS-SARAH3 irradiance (EU JRC), Hay–Davies sky, shading from the CORVO 3D city; 21 % modules, 14 % losses, flat roofs at 15°' };
     },
   };
 

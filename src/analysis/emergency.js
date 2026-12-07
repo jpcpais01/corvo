@@ -297,7 +297,7 @@ export function initEmergency({ scene, ground, camera, canvas, bounds, mobile, c
       },
       {
         name: 'emergency_gaps', label: ['a procurar falhas de cobertura', 'finding coverage gaps'],
-        description: 'Places on the map where a service arrives slowest (coverage gaps), spread out, optionally only near a point; plus the share of streets reached within the target. Use for "where do ambulances take longest", "which areas of Lisbon are far from a fire station".',
+        description: 'Places on the map where a service arrives slowest (coverage gaps), spread out, optionally only near a point; plus the share of streets reached within the target. Use for "where do ambulances take longest", "which areas of the city are far from a fire station".',
         input_schema: { type: 'object', properties: { service: reqService, lat: { type: 'number' }, lon: { type: 'number' }, radius_m: { type: 'integer', description: 'Only within this distance of lat/lon (default whole map)' } }, required: ['service'] },
         async run({ service, lat, lon, radius_m = 4000 }) {
           if (!SERVICES[service]) return { error: 'Unknown service.' };

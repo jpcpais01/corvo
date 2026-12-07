@@ -22,8 +22,8 @@ export const CITY = { id: 'lisboa', name: lang === 'pt' ? 'Lisboa' : 'Lisbon', c
 const DICT = lang === 'pt' ? (await import('./pt.js')).default : null;
 
 const memo = new WeakMap();
-// {city} / {CITY}: the city in view, so a string never hard-codes one
-const city = (s) => (s.includes('{') ? s.replace(/\{city\}/g, CITY.name).replace(/\{CITY\}/g, CITY.name.toUpperCase()) : s);
+// {city} / {CITY} / {code}: the city in view (name, capitals, 3-letter code), so a string never hard-codes one
+const city = (s) => (s.includes('{') ? s.replace(/\{city\}/g, CITY.name).replace(/\{CITY\}/g, CITY.name.toUpperCase()).replace(/\{code\}/g, CITY.code) : s);
 const fill = (s, v) => (v.length ? s.replace(/\{(\d+)\}/g, (m, i) => (i < v.length ? String(v[i]) : m)) : s);
 export function $t(s, ...v) {
   if (typeof s === 'string') return fill(city(DICT ? DICT[s] ?? s : s), v);
@@ -52,4 +52,9 @@ export const withLang = (u) => u + (u.includes('?') ? '&' : '?') + 'lang=' + lan
 export const MONTHS = lang === 'pt' ? ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez']
   : ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
-if (typeof document !== 'undefined') document.documentElement.lang = lang;
+if (typeof document !== 'undefined') {
+  const r = document.documentElement; r.lang = lang;
+  // the few words drawn by CSS (content:) read these
+  r.style.setProperty('--tx-noimg', JSON.stringify($t('picture unavailable')));
+  r.style.setProperty('--tx-measure', JSON.stringify($t('Measure')));
+}

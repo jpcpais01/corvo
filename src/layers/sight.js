@@ -492,7 +492,7 @@ export function initSight({ renderer, scene, camera, controls, canvas, ground, m
           await new Promise((r) => setTimeout(r, 3500));
           if (target_height_m) state.th = Math.max(0, +target_height_m);
           sight.place(a[0], a[1], Math.max(0.3, +observer_height_m || 1.7), { R: radius_m || (b ? Math.max(1000, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 1000) * 1000) : 2000), mode: b ? 'p2p' : 'pano', B: b });
-          const src = 'iLisboa 3D model: OSM buildings, DGT 2024 LiDAR heights, Copernicus DEM; Earth curvature + refraction k=0.13';
+          const src = 'CORVO 3D model: OSM buildings, DGT 2024 LiDAR heights, Copernicus DEM; Earth curvature + refraction k=0.13';
           const ll = (v) => { const [la, lo] = geo.toLatLon(v.x, -v.z); return { lat: +la.toFixed(6), lon: +lo.toFixed(6) }; };
           if (b) {
             const r = state.res; if (!r) return { error: 'Could not compute.' };

@@ -66,7 +66,7 @@ export function initDeception({ scene, camera, canvas, invalidate = () => {}, ma
         const a = h[i - 1], b = h[i], dt = b.t - a.t; if (dt < 1 || a.mlat || b.mlat) continue;
         const d = dist(a, b), v = d / dt, rep = Math.max(a.gs ?? 0, b.gs ?? 0) * KT;
         if (d > 3000 && v > Math.max(2 * rep, rep + 150)) {
-          put({ ...base, id: `jp:${p.hex}:${Math.round(b.t)}`, kind: $t('DECEPTION'), rule: 'salto', sev: 1, conf: v > 1000 ? 0.85 : 0.6, title: $t`${who}: impossible position jump`,
+          put({ ...base, id: `jp:${p.hex}:${Math.round(b.t)}`, kind: 'ENGANO', rule: 'salto', sev: 1, conf: v > 1000 ? 0.85 : 0.6, title: $t`${who}: impossible position jump`,
             ev: [$t`${(d / 1000).toFixed(1)} km in ${Math.round(dt)} s = ${Math.round(v * 3.6)} km/h implied`, $t`reported speed ${Math.round(rep * 3.6)} km/h`, $t('broadcast position is not physical: spoofing, multipath echo or receiver error')],
             from: [a.lat, a.lon, a.alt], to: [b.lat, b.lon, b.alt] }, now);
         }
@@ -77,35 +77,35 @@ export function initDeception({ scene, camera, canvas, invalidate = () => {}, ma
         const a = W[0], b = W[W.length - 1], dd = dist(a, b), dv = dd / (b.t - a.t), rep = (f.gs ?? 0) * KT;
         const bad = Math.abs(dv - rep) > Math.max(0.35 * rep, 25) && dd > 1000;
         p._spd = bad ? (p._spd || 0) + 1 : 0;
-        if (p._spd >= 2) put({ ...base, id: `sp:${p.hex}`, kind: $t('DECEPTION'), rule: 'velocidade', sev: 1, conf: 0.6, title: $t`${who}: reported speed doesn't match the movement`, ev: [$t`reported ${Math.round(rep * 3.6)} km/h · measured from positions ${Math.round(dv * 3.6)} km/h (${Math.round(b.t - a.t)} s in a straight line)`] }, now);
+        if (p._spd >= 2) put({ ...base, id: `sp:${p.hex}`, kind: 'ENGANO', rule: 'velocidade', sev: 1, conf: 0.6, title: $t`${who}: reported speed doesn't match the movement`, ev: [$t`reported ${Math.round(rep * 3.6)} km/h · measured from positions ${Math.round(dv * 3.6)} km/h (${Math.round(b.t - a.t)} s in a straight line)`] }, now);
         const crs = bearing(a, b), dc = Math.abs(angDiff(crs, f.trk ?? crs));
         p._crs = rep > 80 * KT && dd > 2000 && dc > 40 ? (p._crs || 0) + 1 : 0;
-        if (p._crs >= 2) put({ ...base, id: `cr:${p.hex}`, kind: $t('DECEPTION'), rule: 'rumo', sev: 1, conf: 0.6, title: $t`${who}: reported heading contradicts the track`, ev: [$t`reported heading ${Math.round(f.trk)}° · actual track ${Math.round(crs)}° (Δ ${Math.round(dc)}°; wind explains up to ~20°)`] }, now);
+        if (p._crs >= 2) put({ ...base, id: `cr:${p.hex}`, kind: 'ENGANO', rule: 'rumo', sev: 1, conf: 0.6, title: $t`${who}: reported heading contradicts the track`, ev: [$t`reported heading ${Math.round(f.trk)}° · actual track ${Math.round(crs)}° (Δ ${Math.round(dc)}°; wind explains up to ~20°)`] }, now);
       }
       // 4. GNSS vs barometric altitude, against the fleet's own offset right now (weather moves everyone alike)
       const [med, nPeer] = f.alt > 5000 && f.geo != null && !f.mlat ? peerMed(f.alt, p.hex) : [null, 0];
       if (med != null) {
         const dz = f.geo - f.alt - med;
         p._alt = Math.abs(dz) > 800 ? (p._alt || 0) + 1 : 0;
-        if (p._alt >= 3) put({ ...base, id: `al:${p.hex}`, kind: $t('DECEPTION'), rule: 'altitude', sev: Math.abs(dz) > 2000 ? 1 : 0, conf: Math.abs(dz) > 2000 ? 0.6 : 0.4, title: $t`${who}: GNSS altitude inconsistent with barometric`, ev: [$t`GNSS − barometric = ${Math.round(f.geo - f.alt)} ft; ${nPeer} aircraft within ±4000 ft of it: ${Math.round(med)} ft (deviation ${Math.round(dz)} ft, in 3 readings in a row)`, f.nacp != null && f.nacp < 8 ? $t`degraded navigation accuracy (NACp ${f.nacp}) — see GPS interference` : $t('normal NACp: the GNSS receiver trusts the position')] }, now);
+        if (p._alt >= 3) put({ ...base, id: `al:${p.hex}`, kind: 'ENGANO', rule: 'altitude', sev: Math.abs(dz) > 2000 ? 1 : 0, conf: Math.abs(dz) > 2000 ? 0.6 : 0.4, title: $t`${who}: GNSS altitude inconsistent with barometric`, ev: [$t`GNSS − barometric = ${Math.round(f.geo - f.alt)} ft; ${nPeer} aircraft within ±4000 ft of it: ${Math.round(med)} ft (deviation ${Math.round(dz)} ft, in 3 readings in a row)`, f.nacp != null && f.nacp < 8 ? $t`degraded navigation accuracy (NACp ${f.nacp}) — see GPS interference` : $t('normal NACp: the GNSS receiver trusts the position')] }, now);
       }
       // 5. a fixed-wing aircraft standing still in the air
       const fixed = !/A7|B6/.test(p.cat || '') && p.cat;
       if (fixed && f.alt > 1500) {
         const S = h.filter((x) => x.t > f.t - 75);
         if (S.length >= 4 && S[S.length - 1].t - S[0].t > 50 && dist(S[0], S[S.length - 1]) < 400 && (f.gs ?? 99) < 40)
-          put({ ...base, id: `hv:${p.hex}`, kind: $t('DECEPTION'), rule: 'pairar', sev: 1, conf: 0.75, title: $t`${who}: fixed-wing aircraft standing still in the air`, ev: [$t`${Math.round(f.alt)} ft, ${Math.round(f.gs ?? 0)} kt, moved ${Math.round(dist(S[0], S[S.length - 1]))} m in ${Math.round(S[S.length - 1].t - S[0].t)} s`, $t`category ${p.cat} (not a helicopter or balloon)`] }, now);
+          put({ ...base, id: `hv:${p.hex}`, kind: 'ENGANO', rule: 'pairar', sev: 1, conf: 0.75, title: $t`${who}: fixed-wing aircraft standing still in the air`, ev: [$t`${Math.round(f.alt)} ft, ${Math.round(f.gs ?? 0)} kt, moved ${Math.round(dist(S[0], S[S.length - 1]))} m in ${Math.round(S[S.length - 1].t - S[0].t)} s`, $t`category ${p.cat} (not a helicopter or balloon)`] }, now);
       }
       // 6. born mid-air well inside coverage (receivers see aircraft above 8,000 ft out to 200+ km)
       const [ft0, la0, lo0, al0] = p.first;
       if (ft0 > t0 + 120 && al0 > 8000 && kmBetween(la0, lo0, LIS.lat, LIS.lon) < 70)
-        put({ ...base, id: `gh:${p.hex}`, kind: $t('DECEPTION'), rule: $t('appearance'), sev: 0, conf: 0.3, title: $t`${who}: appeared mid-flight`, ev: [$t`first signal at ${Math.round(al0)} ft, ${Math.round(kmBetween(la0, lo0, LIS.lat, LIS.lon))} km from {city} — inside coverage`, $t('consistent with an injected ghost target, or a transponder switched on late')], keep: 1200 }, now);
+        put({ ...base, id: `gh:${p.hex}`, kind: 'ENGANO', rule: $t('appearance'), sev: 0, conf: 0.3, title: $t`${who}: appeared mid-flight`, ev: [$t`first signal at ${Math.round(al0)} ft, ${Math.round(kmBetween(la0, lo0, LIS.lat, LIS.lon))} km from {city} — inside coverage`, $t('consistent with an injected ghost target, or a transponder switched on late')], keep: 1200 }, now);
     }
     // 7. one callsign, two aircraft far apart
     for (const [cs, L] of byCs) if (L.length > 1) {
       const [a, b] = L, fa = a.h[a.h.length - 1], fb = b.h[b.h.length - 1];
       const d = kmBetween(fa.lat, fa.lon, fb.lat, fb.lon);
-      if (d > 30) put({ id: `cs:${cs}`, dom: 'air', subj: cs, link: a.hex, kind: $t('DECEPTION'), rule: 'duplicado', sev: 1, conf: 0.7, lat: fa.lat, lon: fa.lon, alt: fa.alt, title: $t`Callsign ${cs} in two places at once`, ev: [$t`transponders ${a.hex} and ${b.hex} ${Math.round(d)} km apart`] }, now);
+      if (d > 30) put({ id: `cs:${cs}`, dom: 'air', subj: cs, link: a.hex, kind: 'ENGANO', rule: 'duplicado', sev: 1, conf: 0.7, lat: fa.lat, lon: fa.lon, alt: fa.alt, title: $t`Callsign ${cs} in two places at once`, ev: [$t`transponders ${a.hex} and ${b.hex} ${Math.round(d)} km apart`] }, now);
     }
   }
 
@@ -117,16 +117,16 @@ export function initDeception({ scene, camera, canvas, invalidate = () => {}, ma
       const m = v.mmsi;
       if (/^97[024]/.test(m)) put({ ...base, id: `sart:${m}`, kind: 'EMERGÊNCIA', rule: 'baliza', sev: 2, conf: 0.9, title: $t`AIS distress beacon active (${m.startsWith('970') ? 'AIS-SART' : m.startsWith('972') ? 'homem ao mar' : 'EPIRB'})`, ev: [`MMSI ${m}`, `${f.lat.toFixed(4)}°, ${f.lon.toFixed(4)}°`] }, now);
       else if (!/^\d{9}$/.test(m) || /^(\d)\1{8}$/.test(m) || m === '123456789' || (/^[2-7]/.test(m) && (+m.slice(0, 3) < 201 || +m.slice(0, 3) > 775)))
-        put({ ...base, id: `mm:${m}`, kind: $t('DECEPTION'), rule: 'mmsi', sev: 1, conf: 0.7, title: $t`${who}: invalid MMSI`, ev: [$t`"${m}" is not a valid ship MMSI (format or non-existent country)`, 'transponder mal configurado ou identidade falsa'] }, now);
+        put({ ...base, id: `mm:${m}`, kind: 'ENGANO', rule: 'mmsi', sev: 1, conf: 0.7, title: $t`${who}: invalid MMSI`, ev: [$t`"${m}" is not a valid ship MMSI (format or non-existent country)`, 'transponder mal configurado ou identidade falsa'] }, now);
       if (now - f.t < 600 && (f.sog ?? 0) > 2) {
         const r = riverAt(f.x, f.y);
         if (r.w < 0.05 && r.s > 250 && Math.abs(f.x) < 25000 && Math.abs(f.y) < 20000)
-          put({ ...base, id: `ld:${m}`, kind: $t('DECEPTION'), rule: 'terra', sev: 1, conf: 0.65, title: $t`${who}: ship sailing on land`, ev: [$t`${Math.round(f.sog * 1.944)} knots ${Math.round(r.s)} m from the nearest water`, $t('AIS position spoofed or the ship\'s GPS deceived')] }, now);
+          put({ ...base, id: `ld:${m}`, kind: 'ENGANO', rule: 'terra', sev: 1, conf: 0.65, title: $t`${who}: ship sailing on land`, ev: [$t`${Math.round(f.sog * 1.944)} knots ${Math.round(r.s)} m from the nearest water`, $t('AIS position spoofed or the ship\'s GPS deceived')] }, now);
       }
       for (let i = Math.max(1, h.length - 4); i < h.length; i++) {
         const a = h[i - 1], b = h[i], dt = b.t - a.t; if (dt < 5) continue;
         const d = dist(a, b), vv = d / dt;
-        if (d > 2000 && vv > 25) put({ ...base, id: `sj:${m}:${Math.round(b.t)}`, kind: $t('DECEPTION'), rule: 'salto', sev: 1, conf: 0.6, title: $t`${who}: position jump`, ev: [$t`${(d / 1000).toFixed(1)} km in ${Math.round(dt)} s = ${Math.round(vv * 1.944)} knots`], from: [a.lat, a.lon, 0], to: [b.lat, b.lon, 0] }, now);
+        if (d > 2000 && vv > 25) put({ ...base, id: `sj:${m}:${Math.round(b.t)}`, kind: 'ENGANO', rule: 'salto', sev: 1, conf: 0.6, title: $t`${who}: position jump`, ev: [$t`${(d / 1000).toFixed(1)} km in ${Math.round(dt)} s = ${Math.round(vv * 1.944)} knots`], from: [a.lat, a.lon, 0], to: [b.lat, b.lon, 0] }, now);
       }
       // dark: judged by the AIS collector, which hears every message. The public feed (volunteer receivers) relays a
       // moving ferry only every 1–30 min, so "10 min without a position" was this feed's normal rhythm, not a ship going
@@ -136,7 +136,7 @@ export function initDeception({ scene, camera, canvas, invalidate = () => {}, ma
       const gap = /gap:(\d+)/.exec(v.flags || ''), pv = +(/(?:^|\s)p:([\d.e-]+)/.exec(v.flags || '')?.[1] || 0);
       if (gap) {
         const quiet = +gap[1], cov = feedStats().cover;
-        put({ ...base, id: `dk:${m}`, kind: $t('DECEPTION'), rule: 'apagado', sev: pv && pv < 0.001 ? 1 : 0, conf: pv && pv < 0.001 ? 0.55 : 0.35, title: $t`${who}: AIS silent for ${Math.round(quiet / 60)} min`,
+        put({ ...base, id: `dk:${m}`, kind: 'ENGANO', rule: 'apagado', sev: pv && pv < 0.001 ? 1 : 0, conf: pv && pv < 0.001 ? 0.55 : 0.35, title: $t`${who}: AIS silent for ${Math.round(quiet / 60)} min`,
           ev: [$t`was doing ${Math.round((f.sog ?? 0) * 1.944)} knots; silence longer than ${pv ? (100 - pv * 100).toFixed(1).replace('.', DP) : '99,5'}% of this feed's normal gaps${cov?.p99 ? $t` (99% last up to ${Math.round(cov.p99 / 60)} min)` : ''}`,
             $t('on its heading it would still be inside the receivers\' coverage'), $t('transponder off, a fault, or the receiver down — the public feed can\'t tell')], keep: 300 }, now);
       }
@@ -158,11 +158,11 @@ export function initDeception({ scene, camera, canvas, invalidate = () => {}, ma
         const base = { dom: 'cam', subj: c.name, lat: c.lat, lon: c.lon, link: id };
         let k = H.length - 1; while (k > 0 && H[k - 1][1] === c.h) k--;
         const still = j.t - H[k][0], need = Math.max(600, 6 * (c.every || 60));
-        if (byH.get(c.h) >= 3) put({ ...base, id: `cs:${id}`, kind: $t('DECEPTION'), rule: 'sem-sinal', sev: 0, conf: 0.8, title: $t`${c.name}: placeholder picture`, ev: [$t`${byH.get(c.h)} cameras serve exactly the same picture (no signal / maintenance)`], keep: 200 }, j.t);
+        if (byH.get(c.h) >= 3) put({ ...base, id: `cs:${id}`, kind: 'ENGANO', rule: 'sem-sinal', sev: 0, conf: 0.8, title: $t`${c.name}: placeholder picture`, ev: [$t`${byH.get(c.h)} cameras serve exactly the same picture (no signal / maintenance)`], keep: 200 }, j.t);
         else if (k > 0 || H.length >= 3) {
-          if (still >= need) put({ ...base, id: `fz:${id}`, kind: $t('DECEPTION'), rule: 'congelada', sev: 1, conf: still > 3 * need ? 0.85 : 0.6, title: $t`${c.name}: frozen picture`, ev: [$t`the same bytes for ${Math.round(still / 60)} min (refreshes every ${c.every || 60} s)`, c.lm ? $t`server says modified: ${c.lm}` : $t('server gives no date')], keep: 200 }, j.t);
+          if (still >= need) put({ ...base, id: `fz:${id}`, kind: 'ENGANO', rule: 'congelada', sev: 1, conf: still > 3 * need ? 0.85 : 0.6, title: $t`${c.name}: frozen picture`, ev: [$t`the same bytes for ${Math.round(still / 60)} min (refreshes every ${c.every || 60} s)`, c.lm ? $t`server says modified: ${c.lm}` : $t('server gives no date')], keep: 200 }, j.t);
           const prevIdx = H.slice(0, Math.max(0, k - 1)).findIndex((x) => x[1] === c.h);
-          if (k > 0 && prevIdx >= 0 && H[k - 1][1] !== c.h) put({ ...base, id: `lp:${id}`, kind: $t('DECEPTION'), rule: 'loop', sev: 1, conf: 0.7, title: $t`${c.name}: repeated picture (loop)`, ev: [$t`the picture from ${hm(H[prevIdx][0])} came back at ${hm(j.t)} after others — a looped recording?`], keep: 900 }, j.t);
+          if (k > 0 && prevIdx >= 0 && H[k - 1][1] !== c.h) put({ ...base, id: `lp:${id}`, kind: 'ENGANO', rule: 'loop', sev: 1, conf: 0.7, title: $t`${c.name}: repeated picture (loop)`, ev: [$t`the picture from ${hm(H[prevIdx][0])} came back at ${hm(j.t)} after others — a looped recording?`], keep: 900 }, j.t);
         }
       }
     } catch (e) { camErr = String(e.message || e); }
@@ -177,7 +177,7 @@ export function initDeception({ scene, camera, canvas, invalidate = () => {}, ma
       if (o.tr == null || o.bs == null) continue;
       const [cx, cy] = key.split(',').map(Number), [lat, lon] = geo.toLatLon((cx + 0.5) * 1000, (cy + 0.5) * 1000);
       if ((o.tr < -2.5 && o.bs > 1.5) || (o.tr > 2 && o.bs < -2.5))
-        put({ id: `sx:${key}`, dom: 'sensor', subj: $t`cell ${key}`, lat, lon, kind: $t('DECEPTION'), rule: $t('contradiction'), sev: 0, conf: 0.4, title: $t`Sensors in contradiction (${lat.toFixed(3)}, ${lon.toFixed(3)})`, ev: [$t`traffic (TomTom) ${o.tr > 0 ? '+' : ''}${o.tr.toFixed(1)} σ vs buses (GPS) ${o.bs > 0 ? '+' : ''}${o.bs.toFixed(1)} σ in the same km²`, o.tr < 0 ? $t('the road says "stopped", the buses move faster than normal: a clear bus lane, or one of the sensors is wrong') : $t('the road says "free", the buses crawl: a problem in the bus lane, or delayed probes')], keep: 400 }, now);
+        put({ id: `sx:${key}`, dom: 'sensor', subj: $t`cell ${key}`, lat, lon, kind: 'ENGANO', rule: $t('contradiction'), sev: 0, conf: 0.4, title: $t`Sensors in contradiction (${lat.toFixed(3)}, ${lon.toFixed(3)})`, ev: [$t`traffic (TomTom) ${o.tr > 0 ? '+' : ''}${o.tr.toFixed(1)} σ vs buses (GPS) ${o.bs > 0 ? '+' : ''}${o.bs.toFixed(1)} σ in the same km²`, o.tr < 0 ? $t('the road says "stopped", the buses move faster than normal: a clear bus lane, or one of the sensors is wrong') : $t('the road says "free", the buses crawl: a problem in the bus lane, or delayed probes')], keep: 400 }, now);
     }
   }
 

@@ -62,7 +62,7 @@ export function initActivity({ camera, canvas, invalidate = () => {}, marks, eng
       return { ...s, idx, z, zNow, live, Z, li, drv, sigTxt, off, used: used.length };
     }).sort((a, b) => b.idx - a.idx);
     at = now;
-    report('activity', res.filter((r) => r.idx >= 75 && learn >= 3).map((r) => ({ id: `act:${r.id}:${Math.floor(now / 3600)}`, sev: r.idx >= 88 ? 2 : 1, kind: $t('ACTIVITY'), title: $t`${r.name}: unusual activity (${r.idx}/100)${r.off ? ' fora de horas' : ''}`, where: `${r.what} · ${r.drv[0] || r.sigTxt}`, lat: r.lat, lon: r.lon, t: now, layer: 'atividade' })));
+    report('activity', res.filter((r) => r.idx >= 75 && learn >= 3).map((r) => ({ id: `act:${r.id}:${Math.floor(now / 3600)}`, sev: r.idx >= 88 ? 2 : 1, kind: 'ATIVIDADE', title: $t`${r.name}: unusual activity (${r.idx}/100)${r.off ? ' fora de horas' : ''}`, where: `${r.what} · ${r.drv[0] || r.sigTxt}`, lat: r.lat, lon: r.lon, t: now, layer: 'atividade' })));
     paint();
   }
   const col = (i) => (i >= 75 ? '#ff3b3b' : i >= 62 ? '#ffb020' : '#7FE7FF');
@@ -94,7 +94,7 @@ export function initActivity({ camera, canvas, invalidate = () => {}, marks, eng
     icon: '<path d="M12 3 21 20H3z"/><circle cx="10" cy="13" r="1"/><circle cx="14" cy="15" r="1"/><circle cx="12" cy="9.5" r="1"/>',
     status: () => (res.length ? `${res[0].name} ${res[0].idx}/100${learn < 3 ? ' · a aprender' : ''}` : ''),
     about: 'Activity signatures ("pizza index") at key public institutions — parliament/PM (São Bento), presidency (Belém), defence ministry (Restelo), ministries (Terreiro do Paço), naval base (Alfeite), military airfields (Figo Maduro, Montijo, Sintra), central hospital: surrounding road congestion and bus slow-downs vs their normal for this quarter-hour, airport movements, ships nearby, plus live helicopters/low aircraft and orbits overhead. Out-of-hours activity counts double. 0–100, 50 = normal.',
-    ask: [{ name: 'activity_sites', label: ['Índice de atividade', 'Activity index'], description: 'Activity index (0–100, 50 = normal for this time) at key public institutions around Lisbon, with what drives it (traffic/bus deviation in σ, aircraft/helicopters/ships live) and whether the normal is learned yet.',
+    ask: [{ name: 'activity_sites', label: ['Índice de atividade', 'Activity index'], description: 'Activity index (0–100, 50 = normal for this time) at key public institutions around the city, with what drives it (traffic/bus deviation in σ, aircraft/helicopters/ships live) and whether the normal is learned yet.',
       input_schema: { type: 'object', properties: {} }, run: async () => { if (!res.length) await compute(); return { off_hours: offHours(new Date()), normal_days_learned: learn, sites: res.map((r) => ({ site: r.name, what: r.what, index: r.idx, deviation_sigma: +r.zNow.toFixed(2), live_points: +r.live.toFixed(1), drivers: r.drv.slice(0, 4), signals: r.sigTxt, lat: r.lat, lon: r.lon })), note: 'proxies (traffic, transport, air, sea), not deliveries; public institutions only' }; } }],
     set(v) {
       on = v;

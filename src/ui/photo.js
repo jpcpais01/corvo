@@ -8,7 +8,7 @@ import { registerAction } from '../layers/registry.js';
 import './photo.css';
 import { captureDepth, prepare, enhance, fidelity } from './aiphoto.js';
 import { loadPlaces, describe } from './place.js';
-import { $t, MONTHS as MON_I18N, DP } from '../i18n/index.js';
+import { $t, MONTHS as MON_I18N, DP, CITY } from '../i18n/index.js';
 
 const SIZES = [{ id: '1080p', s: 1080 }, { id: '2K', s: 1440 }, { id: '4K', s: 2160 }];   // short side, as in "1080p"
 const ICON = '<path d="M3 8.5h3l2-2.5h8l2 2.5h3V19H3z"/><circle cx="12" cy="13" r="3.4"/><path d="M18 11h.01"/>';
@@ -292,7 +292,7 @@ export function initPhoto({ renderer, camera, canvas, controls, mobile, hooks })
   };
   async function shareView(v) {
     const url = linkOf(v);
-    if (mobile && navigator.share) { try { await navigator.share({ title: `${v.name} · Lisboa`, url }); return; } catch (e) { if (e.name === 'AbortError') return; } }
+    if (mobile && navigator.share) { try { await navigator.share({ title: `${v.name} · ${CITY.name}`, url }); return; } catch (e) { if (e.name === 'AbortError') return; } }
     try { await navigator.clipboard.writeText(url); toast($t('Link copied')); } catch { toast(url); }
   }
   paintViews();

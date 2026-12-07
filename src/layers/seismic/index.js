@@ -143,7 +143,7 @@ export function initSeismic({ scene, camera, controls, canvas, ground, mobile, i
   }
   const hQ = registerLayer({
     id: 'sismos', label: $t('Earthquakes'), group: 'live', icon: ICONS.quake,
-    about: 'Earthquakes around Portugal in the last 30 days (IPMA, EMSC, USGS merged), with the estimated shaking intensity in Lisbon',
+    about: 'Earthquakes around Portugal in the last 30 days (IPMA, EMSC, USGS merged), with the estimated shaking intensity in the city',
     status: () => (qOn ? (quakes.length ? $t`${quakes.length} in 30 days` : qStatus ? 'sem dados' : 'a carregar') : ''),
     set(v) {
       qOn = v; qLabels.show(v);
@@ -153,7 +153,7 @@ export function initSeismic({ scene, camera, controls, canvas, ground, mobile, i
     },
     ask: [{
       name: 'recent_earthquakes', label: [$t('Recent earthquakes'), 'Recent earthquakes'],
-      description: 'Earthquakes around Portugal (mainland, Madeira, Azores, Gulf of Cádiz, Iberia) from IPMA, EMSC and USGS: time, magnitude, depth, place, distance to Lisbon and the estimated intensity felt in Lisbon (Atkinson & Wald 2007, EMS-98 roman).',
+      description: 'Earthquakes around Portugal (mainland, Madeira, Azores, Gulf of Cádiz, Iberia) from IPMA, EMSC and USGS: time, magnitude, depth, place, distance to the city and the estimated intensity felt there (Atkinson & Wald 2007, EMS-98 roman).',
       input_schema: { type: 'object', properties: { days: { type: 'number', description: 'look back this many days (1–30), default 30' }, min_magnitude: { type: 'number', description: 'default 2' }, max_km_from_lisbon: { type: 'number' } } },
       async run({ days = 30, min_magnitude = 2, max_km_from_lisbon = 1e9 } = {}) {
         if (!quakes.length) await fetchQuakes();
@@ -329,7 +329,7 @@ export function initSeismic({ scene, camera, controls, canvas, ground, mobile, i
     },
     ask: [{
       name: 'earthquake_scenario_at', label: [$t('Earthquake scenario at a place'), 'Earthquake scenario at a place'],
-      description: 'Shaking and expected building damage at a place in the Lisbon area for a historical or custom earthquake. Scenarios: 1755 (Great Lisbon earthquake, Mw 8.5 offshore), 1531 (Lower Tagus, Mw ~6.9), 1909 (Benavente, Mw 6.0), 1969 (Gorringe, Mw 7.8), or custom (give magnitude, epicentre lat/lon, depth). Returns EMS-98 intensity ±1σ, soil Vs30, and the probability of very heavy damage/collapse (D4–D5) per building type and height. Screening-level estimate.',
+      description: 'Shaking and expected building damage at a place in the city for a historical or custom earthquake. Scenarios: 1755 (Great Lisbon earthquake, Mw 8.5 offshore), 1531 (Lower Tagus, Mw ~6.9), 1909 (Benavente, Mw 6.0), 1969 (Gorringe, Mw 7.8), or custom (give magnitude, epicentre lat/lon, depth). Returns EMS-98 intensity ±1σ, soil Vs30, and the probability of very heavy damage/collapse (D4–D5) per building type and height. Screening-level estimate.',
       input_schema: { type: 'object', properties: { lat: { type: 'number' }, lon: { type: 'number' }, scenario: { type: 'string', enum: ['1755', '1531', '1909', '1969', 'custom'] }, magnitude: { type: 'number' }, epicentre_lat: { type: 'number' }, epicentre_lon: { type: 'number' }, depth_km: { type: 'number' } }, required: ['lat', 'lon'] },
       async run({ lat, lon, scenario = '1755', magnitude, epicentre_lat, epicentre_lon, depth_km = 10 }) {
         const s0 = await loadSoil();

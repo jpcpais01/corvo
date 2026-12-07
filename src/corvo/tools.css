@@ -286,7 +286,7 @@ html body :is(.sight-card, .seis-panel, .inf-sim, .dp-replay, .legend, .measure)
 html body :is(.sight-card, .seis-panel, .inf-sim, .dp-replay, .legend, .measure) input[type='range']::-moz-range-track { height: 2px; background: var(--line-3); }
 html body :is(.sight-card, .seis-panel, .inf-sim, .dp-replay, .legend, .measure) input[type='range']::-moz-range-thumb { width: 8px; height: 18px; background: var(--hi); border: 0; border-radius: 0; }
 /* every tool panel says what it is: the console writes the layer's name on its legend (.lg-t), Medir gets its own */
-html body .measure::before { content: 'Medir'; display: block; margin: 0 0 12px; font: 600 15px/1 var(--serif); letter-spacing: 0.1em; text-transform: uppercase; color: var(--hi); }
+html body .measure::before { content: var(--tx-measure, 'Measure'); display: block; margin: 0 0 12px; font: 600 15px/1 var(--serif); letter-spacing: 0.1em; text-transform: uppercase; color: var(--hi); }
 html body .legend > .lg-t { display: block; }
 html body .dp-replay input[type='range'] { flex: 1 1 220px !important; min-width: 140px !important; }
 html body .dp-replay .smt-seg { flex: none; }

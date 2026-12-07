@@ -70,7 +70,7 @@ export function initOrbits({ scene, camera, controls, canvas, invalidate = () =>
   function publish() {
     const now = Date.now();
     const A = active(now).filter((p) => p.ok && (vhr(p) || p.s.kind === 'sar')).map((p) => ({
-      id: `o:${p.id}:${Math.round(p.a / 1000)}`, sev: vhr(p) ? 1 : 0, kind: $t('ORBIT'), layer: 'orbitas', lat: LIS.lat, lon: LIS.lon, t: p.a / 1000,
+      id: `o:${p.id}:${Math.round(p.a / 1000)}`, sev: vhr(p) ? 1 : 0, kind: 'ÓRBITA', layer: 'orbitas', lat: LIS.lat, lon: LIS.lon, t: p.a / 1000,
       title: $t`${p.name} with access to {city} · ${KIND_PT[p.s.kind]} ${p.s.res}`, where: $t`${p.s.own} · until ${hm(p.b / 1000)} · ${p.off}° off nadir`,
     }));
     report('orbits', A);
@@ -209,10 +209,10 @@ export function initOrbits({ scene, camera, controls, canvas, invalidate = () =>
   const handle = registerLayer({
     id: 'orbitas', label: $t('Orbits'), group: 'analysis', icon: ICON,
     status: () => (passes.length ? $t`${active().filter((p) => p.ok).length} with access now · ${passes.filter((p) => p.a > Date.now() && p.a < Date.now() + 3600e3 && p.ok).length} in the next hour` : busy ? $t('computing orbits…') : err),
-    about: 'Satellite overpasses: which imaging satellites (optical, radar/SAR, military, night-lights) can image Lisbon now and in the next 24 h, from public NORAD orbital elements (CelesTrak) propagated with SGP4 and each sensor\'s swath / field of regard; optical counts only in daylight. Shows them in the 3D sky at true azimuth/elevation and on a theatre map with ground tracks and swaths.',
+    about: 'Satellite overpasses: which imaging satellites (optical, radar/SAR, military, night-lights) can image the city now and in the next 24 h, from public NORAD orbital elements (CelesTrak) propagated with SGP4 and each sensor\'s swath / field of regard; optical counts only in daylight. Shows them in the 3D sky at true azimuth/elevation and on a theatre map with ground tracks and swaths.',
     ask: [{
       name: 'orbit_passes', label: [$t('Satellite passes'), 'Satellite passes'],
-      description: 'Imaging satellites with access to Lisbon now and upcoming (name, operator, sensor kind, best resolution, window start/end, off-nadir angle, whether light allows an image), plus the longest window with no sub-metre or radar coverage.',
+      description: 'Imaging satellites with access to the city now and upcoming (name, operator, sensor kind, best resolution, window start/end, off-nadir angle, whether light allows an image), plus the longest window with no sub-metre or radar coverage.',
       input_schema: { type: 'object', properties: { hours: { type: 'number', description: 'look-ahead, default 6' }, kind: { type: 'string', enum: ['all', 'optical', 'sar', 'military', 'submetre'] } } },
       run: async ({ hours = 6, kind = 'all' } = {}) => {
         if (!passes.length) { await loadTle(); await run(); }

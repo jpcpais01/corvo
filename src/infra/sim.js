@@ -388,7 +388,7 @@ export function createSim(api) {
             transit_slower: res.transit?.rows?.map((r) => ({ from: r.from, to: r.to, min_before: Math.round(r.t0 / 60), min_after: r.t1 < Infinity ? Math.round(r.t1 / 60) : null })) || [],
             traffic: res.road ? { vehicles_per_hour_diverted: Math.round(res.road.div.flow), median_detour_min: Math.round(res.road.div.medDetour / 60), max_detour_min: Math.round(res.road.div.maxDetour / 60), vehicle_hours_lost_per_hour: Math.round(res.road.div.vehHours) } : null,
             emergency: res.road ? { residents_fire_response_1min_slower: Math.round(res.road.fireStat.ppl), residents_5min_slower: Math.round(res.road.fireStat.ppl5), worst_extra_s: Math.round(res.road.fireStat.mx), residents_AE_drive_1min_longer: Math.round(res.road.hospStat.ppl) } : null,
-            source: 'iLisboa cascade model on OpenStreetMap (grid, assets, roads), Censos 2021 residents, GTFS timetables; typical backup durations; estimates, not operator plans',
+            source: 'CORVO cascade model on OpenStreetMap (grid, assets, roads), Censos 2021 residents, GTFS timetables; typical backup durations; estimates, not operator plans',
           };
         },
       }, {

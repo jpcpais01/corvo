@@ -127,7 +127,7 @@ export function createDossier(ctx) {
       if (hasPos && km(38.72, -9.14, lat, lon) < 60) loadNear(lat, lon);
       const a = subject.type === 'alert' ? subject.a : null;
       html += $t`<section class="cx-sec cx-subject ${a ? 's' + a.sev : ''}">
-        <div class="cx-tagrow"><span class="cx-tag ${a ? 's' + a.sev : 'acc'}">${a ? `${sevWord[a.sev]} · ${esc(a.kind)}` : $t('PLACE')}</span>${a?.t ? `<span class="cx-mono dim">${ago(a.t)}</span>` : ''}${a?.src ? `<span class="cx-mono dim">${esc(a.src)}</span>` : ''}</div>
+        <div class="cx-tagrow"><span class="cx-tag ${a ? 's' + a.sev : 'acc'}">${a ? `${sevWord[a.sev]} · ${esc(kindLabel(a.kind))}` : $t('PLACE')}</span>${a?.t ? `<span class="cx-mono dim">${ago(a.t)}</span>` : ''}${a?.src ? `<span class="cx-mono dim">${esc(a.src)}</span>` : ''}</div>
         <h3 class="${a ? '' : 'place'}">${esc(it.title)}</h3>${a?.where ? `<p class="wh">${esc(a.where)}</p>` : ''}${a?.why ? `<p class="wy">${esc(a.why)}</p>` : ''}
         ${subject.near ? $t`<p class="wh">${subject.near.d} m from ${esc(subject.near.name)}</p>` : ''}
         ${hasPos ? $t`<dl class="cx-kv">
@@ -147,7 +147,7 @@ export function createDossier(ctx) {
         </div></section>`;
       if (hasPos) {
         const around = ctx.alerts.near(lat, lon, 2).filter((x) => x.a.id !== it.id).slice(0, 6);
-        html += $t`<section class="cx-sec"><h6 class="cx-cap">AROUND · 2 KM <b>${around.length}</b></h6>${around.length ? around.map(({ a: x, d }) => `<button type="button" class="cx-row s${x.sev}" data-alert="${esc(x.id)}"><i class="sv"></i><span class="t"><b>${esc(x.title)}</b><small>${esc(x.kind)} · ${d < 1 ? Math.round(d * 1000) + ' m' : d.toFixed(1).replace('.', DP) + ' km'}</small></span></button>`).join('') : $t('<p class="cx-muted">No alerts within 2 km.</p>')}</section>`;
+        html += $t`<section class="cx-sec"><h6 class="cx-cap">AROUND · 2 KM <b>${around.length}</b></h6>${around.length ? around.map(({ a: x, d }) => `<button type="button" class="cx-row s${x.sev}" data-alert="${esc(x.id)}"><i class="sv"></i><span class="t"><b>${esc(x.title)}</b><small>${esc(kindLabel(x.kind))} · ${d < 1 ? Math.round(d * 1000) + ' m' : d.toFixed(1).replace('.', DP) + ' km'}</small></span></button>`).join('') : $t('<p class="cx-muted">No alerts within 2 km.</p>')}</section>`;
         if (km(38.72, -9.14, lat, lon) < 60) html += $t`<section class="cx-sec"><h6 class="cx-cap">PATTERN OF LIFE · TODAY VS NORMAL</h6><div class="cx-legendline"><i class="o"></i>observed<i class="e"></i>normal<i class="b"></i>±1σ</div>${sigRows()}</section>`;
       }
     } else if (!f) {

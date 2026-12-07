@@ -1,7 +1,11 @@
 # CORVO
 
-Live 3D intelligence over Lisbon: the whole city at true scale, with live air, road, rail, sea and signals layers
-fused into one picture.
+Live 3D intelligence on the world and its cities: a world globe, and each city at true scale with live air, road,
+rail, sea and signals layers fused into one picture. Lisbon is the first city; more are coming.
+
+The interface is in English by default, with Portuguese as an option (top-bar EN | PT, or `?lang=pt`). See
+`src/i18n/index.js`: write every user-facing string in English inside `$t('…')` / `` $t`…${x}…` ``, use `{city}` for the
+city's name, and add the Portuguese to `src/i18n/pt.js` (a missing key falls back to English).
 
 ## How it is built
 
