@@ -50,11 +50,25 @@ const JAM_C = (() => {
   return c;
 })();
 export async function jam(res) {
-  const got = await pool(JAM_C, 12, ([la, lo]) => get(`https://api.adsb.lol/v2/point/${la}/${lo}/250`, 9000));
+  // three community networks with the same readsb API, each asked at ≤ 1 request/s (their public limit); circles go
+  // round-robin, a refused circle moves to the next network. Different feeders, so the union also widens coverage.
+  const NET = [['adsb.lol', (la, lo) => `https://api.adsb.lol/v2/point/${la}/${lo}/250`], ['adsb.fi', (la, lo) => `https://opendata.adsb.fi/api/v2/lat/${la}/lon/${lo}/dist/250`],
+    ['airplanes.live', (la, lo) => `https://api.airplanes.live/v2/point/${la}/${lo}/250`]];
+  const q = NET.map(() => []), got = [], stat = NET.map(([n]) => ({ n, ok: 0, fail: 0 }));
+  JAM_C.forEach((c, i) => q[i % NET.length].push([c, 0]));
+  const t0 = Date.now();
+  await Promise.all(NET.map(async ([, url], w) => {
+    while (q[w].length && Date.now() - t0 < 38000) {
+      const [c, tries] = q[w].shift(), t = Date.now();
+      try { got.push(await get(url(c[0], c[1]), 7000)); stat[w].ok++; }
+      catch { stat[w].fail++; if (tries < 2) q[(w + 1) % NET.length].push([c, tries + 1]); }
+      await new Promise((r) => setTimeout(r, Math.max(0, 1100 - (Date.now() - t))));
+    }
+  }));
   const seen = new Map(); let ok = 0, now = Date.now();
   got.forEach((g) => {
     if (!g || g instanceof Error) return; ok++; if (g.now) now = Math.max(now, g.now);
-    for (const a of g.ac || []) {
+    for (const a of g.ac || g.aircraft || []) {
       if (a.lat == null || a.lon == null || a.alt_baro === 'ground' || (a.seen_pos ?? 99) > 60 || !(a.version >= 1)) continue;
       if (seen.has(a.hex)) continue;
       const nacp = a.nac_p, nic = a.nic;
@@ -64,7 +78,7 @@ export async function jam(res) {
       seen.set(a.hex, [a.lat, a.lon, bad, lost]);
     }
   });
-  if (!ok) throw new Error('adsb.lol unreachable');
+  if (!ok) throw new Error('ADS-B networks unreachable');
   const cells = new Map();
   for (const [la, lo, bad, lost] of seen.values()) {
     const k = `${Math.floor(la)}:${Math.floor(lo)}`;
@@ -72,7 +86,7 @@ export async function jam(res) {
     c[2]++; if (bad) c[3]++; if (lost) c[4]++;
   }
   res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=600');
-  return { t: now / 1000, circles: JAM_C.length, heard: ok, aircraft: seen.size, degraded: [...seen.values()].filter((v) => v[2]).length,
+  return { t: now / 1000, circles: JAM_C.length, heard: ok, nets: stat, aircraft: seen.size, degraded: [...seen.values()].filter((v) => v[2]).length,
     cover: JAM_C, r: 463, c: [...cells.values()] };   // c: [lat, lon, aircraft, degraded, gps-lost→MLAT]
 }
 
@@ -340,7 +354,8 @@ export async function milpat(res) {
       orbit: o, path: pts.filter((_, k) => k % step === 0 || k === pts.length - 1).map((p) => [p[1], p[2]]) };
   });
   res.setHeader('Cache-Control', 'public, s-maxage=240, stale-while-revalidate=480');
-  return { t: (j.now || Date.now()) / 1000, total: ac.length, counts, a: out };
+  const all = ac.map((a) => [r1(a.lat, 2), r1(a.lon, 2), role(a.t, a.desc)]);
+  return { t: (j.now || Date.now()) / 1000, total: ac.length, counts, a: out, all };
 }
 export async function trace(req, res) {
   const hex = String(req.query.hex || '').toLowerCase(); if (!/^~?[0-9a-f]{6}$/.test(hex)) throw new Error('bad hex');

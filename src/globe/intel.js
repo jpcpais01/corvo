@@ -13,6 +13,7 @@
 // Ships and aircraft are GL points (one draw each, glyphs turned to their track on screen); places, markets and news are a
 // small pool of HTML labels, decluttered by priority each laid-out frame. Picking is one CPU pass on click.
 import * as THREE from 'three';
+import { createWorld } from './world.js';
 
 const NE = 'https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/';
 const D2R = Math.PI / 180;
@@ -33,9 +34,11 @@ export function createIntel({ frame, gcam, scene, hud, mobile, invalidate, enter
   const group = new THREE.Group(); group.name = 'globe-intel'; scene.add(group);
   const store = (k, v) => { try { localStorage.setItem(k, v); } catch { /* private */ } };
   const read = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
+  const world = createWorld({ frame, group, invalidate, esc, fmt, ago });   // world analysis layers + fusion (world.js)
   const L = {
     air: { label: 'Voos notáveis', src: 'ADS-B · adsb.lol', fresh: 'live', def: false },
     sea: { label: 'Navios', src: 'AIS terrestre · aisstream.io', fresh: 'live', def: false },
+    ...world.layers,
     mkt: { label: 'Mercados', src: 'Yahoo Finance', fresh: 'delay', def: true },
     news: { label: 'Notícias', src: 'GDELT 2.0', fresh: '15m', def: true },
     cities: { label: 'Cidades', src: 'Natural Earth', fresh: 'static', def: true },
@@ -52,6 +55,7 @@ export function createIntel({ frame, gcam, scene, hud, mobile, invalidate, enter
       <header><span class="gx-cap">MUNDO</span><h2>Globo</h2><p>Inteligência global em tempo real e quase real</p><button type="button" class="gx-fold" aria-label="Dobrar painel"></button></header>
       <div class="gx-body">
         <section class="gx-layers"></section>
+        <section class="gx-sec gx-world"></section>
         <section class="gx-sec gx-mkt"><h3>Mercados <small></small></h3><div class="gx-mkt-rows"></div></section>
         <section class="gx-sec gx-news"><h3>Notícias · última hora <small></small></h3><ol class="gx-news-rows"></ol></section>
       </div>
@@ -63,7 +67,7 @@ export function createIntel({ frame, gcam, scene, hud, mobile, invalidate, enter
   hud.querySelector('.gx-src').textContent = `Fontes: ${attrib}; Natural Earth; adsb.lol (ODbL); aisstream.io; GDELT; Yahoo Finance.`;
   hud.querySelector('.gx-fold').onclick = () => panel.classList.toggle('folded');
   if (mobile) panel.classList.add('folded');
-  const FRESH = { live: 'AO VIVO', delay: 'ATRASO ≤15 MIN', '15m': 'CADA 15 MIN', static: 'ESTÁTICO', day: 'ONTEM' };
+  const FRESH = { live: 'AO VIVO', delay: 'ATRASO ≤15 MIN', '15m': 'CADA 15 MIN', static: 'ESTÁTICO', day: 'ONTEM', ...world.FRESH };
   function paintLayers() {
     hud.querySelector('.gx-layers').innerHTML = Object.entries(L).map(([k, l]) => {
       const s = l.st, live = l.fresh === 'live' && s.state === 'ok';
@@ -80,8 +84,9 @@ export function createIntel({ frame, gcam, scene, hud, mobile, invalidate, enter
     apply(); paintLayers(); invalidate();
   });
   function apply() {
-    airPts.visible = L.air.on; seaPts.visible = L.sea.on; borders.visible = L.borders.on;
-    if (sel && !L[sel.layer]?.on) select(null);
+    airPts.visible = L.air.on; seaPts.visible = L.sea.on; borders.visible = L.borders.on; world.apply(L);
+    const lk = sel ? (sel.layer in world.owner ? world.owner[sel.layer] : sel.layer) : null;
+    if (sel && lk && !L[lk]?.on) select(null);
   }
 
   // ─── geometry helpers ───
@@ -251,7 +256,7 @@ void main() {
     catch (e) { L.news.st = { ...L.news.st, state: D.news.length ? 'ok' : 'err', note: e.message }; }
     paintLayers(); invalidate();
   }
-  const polls = [[pollAir, 20000], [pollSea, 120000], [pollMkt, 60000], [pollNews, 300000]].map(([f, every]) => ({ f, every, at: 0 }));
+  const polls = [[pollAir, 20000], [pollSea, 120000], [pollMkt, 60000], [pollNews, 300000], ...world.polls].map(([f, every]) => ({ f, every, at: 0 }));
   let active = false;
   function setActive(v) { active = v; if (v) { for (const p of polls) if (Date.now() - p.at > p.every * 0.5) { p.at = Date.now(); p.f(); } } else select(null); }
   setInterval(() => { if (!active) return; for (const p of polls) if (Date.now() - p.at > p.every) { p.at = Date.now(); p.f(); } }, 2000);
@@ -314,6 +319,7 @@ void main() {
       want.push({ id, pri, x: s.x + dx, y: s.y + dy, cls, html, layer, d });
     };
     add(LIS.id, 1e12, LIS.lat, LIS.lon, 0, 'gx-mk gx-lis', `<i></i><b>LISBOA</b><small>ENTRAR NA CIDADE 3D</small>`, 'lisboa', LIS);
+    world.labels(add, range, L);
     if (L.news.on) for (const c of D.news) {
       const big = c.score > 12 || c.conflict;
       add(c.id, 3e6 + c.score * 1e4, c.lat, c.lon, 0, `gx-mk gx-news${c.conflict ? ' amb' : ''}${big ? ' big' : ''}`,
@@ -355,7 +361,7 @@ void main() {
     const scan = (rows, layer, h) => { for (const r of rows) { const s = screen(r.lat, r.lon, h(r), _sp); if (!s) continue; const d = (s.x - x) ** 2 + (s.y - y) ** 2; if (d < bd) { bd = d; best = { layer, d: r }; } } };
     if (L.air.on) scan(D.air, 'air', (r) => Math.max(1500, (r.alt > 0 ? r.alt : 0) * 0.3048));
     if (!best && L.sea.on) scan(D.sea, 'sea', () => 400);
-    return best;
+    return best || world.pick(x, y, screen, groundAt, L);
   }
   function click(x, y) {
     const p = pickAt(x, y);
@@ -402,6 +408,8 @@ void main() {
         ${row('Artigos (1 h)', d.n)}${row('Menções', fmt(d.mentions))}${row('Tom médio', fmt(d.tone, 1))}
         <ol class="gx-heads">${d.items.map((it) => `<li><a href="${esc(it.url)}" target="_blank" rel="noopener noreferrer">${esc(it.title || (CAMEO[it.root] || 'Artigo') + ' · ' + it.host)}</a><small>${esc(it.host)} · ${esc(CAMEO[it.root] || '')}</small></li>`).join('')}</ol>
         <p class="gx-note">GDELT: notícias codificadas e geolocalizadas por máquina; títulos lidos do endereço do artigo. Pistas, não factos confirmados.</p>`;
+    } else if (world.card(s, row, badge)) {
+      h = world.card(s, row, badge);
     } else if (s.layer === 'cities') {
       h = `<header><span class="gx-cap">${d.cap ? 'CAPITAL' : 'CIDADE'}</span><h3>${esc(d.name)}</h3></header>${row('País', esc(d.country))}${row('População (aglom.)', fmt(d.pop))}${row('Coordenadas', `${d.lat.toFixed(2)}, ${d.lon.toFixed(2)}`)}`;
     }
@@ -423,9 +431,15 @@ void main() {
     borders.material.uniforms.uA.value = 0.32 * (1 - Math.min(1, Math.max(0, (8e5 - range) / 6e5)) * 0.6);
     const sst = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
     coastLn.material.uniforms.uA.value = (uniforms.uTac.value > 0.5 ? 0.75 : 0.3) * sst(1.2e6, 3e6, range);
+    world.beforeRender(range);
     void pr;
   }
 
+  world.bind({
+    setState: (k, st) => { L[k].st = { ...L[k].st, ...st }; paintLayers(); },
+    select: (x) => select(x), flyTo: (...a) => flyTo(...a), cities: () => D.cities,
+  });
+  world.mount(hud.querySelector('.gx-world'));
   paintLayers(); apply();
-  return { setActive, update, layout, click, hover, select, groundAt, beforeRender, get selected() { return sel; }, data: D, layers: L };
+  return { setActive, update, layout, click, hover, select, groundAt, beforeRender, get selected() { return sel; }, data: D, layers: L, world };
 }
