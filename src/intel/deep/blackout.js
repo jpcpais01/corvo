@@ -25,6 +25,7 @@ function clearConf(r, g, b) {
   for (let i = 1; i < CS_G.length; i++) if (g >= CS_G[i]) return (i - 1) * 0.05 + ((CS_G[i - 1] - g) / Math.max(1, CS_G[i - 1] - CS_G[i])) * 0.05;
   return 0.88;
 }
+export const BO_GRID = { get W() { return W; }, get H() { return H; }, res, BB };
 const pxLL = (i, j) => [BB.n - (j + 0.5) * res, BB.w + (i + 0.5) * res];
 const day = (k) => new Date(Date.now() - k * 86400e3).toISOString().slice(0, 10);
 const b64 = (u8) => { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode(...u8.subarray(i, i + 0x8000)); return btoa(s); };
@@ -154,5 +155,5 @@ export function initBlackout({ invalidate = () => {}, marks }) {
       invalidate();
     },
   });
-  return {};
+  return { get state() { return st; } };
 }

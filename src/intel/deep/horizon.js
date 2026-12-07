@@ -69,7 +69,7 @@ export function initHorizon({ camera, canvas, invalidate = () => {}, engines }) 
       const t = Date.parse(g.startdatetime + (g.startdatetime.endsWith('Z') ? '' : 'Z')) / 1000 - lisOffset(), t2 = Date.parse(g.enddatetime + 'Z') / 1000 - lisOffset();
       if (t2 < now || t > now + 24 * 3600) continue;
       const c = window.__deepParishes?.[norm(g.parish)];
-      L.push({ k: 'power', t, t2, title: `Corte programado de eletricidade · ${g.parish}`, where: `${g.municipality} · ${g.zips} códigos postais · ${hm(t)}–${hm(t2)}`, lat: c?.[0] ?? LIS.lat, lon: c?.[1] ?? LIS.lon, src: 'E-Redes (dados abertos, trabalhos programados)', conf: 0.9, far: t > end });
+      L.push({ k: 'power', t, t2, parish: g.parish, muni: g.municipality, zips: g.zips, title: `Corte programado de eletricidade · ${g.parish}`, where: `${g.municipality} · ${g.zips} códigos postais · ${hm(t)}–${hm(t2)}`, lat: c?.[0] ?? LIS.lat, lon: c?.[1] ?? LIS.lon, src: 'E-Redes (dados abertos, trabalhos programados)', conf: 0.9, far: t > end });
     }
     // traffic anomalies now → decay toward normal (no learned normal yet: say so)
     for (const e of (pat?.events || []).filter((x) => x.kind === 'tr' && !x.learning).slice(0, 6)) {

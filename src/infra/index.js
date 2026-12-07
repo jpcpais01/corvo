@@ -420,7 +420,7 @@ export function initInfra({ scene, camera, controls, canvas, live, mobile = fals
     get on() { return on; },
     // test hooks
     select: (type, name) => { const L = type === 'sub' ? d.subs : type === 'plant' ? d.plants : d.assets; const i = L.findIndex((x) => (x.n || x.name) === name); if (i >= 0) select({ type, i }, { fly: true }); return i; },
-    sim, get data() { return d; }, get vis() { return vis.length; }, get stats() { return { near: pylNear.count, far: pylFar.count, wires: wireGeo.drawRange.count, pyl: pyl.length }; },
+    sim, load, get M() { return M; }, get svc() { return svc; }, get data() { return d; }, get vis() { return vis.length; }, get stats() { return { near: pylNear.count, far: pylFar.count, wires: wireGeo.drawRange.count, pyl: pyl.length }; },
   };
 }
 
