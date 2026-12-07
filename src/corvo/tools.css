@@ -1,0 +1,305 @@
+/* CORVO: every tool's own panel, card, legend and map label, in the console's "monument" language (see theme.css).
+   The layers keep their markup and logic; this sheet (imported last, from main.js) gives them one look:
+   a stone slab with a hairline edge, square corners, inscription capitals for the name of the thing, sans for prose,
+   monospace for every number, a marble slab for whatever is selected or primary, and colour only where it is data
+   (intensity scales, line colours, severities). No blur, no glow, no pills. Positions put them in the free map area. */
+
+/* ── the family ── */
+html body :is(.live-card, .st-card, .ev-card, .lm-card, .map-card, .sight-card, .an-card, .reach-card, .seis-card, .seis-panel, .measure, .cam-card,
+  .inf-card, .inf-sim, .pat-card, .legend, .hud-more, #stats, .co-sheet, .install, .smt-panel, .dp-replay) {
+  border-radius: 0 !important; border: 1px solid var(--line-2) !important; background: var(--panel) !important; color: var(--ink) !important;
+  backdrop-filter: none !important; -webkit-backdrop-filter: none !important; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55) !important;
+}
+html body :is(.live-card, .st-card, .ev-card, .lm-card, .map-card, .sight-card, .an-card, .reach-card, .seis-card, .seis-panel, .measure, .cam-card, .inf-card, .inf-sim, .pat-card, .legend, .hud-more, #stats, .co-sheet, .install, .smt-panel, .dp-replay)
+  :is(div, span, button, input, select, textarea, li, ul, ol, img, a, i, b, label, section, header, footer, output, canvas, video, table, dl) { border-radius: 0 !important; }
+/* the cards and panels that are prose + data: sans, numbers in mono */
+html body :is(.live-card, .st-card, .ev-card, .lm-card, .map-card, .sight-card, .an-card, .reach-card, .seis-card, .seis-panel, .measure, .cam-card, .inf-card, .inf-sim, .pat-card, .legend, .co-sheet, .install),
+html body :is(.live-card, .st-card, .ev-card, .lm-card, .map-card, .sight-card, .an-card, .reach-card, .seis-card, .seis-panel, .measure, .cam-card, .inf-card, .inf-sim, .pat-card, .legend, .co-sheet, .install) :is(div, span, p, small, em, b, strong, button, input, select, textarea, li, label, a, dt, dd, td, th, output, header, footer, h3, h4, h5) {
+  font-family: var(--sans) !important; letter-spacing: 0;
+}
+html body :is(.live-card, .st-card, .ev-card, .lm-card, .map-card, .sight-card, .an-card, .reach-card, .seis-card, .seis-panel, .measure, .cam-card, .inf-card, .inf-sim, .pat-card, .legend, .co-sheet)
+  :is(dd, td:last-child, output, time, .num, .ms-val, .ms-read, .ms-unit, .facts b, .kpi b, .ends, .il, .m, .val, .cd, .when, .ticks, .hero b, .an-tl-ax, .pmf b, .ln, .eta, .min) {
+  font-family: var(--mono) !important; font-variant-numeric: tabular-nums; letter-spacing: 0 !important;
+}
+/* the name of the thing: inscription capitals */
+html body :is(.live-card, .st-card, .ev-card, .lm-card, .map-card, .sight-card, .an-card, .reach-card, .seis-card, .cam-card, .inf-card, .pat-card) .ti,
+html body :is(.seis-panel .hd b, .inf-sim header b, .measure .ms-title) {
+  font: 600 15px/1.25 var(--serif) !important; letter-spacing: 0.1em !important; text-transform: uppercase; color: var(--hi) !important;
+}
+html body :is(.live-card, .st-card, .ev-card, .lm-card, .map-card, .sight-card, .an-card, .reach-card, .seis-card, .cam-card, .inf-card, .pat-card, .seis-panel, .inf-sim, .measure, .legend) small { color: var(--muted) !important; }
+html body :is(.live-card, .st-card, .ev-card, .lm-card, .map-card, .sight-card, .an-card, .reach-card, .seis-card, .cam-card, .inf-card, .pat-card, .seis-panel, .inf-sim, .measure, .legend) em {
+  color: var(--faint) !important; font-style: normal; }
+html body :is(.map-card, .inf-card, .seis-card, .an-card, .pat-card, .live-card, .st-card, .ev-card) dl { border-top: 1px solid var(--line-2); padding-top: 8px; margin-top: 8px; }
+html body :is(.map-card, .inf-card, .seis-card, .an-card, .pat-card) dl div { padding: 3px 0; border-bottom: 1px solid var(--line); }
+html body :is(.map-card, .inf-card, .seis-card, .an-card, .pat-card, .measure, .live-card) dt { color: var(--faint) !important; font: 500 9.5px/1.6 var(--mono) !important; letter-spacing: 0.14em !important; text-transform: uppercase; }
+html body :is(.map-card, .inf-card, .seis-card, .an-card, .pat-card, .measure, .live-card) dd { color: var(--hi) !important; font-weight: 500 !important; font-size: 12px !important; }
+
+/* ── controls inside them ── */
+/* close: one square × top right */
+html body :is(.live-card, .st-card, .ev-card, .lm-card, .map-card, .sight-card, .an-card, .reach-card, .seis-card, .seis-panel, .measure, .cam-card, .inf-card, .inf-sim, .pat-card) :is(.x, button.x) {
+  width: 30px !important; height: 30px !important; display: grid; place-items: center; padding: 0 !important; border: 0 !important; background: none !important;
+  color: var(--muted) !important; font: 300 20px/1 var(--sans) !important; backdrop-filter: none !important; }
+html body :is(.live-card, .st-card, .ev-card, .lm-card, .map-card, .sight-card, .an-card, .reach-card, .seis-card, .seis-panel, .measure, .cam-card, .inf-card, .inf-sim, .pat-card) :is(.x, button.x):hover { color: var(--hi) !important; background: var(--hover) !important; }
+/* segmented choices and chips: hairline boxes; the chosen one is a marble slab */
+html body :is(.sight-card .seg button, .sight-card .chips button, .ms-modes button, .reach-ui .seg button, .reach-ui .acts button, .seis-panel .tabs button, .seis-panel .seg button,
+  .an-legend .chips button, .inf-chips button, .ev-legend button, .air-legend .chips button, .emg-chips button, .scen-panel .move, .measure footer button, .inf-sim .add .tap,
+  .seis-card .acts button, .fl-legend .fl-ctl button, .veg-legend button, .hab-seg button, .sat-cls button, .live-card .acts button, .st-card button:not(.x), .card-acts button) {
+  border: 1px solid var(--line-2) !important; background: none !important; color: var(--ink) !important; box-shadow: none !important; text-shadow: none !important;
+  font: 500 11.5px/1.15 var(--sans) !important; letter-spacing: 0 !important; min-height: 28px; cursor: pointer; }
+html body :is(.sight-card .seg, .ms-modes, .reach-ui .seg, .hab-seg) { background: none !important; padding: 0 !important; gap: 0 !important; border-radius: 0 !important; box-shadow: none !important; }
+html body :is(.sight-card .seg, .ms-modes, .reach-ui .seg, .hab-seg) button + button { border-left: 0 !important; }
+html body :is(.sight-card .seg button, .sight-card .chips button, .ms-modes button, .reach-ui .seg button, .reach-ui .acts button, .seis-panel .tabs button, .seis-panel .seg button,
+  .an-legend .chips button, .inf-chips button, .ev-legend button, .air-legend .chips button, .emg-chips button, .scen-panel .move, .measure footer button, .inf-sim .add .tap,
+  .seis-card .acts button, .fl-legend .fl-ctl button, .veg-legend button, .hab-seg button, .sat-cls button, .live-card .acts button, .st-card button:not(.x), .card-acts button):hover { border-color: var(--line-3) !important; color: var(--hi) !important; }
+html body :is(.sight-card .seg button[aria-selected='true'], .sight-card .chips button[aria-pressed='true'], .ms-modes button[aria-selected='true'], .reach-ui .seg button.on, .reach-ui .acts .pick.on,
+  .seis-panel .tabs button.on, .seis-panel .seg button.on, .an-legend .chips button[aria-pressed='true'], .ev-legend button.on, .air-legend .chips button.on,
+  .emg-chips button[aria-checked='true'], .scen-panel .move.on, .inf-sim .add .tap.on, .fl-legend .fl-ctl .fl-mode.on, .veg-legend button.on, .veg-legend button[aria-pressed='true'], .hab-seg button.on, .hab-seg button[aria-selected='true'],
+  .measure footer button.pri, .seis-card .acts button:not(.go), .inf-card .go, .inf-sim-open, .lm-card .go, .smt-panel .smt-seg button.on, .dp-replay .smt-seg button.on, .smt-panel.dp .dp-tabs button.on) {
+  background: var(--hi) !important; border-color: var(--hi) !important; color: var(--bg) !important; }
+html body .inf-chips button[aria-checked='true'] { border-color: var(--line-3) !important; color: var(--hi) !important; }
+html body .inf-chips button[aria-checked='false'] { opacity: 0.45; }
+html body :is(.inf-card .go, .inf-sim-open, .lm-card .go) { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 34px; padding: 0 14px !important; border: 0 !important;
+  font: 600 10px/1 var(--mono) !important; letter-spacing: 0.16em !important; text-transform: uppercase; text-decoration: none; cursor: pointer; }
+html body :is(.inf-card .go, .inf-sim-open, .lm-card .go):hover { background: #fff !important; }
+html body :is(.seis-card .acts button, .measure footer button) { font: 600 10px/1 var(--mono) !important; letter-spacing: 0.12em !important; text-transform: uppercase; }
+/* fields */
+html body :is(.live-card, .st-card, .ev-card, .sight-card, .reach-card, .seis-panel, .measure, .inf-card, .inf-sim, .legend, .dp-replay, .smt-panel) :is(input[type='search'], input[type='text'], input[type='number'], select, textarea) {
+  background: var(--bg) !important; border: 1px solid var(--line-2) !important; border-radius: 0 !important; color: var(--hi) !important; font: 400 12.5px/1.3 var(--sans) !important; box-shadow: none !important; }
+html body :is(.live-card, .st-card, .ev-card, .sight-card, .reach-card, .seis-panel, .measure, .inf-card, .inf-sim, .legend, .dp-replay, .smt-panel) input[type='range'] { accent-color: var(--hi) !important; }
+html body :is(.live-card, .st-card, .ev-card, .sight-card, .reach-card, .seis-panel, .measure, .inf-card, .inf-sim, .legend, .dp-replay, .smt-panel) :is(input, select, textarea):focus { border-color: var(--line-3) !important; outline: none; }
+
+/* ═════════ where they sit: the free map area ═════════ */
+html body :is(.measure, .seis-stack) { left: calc(var(--cx-left) + var(--safe-l) + 22px) !important; bottom: calc(var(--cx-bot) + var(--safe-b) + 22px) !important; right: auto !important; }
+html body .inf-sim { right: calc(var(--cx-right) + var(--safe-r) + 18px) !important; bottom: calc(var(--cx-bot) + var(--safe-b) + 18px) !important; top: calc(var(--cx-top) + var(--safe-t) + 18px) !important; left: auto !important;
+  width: 404px !important; max-height: none !important; }
+html.cx-card body .inf-sim { right: calc(var(--cx-right) + var(--safe-r) + 18px + 364px + 10px) !important; }
+html body .dp-replay { bottom: calc(var(--cx-bot) + var(--safe-b) + 18px) !important; left: calc((var(--cx-left) + 100vw - var(--cx-right)) / 2) !important; transform: translateX(-50%) !important; width: min(880px, calc(100vw - var(--cx-left) - var(--cx-right) - 40px)) !important; }
+html body .smt-panel { top: calc(var(--cx-top) + var(--safe-t) + 18px) !important; left: calc(var(--cx-left) + var(--safe-l) + 18px) !important; width: min(1000px, calc(100vw - var(--cx-left) - var(--cx-right) - 36px)) !important;
+  height: min(640px, calc(100dvh - var(--cx-top) - var(--cx-bot) - 36px)) !important; }
+html body .reach-ui { z-index: 6; }
+@media (max-width: 640px) {
+  html body :is(.measure, .seis-stack) { left: 8px !important; right: 8px !important; width: auto !important; bottom: calc(var(--cx-tabs) + var(--safe-b) + 8px) !important; }
+  html body .inf-sim { left: 8px !important; right: 8px !important; width: auto !important; top: auto !important; bottom: calc(var(--cx-tabs) + var(--safe-b) + 8px) !important; max-height: 60dvh !important; }
+  html body .dp-replay { left: 50% !important; width: calc(100vw - 16px) !important; bottom: calc(var(--cx-tabs) + var(--safe-b) + 54px) !important; }
+  html body .smt-panel { left: 0 !important; right: 0 !important; top: auto !important; bottom: calc(var(--cx-tabs) + var(--safe-b)) !important; width: 100% !important; height: 72dvh !important; }
+}
+
+/* ═════════ legends: small plaques, bottom left of the map ═════════ */
+html body .cx-legends .legend { padding: 12px 14px !important; box-shadow: none !important; font-size: 11px; color: var(--muted) !important; }
+html body .legend :is(h4, .lg-t) { margin: 0 0 8px; font: 600 11px/1.2 var(--serif) !important; letter-spacing: 0.16em !important; text-transform: uppercase; color: var(--hi) !important; }
+html body .legend .bar { height: 8px !important; border-radius: 0 !important; box-shadow: none !important; }
+html body .legend .ends { color: var(--ink) !important; font-weight: 500 !important; font-size: 10.5px; }
+html body .legend small { font-size: 10px; line-height: 1.45; }
+
+/* ═════════ labels over the city: dark plates, marble type, square ═════════ */
+html .maplabel { text-shadow: 0 0 3px #000, 0 0 2px #000; color: var(--hi); font-family: var(--sans); }
+html .maplabel span { color: var(--muted); }
+html .maplabel :is(b) { color: var(--hi); }
+html .maplabel.wx-st { border-radius: 0 !important; background: var(--panel) !important; border: 1px solid var(--line-2) !important; text-shadow: none; backdrop-filter: none !important; }
+html .maplabel.wx-st b, html .maplabel.conc b { font-family: var(--mono) !important; font-weight: 500 !important; color: var(--hi) !important; letter-spacing: 0 !important; }
+html .maplabel.frg b { font: 600 12px/1.1 var(--serif) !important; letter-spacing: 0.14em !important; text-transform: uppercase; }
+html .maplabel.inf { font: 500 10px/1.2 var(--mono); letter-spacing: 0.04em; }
+html .maplabel.inf.fail { background: var(--red) !important; color: #fff !important; text-shadow: none; padding: 2px 6px; }
+html :is(.maplabel.orb-pin, .maplabel.dec-pin, .maplabel.int-pin) { border-radius: 0 !important; background: var(--panel) !important; border-color: var(--line-2) !important; color: var(--hi) !important; text-shadow: none; }
+html .maplabel.orb-pin i { border-radius: 0 !important; }
+html :is(.maplabel.orb-pin.sel, .maplabel.dec-pin.sel, .maplabel.int-pin.sel) { border-color: var(--acc) !important; }
+html .maplabel.dec-pin.s2 { border-color: var(--red) !important; } html .maplabel.dec-pin.s2 i { background: var(--red) !important; animation: cx-breath 1.25s ease-in-out infinite !important; }
+html .maplabel.int-pin.s1, html .maplabel.dec-pin:not(.s0):not(.s2) { border-color: var(--amb) !important; }
+html .maplabel.qk b { border-radius: 0 !important; background: var(--panel) !important; font: 500 11px/1 var(--mono) !important; text-shadow: none; }
+html .ms-tag { border-radius: 0 !important; font: 500 11.5px/1.3 var(--mono) !important; background: var(--panel) !important; color: var(--hi) !important; box-shadow: none !important; border: 1px solid var(--line-2); }
+html :is(.ms-tag.total, .ms-tag.area, .ms-tag.alt) { background: var(--hi) !important; color: var(--bg) !important; border-color: var(--hi); }
+html .ms-tag.h { background: var(--amb) !important; color: var(--bg) !important; border-color: var(--amb); }
+html .measure-layer .ms-halo { stroke: rgba(0, 0, 0, 0.7); } html .measure-layer .ms-dot { fill: var(--bg); stroke: var(--hi); }
+html .reach-pin i { border-radius: 0 !important; transform: none !important; width: 12px !important; height: 12px !important; left: -6px !important; top: -6px !important; background: var(--hi) !important; box-shadow: 0 0 0 2px var(--bg) !important; }
+html .reach-pin.to i { background: var(--bg) !important; box-shadow: 0 0 0 2px var(--hi) !important; }
+html .reach-pin b { border-radius: 0 !important; left: 12px !important; top: -10px !important; background: var(--hi) !important; color: var(--bg) !important; font: 600 11px/1.4 var(--mono) !important; }
+
+/* ═════════ per tool ═════════ */
+/* Medir: the reading first and large */
+html body .measure { width: 340px !important; padding: 14px 16px 14px !important; }
+html body .ms-head { margin-top: 14px !important; }
+html body .ms-val { font: 400 36px/1 var(--mono) !important; color: var(--hi) !important; letter-spacing: -0.02em !important; }
+html body .ms-unit { color: var(--muted) !important; font-size: 13px !important; }
+html body .ms-hint { color: var(--muted) !important; }
+html body .ms-prof svg { background: var(--bg) !important; border: 1px solid var(--line); border-radius: 0 !important; }
+html body .ms-prof .gr { fill: rgba(244, 244, 235, 0.16); stroke: var(--muted); } html body .ms-prof .bd { fill: rgba(244, 244, 235, 0.3); }
+html body .ms-prof .ch { stroke: var(--hi); } html body .ms-prof .sc { stroke: var(--amb); }
+html body .measure footer { gap: 6px !important; margin-top: 14px !important; }
+/* Linha de vista */
+html body .sight-card { width: 360px !important; padding: 14px 16px 14px !important; gap: 10px !important; }
+html body .sight-card .row { color: var(--faint) !important; font: 500 9.5px/1.2 var(--mono) !important; letter-spacing: 0.12em !important; text-transform: uppercase; }
+html body .sight-card output { color: var(--hi) !important; font: 500 12px/1 var(--mono) !important; }
+html body .sight-card .out { border-top: 1px solid var(--line-2) !important; padding-top: 12px !important; }
+html body .sight-card .facts b { color: var(--hi) !important; } html body .sight-card .facts.big b { font: 400 26px/1 var(--mono) !important; color: var(--hi) !important; }
+html body .sight-card .verdict b { font: 600 18px/1.1 var(--serif) !important; letter-spacing: 0.12em; text-transform: uppercase; }
+html body .sight-card .verdict.ok b { color: var(--hi) !important; } html body .sight-card .verdict.no b { color: var(--red) !important; }
+html body .sight-card .swap { color: var(--hi) !important; text-decoration: underline; text-underline-offset: 3px; font: 500 10px/1 var(--mono) !important; letter-spacing: 0.12em !important; text-transform: uppercase; }
+html body .sight-card .prof { background: var(--bg) !important; border: 1px solid var(--line); }
+html body .sight-card .prof .gnd { fill: #2a2d31; } html body .sight-card .prof .bld { fill: #4a4d50; }
+html body .sight-card .prof .ok { stroke: var(--hi); } html body .sight-card .prof .pa { fill: var(--hi); } html body .sight-card .prof .pb { fill: var(--acc); }
+html body .sight-card .k-vis { background: var(--hi) !important; } html body .sight-card .k-hid { background: #2a2d31 !important; }
+/* Alcance */
+html body .reach-ui .bands button { border-radius: 0 !important; font-family: var(--mono) !important; text-shadow: none !important; }
+html body .reach-ui .bands button.cap { box-shadow: inset 0 0 0 2px var(--hi) !important; }
+html body .reach-card .up { color: var(--red) !important; }
+/* Sismos + Simular sismo */
+html body .seis-stack { width: 372px !important; }
+html body .seis-panel .hd { padding: 14px 10px 10px 16px !important; align-items: center !important; }
+html body .seis-panel .hd small { font-size: 11.5px; }
+html body .seis-panel .body { padding: 0 16px 14px !important; gap: 10px !important; }
+html body .quake-panel .inset { background: var(--bg) !important; border: 1px solid var(--line); }
+html body .quake-panel .inset .land { fill: rgba(244, 244, 235, 0.1) !important; stroke: rgba(244, 244, 235, 0.25); }
+html body .quake-panel .inset .lx { fill: var(--hi); } html body .quake-panel .inset .lxt { fill: var(--hi); font-family: var(--mono); }
+html body .qlist li { border-top-color: var(--line) !important; padding: 7px 2px !important; }
+html body .qlist li.sel { background: var(--hover) !important; box-shadow: inset 3px 0 0 var(--hi); }
+html body .qlist .m { text-shadow: none !important; color: #111 !important; font-weight: 600 !important; }
+html body .qlist .il { font: 600 12px/1 var(--serif) !important; color: var(--muted) !important; }
+html body .scen-panel .row { color: var(--faint) !important; font-size: 11px; }
+html body .scen-panel .row b { color: var(--hi) !important; }
+html body .scen-panel .kpi div { background: var(--panel-2) !important; border: 1px solid var(--line); padding: 10px 4px !important; }
+html body .scen-panel .kpi b { font: 400 20px/1.1 var(--mono) !important; text-shadow: none !important; }
+html body .scen-panel .kpi div:not(:first-child) b { font: 400 15px/1.5 var(--mono) !important; }
+html body .scen-panel .bar span { font-family: var(--mono) !important; font-weight: 500 !important; }
+html body .scen-panel .move { border-style: solid !important; }
+/* Infraestrutura: the asset card and the cascade simulator */
+html body .inf-card { padding: 16px 16px 14px !important; gap: 6px !important; }
+html body .inf-card dl div.warn dd { color: var(--amb) !important; } html body .inf-card dl div.ok dd { color: var(--hi) !important; }
+html body .inf-card .acts { margin-top: 10px !important; }
+html body .inf-legend .inf-kv { color: var(--ink) !important; font: 500 10px/1 var(--mono) !important; gap: 10px !important; margin: 10px 0 !important; }
+html body .inf-legend .inf-kv i { height: 3px; border-radius: 0 !important; }
+html body .inf-legend .inf-sim-open { width: 100%; margin: 4px 0 8px; }
+html body .inf-chips { gap: 4px !important; }
+html body .inf-chips button i { border-radius: 0 !important; }
+html body .inf-sim { display: flex; flex-direction: column; }
+html body .inf-sim header { position: relative; display: grid; gap: 6px; padding: 18px 48px 16px 18px !important; border-bottom: 1px solid var(--line-2); }
+html body .inf-sim header .cap { font: 500 9px/1 var(--mono) !important; letter-spacing: 0.24em !important; color: var(--faint); }
+html body .inf-sim header b { font-size: 22px !important; letter-spacing: 0.16em !important; }
+html body .inf-sim header b::before { content: none !important; }
+html body .inf-sim header em { font: 400 12px/1.4 var(--sans) !important; color: var(--muted) !important; }
+html body .inf-sim .x { position: absolute !important; top: 12px !important; right: 10px !important; }
+html body .inf-sim .fails { padding: 14px 18px 0 !important; gap: 6px !important; }
+html body .inf-sim .fails:empty { display: none; }
+html body .inf-sim .chip { background: var(--red) !important; color: #fff !important; padding: 0 0 0 0 !important; gap: 0 !important; font: 500 12px/1 var(--sans) !important; height: 30px; }
+html body .inf-sim .chip .cd { align-self: stretch; display: grid; place-items: center; padding: 0 8px; background: rgba(0, 0, 0, 0.22); font: 600 9.5px/1 var(--mono) !important; letter-spacing: 0.1em; margin-right: 9px; }
+html body .inf-sim .chip button { background: none !important; color: #fff !important; width: 30px !important; height: 30px !important; font-size: 16px; }
+html body .inf-sim .fails .clear { color: var(--muted) !important; font: 500 10px/1 var(--mono) !important; letter-spacing: 0.12em; text-transform: uppercase; }
+html body .inf-sim .add { padding: 14px 18px 4px !important; gap: 6px !important; }
+html body .inf-sim .add input { height: 34px; padding: 0 11px !important; }
+html body .inf-sim .add .tap { padding: 0 12px !important; height: 34px; font: 600 10px/1 var(--mono) !important; letter-spacing: 0.12em !important; text-transform: uppercase; }
+html body .inf-sim .sugg { margin: 6px 18px 4px !important; padding: 0 !important; background: var(--bg) !important; border: 1px solid var(--line-2); max-height: 240px; }
+html body .inf-sim .sugg button { padding: 8px 10px !important; gap: 12px !important; border-bottom: 1px solid var(--line) !important; }
+html body .inf-sim .sugg button:hover { background: var(--hover) !important; }
+html body .inf-sim .sugg .cd { flex: none; width: 52px !important; text-align: left !important; font: 600 9px/1 var(--mono) !important; letter-spacing: 0.12em; color: var(--muted); padding-left: 7px; align-self: stretch; display: flex; align-items: center; }
+html body .inf-sim .sugg span { color: var(--hi); font-size: 12.5px; gap: 2px; }
+html body .inf-sim .tl { padding: 14px 18px 6px !important; grid-template-columns: 34px 1fr !important; gap: 0 12px !important; border-top: 1px solid var(--line); margin-top: 10px; }
+html body .inf-sim .tl .play { width: 34px !important; height: 34px !important; background: var(--hi) !important; color: var(--bg) !important; font-size: 11px !important; }
+html body .inf-sim .tl .ticks { color: var(--faint) !important; font: 500 9px/1 var(--mono) !important; margin-top: 4px !important; }
+html body .inf-sim .out { padding: 10px 18px 12px !important; }
+html body .inf-sim .hint { color: var(--muted) !important; line-height: 1.55; }
+html body .inf-sim .when { font: 500 9.5px/1 var(--mono) !important; letter-spacing: 0.2em !important; color: var(--faint) !important; margin: 4px 0 12px !important; }
+html body .inf-sim .hero { display: grid; grid-template-columns: auto 1fr; align-items: baseline; column-gap: 12px; row-gap: 8px; padding: 16px 16px 14px; margin-bottom: 12px; background: var(--panel-2); border: 1px solid var(--line-2); box-shadow: inset 6px 0 0 var(--stone); }
+html body .inf-sim .hero.bad { box-shadow: inset 6px 0 0 var(--red); } html body .inf-sim .hero.warn { box-shadow: inset 6px 0 0 var(--amb); } html body .inf-sim .hero.ok { box-shadow: inset 6px 0 0 var(--hi); }
+html body .inf-sim .hero .cd { grid-column: 1 / -1; font: 600 9px/1 var(--mono) !important; letter-spacing: 0.22em; color: var(--muted); }
+html body .inf-sim .hero b { font: 400 38px/1 var(--mono) !important; color: var(--hi); letter-spacing: -0.02em !important; }
+html body .inf-sim .hero.bad b { color: var(--red); }
+html body .inf-sim .hero span { font: 500 13px/1.3 var(--sans) !important; color: var(--hi); }
+html body .inf-sim .hero .w { grid-column: 1 / -1; font: 600 17px/1.2 var(--serif) !important; letter-spacing: 0.1em !important; text-transform: uppercase; }
+html body .inf-sim .hero p { grid-column: 1 / -1; margin: 0; font-size: 12px; line-height: 1.5; color: var(--muted); }
+html body .inf-sim .imp { gap: 0 !important; border-top: 1px solid var(--line-2); }
+html body .inf-sim .imp li { grid-template-columns: 52px 1fr auto !important; gap: 12px !important; padding: 10px 0 11px 0 !important; background: none !important; border: 0 !important; border-bottom: 1px solid var(--line) !important; box-shadow: none; }
+html body .inf-sim .imp li .cd { align-self: start; display: block; padding: 5px 0 5px 8px; font: 600 9px/1 var(--mono) !important; letter-spacing: 0.12em; color: var(--muted); text-align: left !important; box-shadow: inset 3px 0 0 var(--stone); }
+html body .inf-sim .imp li.bad .cd { box-shadow: inset 3px 0 0 var(--red); color: var(--hi); } html body .inf-sim .imp li.warn .cd { box-shadow: inset 3px 0 0 var(--amb); color: var(--hi); } html body .inf-sim .imp li.ok .cd { box-shadow: inset 3px 0 0 var(--hi); }
+html body .inf-sim .imp b { color: var(--hi); font-weight: 500 !important; font-size: 12.5px !important; }
+html body .inf-sim .imp p { color: var(--muted) !important; font-size: 11.5px !important; line-height: 1.5; margin-top: 4px !important; }
+html body .inf-sim .imp table { color: var(--ink) !important; font-size: 11px !important; margin-top: 6px !important; }
+html body .inf-sim .imp .fly { border: 1px solid var(--line-2) !important; color: var(--muted) !important; font: 600 9px/1 var(--mono) !important; letter-spacing: 0.14em; padding: 5px 7px !important; align-self: start; }
+html body .inf-sim .imp .fly:hover { background: var(--hi) !important; color: var(--bg) !important; border-color: var(--hi) !important; }
+html body .inf-sim footer { padding: 12px 18px 14px !important; color: var(--faint) !important; border-top: 1px solid var(--line-2) !important; font-size: 10.5px !important; line-height: 1.5; }
+
+/* ═════════ the deep-intel theatres (GNSS, órbitas, engano, cascata, resiliência…) and replay ═════════ */
+html body .smt-panel, html body .dp-replay {
+  --smt-bg: var(--panel); --smt-line: var(--line-2); --smt-acc: var(--hi); --smt-red: var(--red); --smt-amb: var(--amb);
+  color: var(--ink) !important; font-family: var(--mono) !important; }
+html body .smt-panel header { padding: 14px 14px 14px 18px !important; gap: 14px !important; }
+html body .smt-panel header b { font: 600 17px/1 var(--serif) !important; letter-spacing: 0.16em !important; text-transform: uppercase; color: var(--hi) !important; }
+html body .smt-tag { color: var(--faint) !important; letter-spacing: 0.24em !important; font-size: 9.5px !important; }
+html body :is(.smt-seg) { border-color: var(--line-2) !important; border-radius: 0 !important; }
+html body .smt-seg button { color: var(--muted) !important; padding: 6px 12px !important; }
+html body .smt-x { color: var(--muted) !important; font-size: 18px !important; }
+html body .smt-panel :is(.gn-body aside, aside) { border-color: var(--line-2) !important; }
+html body .smt-panel h4 { color: var(--faint) !important; letter-spacing: 0.22em !important; font-size: 9.5px !important; margin: 14px 0 6px !important; }
+html body .gn-stats div { border-color: var(--line-2) !important; border-radius: 0 !important; padding: 8px !important; }
+html body .gn-stats b { color: var(--hi) !important; font-weight: 400; } html body .gn-stats b.red { color: var(--red) !important; }
+html body .gn-stats span { color: var(--faint) !important; }
+html body :is(.gn-list button, .dp-list button, .orb-row) { color: var(--hi) !important; border-bottom-color: var(--line) !important; padding: 7px 0 !important; }
+html body :is(.gn-list button span, .orb-row small, .dp-list small, .orb-next) { color: var(--muted) !important; }
+html body :is(.gn-list button em, .orb-row em small, .dp-list em small, .gn-tip small, .smt-panel .muted, .gn-legend) { color: var(--faint) !important; }
+html body :is(.orb-row em, .dp-list em) { color: var(--ink) !important; }
+html body :is(.orb-row.sel, .dp-list button.sel) { background: var(--hover) !important; box-shadow: inset 3px 0 0 var(--hi); }
+html body :is(.gn-list i, .gn-legend i, .orb-row i, .dp-list i) { border-radius: 0 !important; }
+html body .orb-next b { color: var(--hi) !important; }
+html body .orb-gantt .g { stroke: var(--line) !important; } html body .orb-gantt .n { fill: rgba(244, 244, 235, 0.03) !important; } html body .orb-gantt text { fill: var(--faint) !important; }
+html body .dp-card { border-color: var(--line-2) !important; border-radius: 0 !important; background: var(--panel-2); padding: 10px 12px !important; }
+html body .dp-card b { color: var(--hi) !important; } html body .dp-card .k { color: var(--faint) !important; }
+html body .dp-bar { background: var(--stone) !important; border-radius: 0 !important; } html body .dp-bar i { background: var(--hi) !important; }
+html body .dp-why { color: var(--muted) !important; }
+html body .smt-panel.dp .dp-tabs button { border-color: var(--line-2) !important; color: var(--muted) !important; border-radius: 0 !important; padding: 5px 10px !important; }
+html body .smt-panel footer { color: var(--faint) !important; border-top-color: var(--line-2) !important; padding: 10px 18px !important; }
+html body .smt-panel .acc { color: var(--hi) !important; }
+html body .cas-chain { border-left-color: var(--line-3) !important; } html body .cas-chain li::before { background: var(--amb) !important; } html body .cas-chain li.past::before { background: var(--red) !important; }
+html body .cas-chain time { color: var(--hi) !important; }
+html body .res-copy { color: var(--bg) !important; background: var(--hi) !important; border: 0 !important; font: 600 10px/1 var(--mono) !important; letter-spacing: 0.16em; text-transform: uppercase; padding: 11px !important; }
+html body .dp-replay { padding: 10px 14px !important; gap: 12px !important; }
+html body .dp-replay .clk { color: var(--hi) !important; font-size: 17px !important; }
+html body .dp-replay .pl { border-color: var(--hi) !important; background: var(--hi) !important; color: var(--bg) !important; border-radius: 0 !important; width: 32px !important; height: 28px !important; }
+html body .dp-replay small { color: var(--faint) !important; }
+html body .dp-replay .smt-seg button { color: var(--muted) !important; }
+
+/* ═════════ entity cards (inspector column, top right) ═════════ */
+html body :is(.live-card, .st-card, .ev-card, .map-card, .an-card, .reach-card, .seis-card, .pat-card, .cam-card) { padding: 16px 16px 14px !important; }
+html body .live-card { gap: 12px !important; }
+html body .live-card .i { flex: none; align-self: flex-start; padding: 5px 6px; background: var(--stone); color: var(--hi); font: 600 9px/1 var(--mono) !important; letter-spacing: 0.14em; }
+html body .live-card .i svg { width: 16px; height: 16px; display: block; }
+html body .live-card span { color: var(--ink); }
+html body .lm-card .ph { height: 176px !important; filter: grayscale(0.35) contrast(1.05); }
+html body .lm-card .tx { padding: 16px 16px 16px !important; }
+html body .lm-card .ex { color: var(--ink) !important; font-size: 12.5px !important; line-height: 1.6 !important; }
+html body .lm-card .x { background: var(--panel) !important; color: var(--hi) !important; }
+html body .cam-card .cam-media { margin: 0 !important; border-radius: 0 !important; }
+html body .card-note { color: var(--hi) !important; }
+html body .reach-card .ln { border-radius: 0 !important; text-shadow: none !important; font-family: var(--mono) !important; }
+html body .an-card .an-tl .bg { fill: var(--stone); } html body .an-card .an-tl rect:not(.bg) { fill: var(--hi); }
+html body .seis-card .pmf span { border-radius: 0 !important; }
+html body .seis-card .acts a { color: var(--muted) !important; }
+html body .live-card .ln { font-family: var(--sans); }
+/* the environment popover (weather) and the coordinates sheet */
+html body .hud-more { box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55) !important; }
+html body .co-sheet { padding: 16px 18px !important; }
+/* photo + drive modes keep their own full-screen UI; only their chrome is squared */
+html body :is(.photo-ui, .drive-hud) :is(button, .ph-bar, .ph-seg, .ph-badge, .bar) { border-radius: 0 !important; }
+html body .photo-ui :is(button, span, b, small) { font-family: var(--sans); }
+
+/* range sliders in every panel: a thin marble track, a square thumb */
+html body :is(.sight-card, .seis-panel, .inf-sim, .dp-replay, .legend, .measure) input[type='range'] { -webkit-appearance: none; appearance: none; background: none; height: 24px; }
+html body :is(.sight-card, .seis-panel, .inf-sim, .dp-replay, .legend, .measure) input[type='range']::-webkit-slider-runnable-track { height: 2px; background: var(--line-3); }
+html body :is(.sight-card, .seis-panel, .inf-sim, .dp-replay, .legend, .measure) input[type='range']::-webkit-slider-thumb { -webkit-appearance: none; width: 8px; height: 18px; margin-top: -8px; background: var(--hi); border: 0; border-radius: 0; }
+html body :is(.sight-card, .seis-panel, .inf-sim, .dp-replay, .legend, .measure) input[type='range']::-moz-range-track { height: 2px; background: var(--line-3); }
+html body :is(.sight-card, .seis-panel, .inf-sim, .dp-replay, .legend, .measure) input[type='range']::-moz-range-thumb { width: 8px; height: 18px; background: var(--hi); border: 0; border-radius: 0; }
+/* every tool panel says what it is: the console writes the layer's name on its legend (.lg-t), Medir gets its own */
+html body .measure::before { content: 'Medir'; display: block; margin: 0 0 12px; font: 600 15px/1 var(--serif); letter-spacing: 0.1em; text-transform: uppercase; color: var(--hi); }
+html body .legend > .lg-t { display: block; }
+html body .dp-replay input[type='range'] { flex: 1 1 220px !important; min-width: 140px !important; }
+html body .dp-replay .smt-seg { flex: none; }
+html body .dp-replay small { max-width: 150px !important; line-height: 1.4; }
+html body .inf-sim .tl .ticks span { font-family: var(--mono) !important; font-size: 9px; }
+/* camera card: the live 3D projection block (src/cameras) */
+html body .cam-card .cam-3d { margin: 10px 0 4px; padding: 10px 0 0; border-top: 1px solid var(--line-2); display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+html body .cam-card .cam-3d button { font: 600 10px/1 var(--mono) !important; letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink) !important; background: none !important; border: 1px solid var(--line-2) !important; padding: 8px 10px !important; cursor: pointer; }
+html body .cam-card .cam-3d button:hover { border-color: var(--line-3) !important; color: var(--hi) !important; }
+html body .cam-card .cam-3d button:disabled { opacity: 0.4; cursor: default; }
+html body .cam-card .cam-3d .tg i { display: inline-block; width: 7px; height: 7px; margin-right: 7px; background: var(--stone); vertical-align: 0; }
+html body .cam-card .cam-3d .tg[aria-pressed='true'] { background: var(--hi) !important; border-color: var(--hi) !important; color: var(--bg) !important; }
+html body .cam-card .cam-3d .tg[aria-pressed='true'] i { background: var(--acc); }
+html body .cam-card .cam-3d .st { flex-basis: 100%; margin: 4px 0 0; font-size: 12px; line-height: 1.5; color: var(--muted) !important; }
+html body .cam-card .cam-3d .st .num { font-family: var(--mono) !important; color: var(--hi) !important; font-weight: 500; }
+html body .cam-card .cam-3d .st small { color: var(--faint) !important; }

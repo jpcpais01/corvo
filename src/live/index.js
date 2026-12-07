@@ -12,6 +12,8 @@ import { createCars } from './cars.js';
 import { createShips } from './ships.js';
 import { claimTap, tapClaimed, probe } from '../pick.js';
 import { registerLayer } from '../layers/registry.js';
+// entity cards carry a short code, not a pictogram (CORVO console language); unknown icons pass through (svg glyphs)
+const KIND = { '🚗': 'CARRO', '🚌': 'BUS', '🚋': 'ELÉT', 'Ⓜ': 'METRO', '✈': 'AERO', '🚆': 'COMB', '⛴': 'NAVIO' };
 
 const LAYERS = [
   { key: 'traffic', label: 'Trânsito', about: 'Live road speeds (TomTom flow), roads coloured green → red by % of free-flow speed', icon: '<rect x="7.5" y="2.5" width="9" height="19" rx="3"/><circle cx="12" cy="7" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="12" cy="17" r="1.6"/>' },
@@ -122,7 +124,7 @@ export function initLive({ scene, camera, renderer, canvas, ll, bounds, chase, n
   function showCard(key, i, follow) {
     card.dataset.k = key; card.dataset.id = follow ? String(followed.id) : '';
     card.classList.toggle('follow', follow);
-    card.innerHTML = `<b class="i">${i.icon}</b><div><b class="ti">${esc(i.title)}</b><small>${esc(i.sub || '')}</small><p class="ln">${i.lines.map((l) => `<span>${esc(l)}</span>`).join('')}</p><em>${esc(i.src)}</em></div>`
+    card.innerHTML = `<b class="i">${KIND[i.icon] ?? i.icon}</b><div><b class="ti">${esc(i.title)}</b><small>${esc(i.sub || '')}</small><p class="ln">${i.lines.map((l) => `<span>${esc(l)}</span>`).join('')}</p><em>${esc(i.src)}</em></div>`
       + (follow ? '<button type="button" class="exit" aria-label="Deixar de seguir"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg><span>Sair</span></button>'
         : '<button type="button" class="x" aria-label="Fechar">×</button>');
     card.hidden = false;

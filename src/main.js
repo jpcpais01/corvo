@@ -39,6 +39,7 @@ import { view } from './corvo/view.js';
 import { initDeep } from './intel/deep/index.js';
 import { deriveVaryings } from './perf/derive.js';
 import { createFaceTable, FACETAB } from './perf/facetab.js';
+import './corvo/tools.css';   // last: the tools' panels in the console's language (after every layer's own sheet)
 
 const isMobile = matchMedia('(pointer: coarse)').matches || Math.min(screen.width, screen.height) < 700;
 const BENCH = new URLSearchParams(location.search).has('bench');   // ?bench: fixed-view benchmark (src/bench.js); pins dpr + detail

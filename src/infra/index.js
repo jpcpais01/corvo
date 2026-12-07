@@ -321,7 +321,7 @@ export function initInfra({ scene, camera, controls, canvas, live, mobile = fals
       if (a.s === 'mast') rows.push(['', 'Uma estação base aguenta 2–4 h em baterias; depois, buraco de rede móvel à volta.', 'note']);
     }
     card.innerHTML = `<button type="button" class="x" aria-label="Fechar">×</button><b class="ti">${esc(title)}</b><small>${sub}</small><dl>${rowsHtml(rows)}</dl>`
-      + `${note ? `<p class="nt">${esc(note)}</p>` : ''}<div class="acts">${sel.type !== 'plant' ? '<button type="button" class="go fail">⚡ Simular falha</button>' : ''}</div><em>OpenStreetMap · Censos 2021 · modelo iLisboa (estimativa)</em>`;
+      + `${note ? `<p class="nt">${esc(note)}</p>` : ''}<div class="acts">${sel.type !== 'plant' ? '<button type="button" class="go fail">Simular falha</button>' : ''}</div><em>OpenStreetMap · Censos 2021 · modelo iLisboa (estimativa)</em>`;
     card.hidden = false;
     card.querySelector('.x').onclick = () => select(null);
     card.querySelector('.fail')?.addEventListener('click', () => { sim.fail(sel); });
@@ -383,7 +383,7 @@ export function initInfra({ scene, camera, controls, canvas, live, mobile = fals
   const drawLegend = () => {
     legend.innerHTML = `<div class="inf-chips">${CHIPS.map(([k, n]) => `<button type="button" data-k="${k}" aria-checked="${cats.has(k)}"><i style="background:${CAT_COL[k === 'h' ? 'h' : k]}"></i>${n}</button>`).join('')}</div>`
       + `<div class="inf-kv">${[[400, '400 kV'], [220, '220'], [150, '150'], [60, '60'], [30, '≤30']].map(([v, t]) => `<span><i style="background:${KV_COL(v)}"></i>${t}</span>`).join('')}<span class="cb"><i></i>cabo</span></div>`
-      + `<button type="button" class="inf-sim-open">⚡ Simular falhas em cascata</button><small>OSM · estimativas onde os dados abertos faltam</small>`;
+      + `<button type="button" class="inf-sim-open">Simular falhas em cascata</button><small>OSM · estimativas onde os dados abertos faltam</small>`;
   };
   drawLegend();
   legend.addEventListener('click', (e) => {

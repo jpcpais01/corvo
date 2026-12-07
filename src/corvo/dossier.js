@@ -1,4 +1,4 @@
-// 03 DOSSIÊ: the subject under investigation and the case it belongs to.
+// III DOSSIÊ: the subject under investigation and the case it belongs to.
 //   subject  an alert (from the queue or a strike card), a place (right-click / long-press on the city, a search result),
 //            or the entity card a layer has open (a vehicle, a station, a camera…), shown as "em foco"
 //   place    everything CORVO knows around a point: MGRS + decimal + DMS, ground and roof height, the nearest named place,
@@ -127,7 +127,7 @@ export function createDossier(ctx) {
       const a = subject.type === 'alert' ? subject.a : null;
       html += `<section class="cx-sec cx-subject ${a ? 's' + a.sev : ''}">
         <div class="cx-tagrow"><span class="cx-tag ${a ? 's' + a.sev : 'acc'}">${a ? `${sevWord[a.sev]} · ${esc(a.kind)}` : 'LOCAL'}</span>${a?.t ? `<span class="cx-mono dim">${ago(a.t)}</span>` : ''}${a?.src ? `<span class="cx-mono dim">${esc(a.src)}</span>` : ''}</div>
-        <h3>${esc(it.title)}</h3>${a?.where ? `<p class="wh">${esc(a.where)}</p>` : ''}${a?.why ? `<p class="wy">${esc(a.why)}</p>` : ''}
+        <h3 class="${a ? '' : 'place'}">${esc(it.title)}</h3>${a?.where ? `<p class="wh">${esc(a.where)}</p>` : ''}${a?.why ? `<p class="wy">${esc(a.why)}</p>` : ''}
         ${subject.near ? `<p class="wh">${subject.near.d} m de ${esc(subject.near.name)}</p>` : ''}
         ${hasPos ? `<dl class="cx-kv">
           <div><dt>MGRS</dt><dd>${mgrs(lat, lon)}</dd></div>

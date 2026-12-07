@@ -9,7 +9,7 @@ import { esc, fold } from './geo.js';
 export function createPalette(ctx) {
   let pal = null, places = null;
   const loadPlaces = () => (places ??= fetch('/landmarks.json').then((r) => r.json()).then((j) => j.items.map((it) => ({ name: it[1], x: it[6], y: it[7], kind: it[5] }))).catch(() => []));
-  const STG = [['watch', '01', 'Vigiar'], ['alerts', '02', 'Alertas'], ['dossier', '03', 'Dossiê'], ['analysis', '04', 'Análise'], ['brief', '05', 'Briefing']];
+  const STG = [['watch', 'I', 'Vigiar'], ['alerts', 'II', 'Alertas'], ['dossier', 'III', 'Dossiê'], ['analysis', 'IV', 'Análise'], ['brief', 'V', 'Briefing']];
   function open() {
     if (pal) { pal.querySelector('input').focus(); return; }
     loadPlaces();

@@ -2,8 +2,8 @@
 //
 //   top bar    brand · threat state · command search (⌘K) · Lisbon + Zulu clock · environment · feed health · look · sound · analyst
 //   rail       the five stages of the loop (keys 1–5), then the modes (photo, drive…)
-//   workspace  the open stage's panel, beside the rail: 01 VIGIAR (sensors + layers + feeds) · 02 ALERTAS (triage queue)
-//              · 03 DOSSIÊ (subject + case file) · 04 ANÁLISE (tools) · 05 BRIEFING (situation report, export)
+//   workspace  the open stage's panel, beside the rail: I VIGIAR (readings + lenses + feeds) · II ALERTAS (triage queue)
+//              · III DOSSIÊ (subject + case file) · IV ANÁLISE (instruments) · V BRIEFING (situation report, export)
 //   timeline   the clock of the scene (live or scrubbed), the view's coordinates (decimal + MGRS), north
 //   inspector  entity cards from the layers (vehicles, stations, cameras…) stack top right, under the bar
 //   strike     a NEW red alert: the edge flashes red twice, a chime, a hard card at the top that stays until triaged
@@ -27,11 +27,11 @@ const typing = () => /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagNam
 const store = (k, v) => { try { localStorage.setItem(k, v); } catch { /* private mode */ } };
 const read = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
 export const STAGES = [
-  { id: 'watch', n: '01', label: 'Vigiar', icon: I.watch, sub: 'Sensores, camadas e fontes' },
-  { id: 'alerts', n: '02', label: 'Alertas', icon: I.alerts, sub: 'Triagem do que mudou' },
-  { id: 'dossier', n: '03', label: 'Dossiê', icon: I.dossier, sub: 'Sujeito em análise e caso' },
-  { id: 'analysis', n: '04', label: 'Análise', icon: I.analysis, sub: 'Ferramentas sobre um local ou hora' },
-  { id: 'brief', n: '05', label: 'Briefing', icon: I.brief, sub: 'Relatório de situação' },
+  { id: 'watch', n: 'I', label: 'Vigiar', icon: I.watch, sub: 'O que a cidade está a dizer agora' },
+  { id: 'alerts', n: 'II', label: 'Alertas', icon: I.alerts, sub: 'O que mudou, por ordem de gravidade' },
+  { id: 'dossier', n: 'III', label: 'Dossiê', icon: I.dossier, sub: 'Um sujeito, tudo o que se sabe dele' },
+  { id: 'analysis', n: 'IV', label: 'Análise', icon: I.analysis, sub: 'Instrumentos para um local ou uma hora' },
+  { id: 'brief', n: 'V', label: 'Briefing', icon: I.brief, sub: 'O relatório, pronto a entregar' },
 ];
 // entity cards the layers open (they keep their own logic; the console gives them one place to live)
 const CARDS = '.live-card, .lm-card, .map-card, .st-card, .ev-card, .cam-card, .inf-card, .sight-card, .an-card, .pat-card, .seis-card, .reach-card';
@@ -42,9 +42,9 @@ export function createShell() {
   const phone = matchMedia('(max-width: 640px)');
   const top = document.createElement('header'); top.className = 'cx-top';
   top.innerHTML = `
-    <div class="cx-brand">${logo('cx-mark')}<b>CORVO</b></div>
-    <button type="button" class="cx-threat s0" title="Estado de ameaça · abrir alertas"><i class="cx-dot"></i><b>NORMAL</b><span class="cx-tally"></span></button>
-    <button type="button" class="cx-search" aria-label="Procurar (⌘K)">${svg(I.search)}<span>Procurar local, entidade, camada ou comando</span><kbd>⌘K</kbd></button>
+    <div class="cx-brand"><span class="cx-markcell">${logo('cx-mark')}</span><b class="cx-word" data-slot="wordmark">CORVO</b></div>
+    <button type="button" class="cx-threat s0" title="Estado da cidade · abrir alertas"><b>NORMAL</b><span class="cx-say"></span></button>
+    <button type="button" class="cx-search" aria-label="Procurar (⌘K)">${svg(I.search)}<span>Procurar local, alerta, camada…</span><kbd>⌘K</kbd></button>
     <div class="cx-tr">
       <div class="cx-clock" title="Hora de Lisboa · hora Zulu (UTC)"><b class="lis">--:--:--</b><small>LIS</small><span class="z">--:--Z</span></div>
       <div class="cx-envslot"></div>
@@ -54,7 +54,7 @@ export function createShell() {
       <button type="button" class="cx-ask" aria-label="Analista">${svg(I.ask)}<span>Analista</span></button>
     </div>`;
   const rail = document.createElement('nav'); rail.className = 'cx-rail'; rail.setAttribute('aria-label', 'Fluxo de análise');
-  rail.innerHTML = STAGES.map((s) => `<button type="button" class="cx-stage" data-s="${s.id}" title="${s.label} (${+s.n})"><span class="n">${s.n}</span>${svg(s.icon)}<span class="l">${s.label}</span><b class="badge" hidden></b></button>`).join('')
+  rail.innerHTML = STAGES.map((s, i) => `<button type="button" class="cx-stage" data-s="${s.id}" title="${s.label} (${i + 1})"><span class="n">${s.n}</span><span class="l">${s.label}</span><b class="badge" hidden></b></button>`).join('')
     + '<span class="cx-rail-gap"></span><div class="cx-modes" role="group" aria-label="Modos"></div>';
   const ws = document.createElement('aside'); ws.className = 'cx-ws'; ws.hidden = true;
   ws.innerHTML = '<i class="cx-grab" aria-hidden="true"></i><header><span class="cx-cap"></span><h2></h2><p></p><button type="button" class="cx-ic x" aria-label="Fechar">' + svg(I.close) + '</button></header><div class="cx-ws-body"></div>';
@@ -97,7 +97,7 @@ export function createShell() {
       const s = STAGES.find((x) => x.id === id); if (!s) return;
       if (current === id && opts.toggle) return close();
       current = id; ws.hidden = false; ws.dataset.s = id;
-      head.querySelector('.cx-cap').textContent = `${s.n} / ${s.label.toUpperCase()}`;
+      head.querySelector('.cx-cap').textContent = `${s.n} · ${s.label.toUpperCase()}`;
       head.querySelector('h2').textContent = s.label; head.querySelector('p').textContent = s.sub;
       root.classList.add('cx-wsopen');
       for (const b of rail.querySelectorAll('.cx-stage')) b.setAttribute('aria-current', String(b.dataset.s === id));
@@ -148,7 +148,8 @@ export function createShell() {
       threat.className = `cx-threat s${L}`; root.dataset.threat = L;
       threat.querySelector('b').textContent = STATE[L];
       const r = live.filter((a) => a.sev >= 2).length, w = live.filter((a) => a.sev === 1).length;
-      threat.querySelector('.cx-tally').innerHTML = (r ? `<span class="r">${r}</span>` : '') + (w ? `<span class="w">${w}</span>` : '') + (!r && !w ? '<span>0</span>' : '');
+      // the answer first: one plain sentence on the state of the city
+      threat.querySelector('.cx-say').textContent = r ? `${r} ${r > 1 ? 'alertas' : 'alerta'} por triar${w ? ` · ${w} em vigia` : ''}` : w ? `${w} ${w > 1 ? 'sinais' : 'sinal'} em vigia, nenhum alerta` : 'A cidade está dentro do normal';
     }
     const feedsBtn = top.querySelector('.cx-feeds');
     function paintFeeds(rows, age) {
@@ -210,6 +211,8 @@ export function createShell() {
         if (!lg) {
           lg = typeof l.legend === 'string' ? Object.assign(document.createElement('div'), { innerHTML: l.legend }) : l.legend;
           lg.classList.add('legend'); lg.dataset.layer = l.id; legendEls.set(l.id, lg); legends.appendChild(lg);
+          // every legend says what it is: the layer's name on top, unless it already carries a heading
+          if (!lg.querySelector('h4, .lg-t')) lg.insertAdjacentHTML('afterbegin', `<b class="lg-t">${esc(l.label)}</b>`);
         }
         lg.hidden = !l.on;
       }

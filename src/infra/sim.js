@@ -31,6 +31,10 @@ const RAIL = [
   { line: 'MTS', name: 'Metro Sul do Tejo', subs: /Metropolitano Sul do Tejo/ },
 ];
 const METRO = { Amarela: '#F4BC18', Azul: '#4E84C4', Verde: '#00A99D', Vermelha: '#E4003B' };
+// every impact and failure carries a short code instead of a pictogram (the console reads like a ledger, not a toy)
+const CODE = { '✅': 'OK', '⚡': 'ELE', '🚦': 'SEM', '〰': 'REC', '🏥': 'SAÚ', '📡': 'MÓV', '🖧': 'DAD', '💧': 'ÁGU', '🚽': 'ESG', '⛽': 'CMB', '🚒': 'SOC',
+  '✖': 'FORA', '🚆': 'CP', 'Ⓜ': 'MET', '🕒': 'TP', '🚗': 'VIA', '⏳': '···', '⚠': 'ERR', '🌉': 'PONTE', '🚇': 'TÚNEL', '🛣': 'RUA', '●': 'ATIVO' };
+const code = (e) => CODE[e] || e;
 const HUBS = ['Marquês de Pombal', 'Baixa-Chiado', 'Saldanha', 'Oriente', 'Cais do Sodré', 'Campo Grande'];
 
 export function createSim(api) {
@@ -49,9 +53,9 @@ export function createSim(api) {
 
   // ─── panel ───
   const el = document.createElement('section'); el.className = 'inf-sim'; el.hidden = true; document.body.appendChild(el);
-  el.innerHTML = `<header><b>Simulação de falhas</b><button type="button" class="x" aria-label="Fechar">×</button></header>
+  el.innerHTML = `<header><span class="cap">INFRAESTRUTURA · MODELO</span><b>Cascata</b><em>Derrube um elemento e veja o que cai a seguir, de agora a 72 h</em><button type="button" class="x" aria-label="Fechar">×</button></header>
     <div class="fails"></div>
-    <div class="add"><input type="search" placeholder="Subestação, ponte, túnel, linha de Metro…" aria-label="Procurar o que falha"><button type="button" class="tap">📍 Tocar no mapa</button></div>
+    <div class="add"><input type="search" placeholder="Subestação, ponte, túnel, linha de Metro…" aria-label="Procurar o que falha"><button type="button" class="tap">Apontar no mapa</button></div>
     <ul class="sugg" hidden></ul>
     <div class="tl"><button type="button" class="play" aria-label="Reproduzir">▶</button><input type="range" min="0" max="${STEPS.length - 1}" step="1" value="0" aria-label="Tempo depois da falha"><div class="ticks">${STEP_LABEL.map((t) => `<span>${t}</span>`).join('')}</div></div>
     <div class="out"><p class="hint">Escolha o que falha: procure acima, toque num elemento no mapa, ou use “Simular falha” no cartão de uma subestação. Pode juntar várias falhas.</p></div>
@@ -59,7 +63,7 @@ export function createSim(api) {
   const $ = (s) => el.querySelector(s);
   const input = $('.add input'), sugg = $('.sugg'), slider = $('.tl input'), out = $('.out'), failsEl = $('.fails');
   $('.x').onclick = () => close();
-  $('.tap').onclick = () => { picking = !picking; $('.tap').classList.toggle('on', picking); $('.tap').textContent = picking ? '✋ Toque no que falha…' : '📍 Tocar no mapa'; };
+  $('.tap').onclick = () => { picking = !picking; $('.tap').classList.toggle('on', picking); $('.tap').textContent = picking ? 'Toque no que falha…' : 'Apontar no mapa'; };
   slider.oninput = () => { step = +slider.value; playing = false; $('.play').textContent = '▶'; recompute(false); };
   $('.play').onclick = () => { playing = !playing; $('.play').textContent = playing ? '❚❚' : '▶'; if (playing && step >= STEPS.length - 1) { step = 0; slider.value = 0; recompute(false); } playT = performance.now(); };
   input.addEventListener('input', () => suggest(input.value));
@@ -85,7 +89,7 @@ export function createSim(api) {
   }
   function suggest(q) {
     const c = candidates(q);
-    sugg.innerHTML = c.map((x, k) => `<li><button type="button" data-k="${k}"><i${x.col ? ` style="color:${x.col}"` : ''}>${x.icon}</i><span>${esc(x.name)}<small>${esc(x.sub || '')}</small></span></button></li>`).join('') || (q ? '<li class="none">Nada encontrado.</li>' : '');
+    sugg.innerHTML = c.map((x, k) => `<li><button type="button" data-k="${k}"><i class="cd"${x.col ? ` style="box-shadow:inset 3px 0 0 ${x.col}"` : ''}>${code(x.icon)}</i><span>${esc(x.name)}<small>${esc(x.sub || '')}</small></span></button></li>`).join('') || (q ? '<li class="none">Nada encontrado.</li>' : '');
     sugg.hidden = !c.length && !q;
     sugg.querySelectorAll('button').forEach((b) => { b.onclick = () => { const x = c[+b.dataset.k]; input.value = ''; sugg.hidden = true; input.blur(); add(x); }; });
   }
@@ -102,7 +106,7 @@ export function createSim(api) {
     renderFails(); recompute(true);
   }
   function renderFails() {
-    failsEl.innerHTML = fails.map((f, k) => `<span class="chip"><i>${f.type === 'metro' ? 'Ⓜ' : f.type === 'road' ? (f.kind === 'bridge' ? '🌉' : f.kind === 'tunnel' ? '🚇' : '🛣') : f.type === 'asset' ? '●' : '⚡'}</i>${esc(api.shortName(f.name) || f.name)}<button type="button" data-k="${k}" aria-label="Retirar">×</button></span>`).join('')
+    failsEl.innerHTML = fails.map((f, k) => `<span class="chip"><i class="cd">${code(f.type === 'metro' ? 'Ⓜ' : f.type === 'road' ? (f.kind === 'bridge' ? '🌉' : f.kind === 'tunnel' ? '🚇' : '🛣') : f.type === 'asset' ? '●' : '⚡')}</i>${esc(api.shortName(f.name) || f.name)}<button type="button" data-k="${k}" aria-label="Retirar">×</button></span>`).join('')
       + (fails.length ? '<button type="button" class="clear">Limpar</button>' : '');
     failsEl.querySelectorAll('.chip button').forEach((b) => { b.onclick = () => { fails.splice(+b.dataset.k, 1); renderFails(); recompute(true); }; });
     failsEl.querySelector('.clear')?.addEventListener('click', () => { fails = []; renderFails(); recompute(true); });
@@ -313,7 +317,12 @@ export function createSim(api) {
       if (F.ppl < 50 && Hh.ppl < 50) item('🚒', 'Socorro praticamente igual', 'Há quartéis e urgências dos dois lados do corte.', 'ok');
     } else if (busy) item('⏳', stage, '', '');
     if (res.roadErr) item('⚠', 'Não foi possível calcular os desvios', esc(res.roadErr), 'warn');
-    out.innerHTML = `<p class="when">${step ? `${STEP_LABEL[step]} depois da falha` : 'No momento da falha'} · ${lisbonHour()}</p><ul class="imp">${items.map((x, k) => `<li class="${x.cls}"><i>${x.ic}</i><div><b>${x.title}</b><p>${x.body}</p></div>${x.fly ? `<button type="button" class="fly" data-k="${k}" aria-label="Ver no mapa">◎</button>` : ''}</li>`).join('')}</ul>`;
+    // the answer first: the heaviest consequence as one big reading, then the ledger of everything else
+    const hi = items.findIndex((x) => x.cls === 'bad'), h = hi >= 0 ? hi : items.findIndex((x) => x.cls !== '' || x.title), H0 = items[h];
+    const m = H0 && /^([\d\s.,]+)\s+(.+)$/.exec(H0.title);
+    out.innerHTML = `<p class="when">${step ? `${STEP_LABEL[step]} depois da falha` : 'No momento da falha'} · ${lisbonHour()}</p>`
+      + (H0 ? `<div class="hero ${H0.cls}"><i class="cd">${code(H0.ic)}</i>${m ? `<b>${m[1].trim()}</b><span>${m[2]}</span>` : `<span class="w">${H0.title}</span>`}${H0.body ? `<p>${H0.body}</p>` : ''}</div>` : '')
+      + `<ul class="imp">${items.map((x, k) => (k === h ? '' : `<li class="${x.cls}"><i class="cd">${code(x.ic)}</i><div><b>${x.title}</b><p>${x.body}</p></div>${x.fly ? `<button type="button" class="fly" data-k="${k}" aria-label="Ver no mapa">VER</button>` : ''}</li>`)).join('')}</ul>`;
     out.querySelectorAll('.fly').forEach((b) => { b.onclick = () => api.flyTo(items[+b.dataset.k].fly, 4000); });
     api.handle?.refresh();
   }
@@ -341,7 +350,7 @@ export function createSim(api) {
     fail(sel) { this.open(); api.load().then(() => { add({ ...sel }); api.select(null); }); },
     async pickStreet(x, y) {
       const r = await call('pick', { x, y }); if (r.none || !r.edges?.length) return;
-      picking = false; $('.tap').classList.remove('on'); $('.tap').textContent = '📍 Tocar no mapa';
+      picking = false; $('.tap').classList.remove('on'); $('.tap').textContent = 'Apontar no mapa';
       add({ type: 'road', kind: r.kind, edges: r.edges, name: r.name || (r.kind === 'bridge' ? 'Ponte' : r.kind === 'tunnel' ? 'Túnel' : 'Rua'), x, y });
     },
     status() { if (!res) return 'simulação'; return busy ? stage : res.P.people >= 1 ? `${api.fmtN(res.P.people)} sem luz · ${STEP_LABEL[step]}` : `${fails.length} falha${fails.length === 1 ? '' : 's'} · ${STEP_LABEL[step]}`; },

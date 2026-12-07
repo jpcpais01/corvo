@@ -36,7 +36,7 @@ export function initReach({ scene, camera, canvas, ground, hud, mobile, invalida
   const ui = document.createElement('div'); ui.className = 'wx-legend reach-ui';
   ui.innerHTML = `<div class="seg">${Object.entries(MODES).map(([k, m]) => `<button type="button" data-m="${k}" title="${m.label}"><svg viewBox="0 0 24 24" aria-hidden="true">${m.icon}</svg><span>${m.label}</span></button>`).join('')}</div>`
     + `<div class="bands">${[15, 30, 45, 60].map((v, i) => `<button type="button" data-t="${v}" style="--c:${CSS[i]}">${v}</button>`).join('')}<em>min</em></div>`
-    + '<small class="st"></small><div class="acts"><button type="button" class="pick">📍 Escolher partida</button><button type="button" class="gps" title="A minha localização">◎</button></div>';
+    + '<small class="st"></small><div class="acts"><button type="button" class="pick">Escolher partida</button><button type="button" class="gps" title="A minha localização">GPS</button></div>';
   const st = ui.querySelector('.st');
   ui.querySelectorAll('[data-m]').forEach((b) => (b.onclick = () => { mode = b.dataset.m; save('mode', mode); sync(); run(); }));
   ui.querySelectorAll('[data-t]').forEach((b) => (b.onclick = () => { maxMin = +b.dataset.t; save('max', maxMin); sync(); run(); }));
