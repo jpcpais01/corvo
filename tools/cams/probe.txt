@@ -1,0 +1,14 @@
+sky-panorama https://www.skylinewebcams.com/webcam/portugal/lisboa/lisbon/panorama.html
+sky-port https://www.skylinewebcams.com/webcam/portugal/lisboa/lisbon/port-of-lisbon.html
+sky-lisboa-list https://www.skylinewebcams.com/en/webcam/portugal/lisboa/lisbon.html
+windy-1404250904 https://www.windy.com/webcams/1404250904
+windy-1537250912 https://www.windy.com/webcams/1537250912
+windy-1424816480 https://www.windy.com/webcams/1424816480
+windy-embed-1404250904 https://webcams.windy.com/webcams/public/embed/player/1404250904/day
+windy-embed-1537250912 https://webcams.windy.com/webcams/public/embed/player/1537250912/day
+windy-embed-1424816480 https://webcams.windy.com/webcams/public/embed/player/1424816480/day
+taxi-tejo https://webcamtaxi.com/en/portugal/lisbon/rio-tejo-castelo-sao-jorge-cam.html
+worldcams https://worldcams.tv/portugal/lisboa/lisbon-city-views
+camscape https://www.camscape.com/webcam/lisbon-live-camera-views
+liveworld https://liveworldwebcams.com/?p=10864
+openwebcamdb https://openwebcamdb-vwlaqcar.on-forge.com/webcams/lisbon-historic-old-town-streets
