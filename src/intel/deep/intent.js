@@ -30,8 +30,13 @@ const TERM = [
   ['Silos da Trafaria', 38.6720, -9.2365, ['bulk']], ['Barreiro (Atlanport / granéis líquidos)', 38.6575, -9.0760, ['tanker', 'bulk']],
   ['Siderurgia / Seixal', 38.6395, -9.0995, ['bulk', 'cargo']], ['Base Naval de Lisboa (Alfeite)', 38.6730, -9.1500, ['military']],
   ['Doca de Pedrouços', 38.6935, -9.2245, ['fishing']], ['Fundeadouro do Tejo (Paço de Arcos)', 38.6850, -9.2900, ['anchor']],
+  // river ferries (Transtejo / Soflusa piers): AIS type 60–69 under 140 m and the 40s high-speed catamarans are ferries,
+  // not cruise ships (until Dec 7 every Soflusa catamaran was "→ Terminal de Cruzeiros")
+  ['Cais do Sodré', 38.7056, -9.1453, ['ferry']], ['Terreiro do Paço', 38.7068, -9.1335, ['ferry']], ['Cacilhas', 38.6873, -9.1477, ['ferry']],
+  ['Barreiro', 38.6585, -9.0738, ['ferry']], ['Seixal', 38.6436, -9.1017, ['ferry']], ['Montijo (Cais do Seixalinho)', 38.7041, -8.9909, ['ferry']],
+  ['Belém', 38.6955, -9.2010, ['ferry']], ['Trafaria', 38.6726, -9.2338, ['ferry']], ['Porto Brandão', 38.6754, -9.2153, ['ferry']],
 ];
-const shipKind = (t, L) => (t >= 70 && t < 80 ? (L > 150 ? 'container' : 'cargo') : t >= 80 && t < 90 ? 'tanker' : t >= 60 && t < 70 ? (L > 150 ? 'cruise' : 'passenger') : t === 30 ? 'fishing' : t === 35 ? 'military' : t === 52 ? 'tug' : t === 36 || t === 37 ? 'pleasure' : 'other');
+const shipKind = (t, L) => (t >= 70 && t < 80 ? (L > 150 ? 'container' : 'cargo') : t >= 80 && t < 90 ? 'tanker' : t >= 60 && t < 70 ? (L > 140 ? 'cruise' : 'ferry') : t >= 40 && t < 50 ? 'ferry' : t === 30 ? 'fishing' : t === 35 ? 'military' : t === 52 ? 'tug' : t === 36 || t === 37 ? 'pleasure' : 'other');
 const NAV = { 1: 'fundeado', 5: 'atracado', 7: 'a pescar', 2: 'sem governo', 3: 'manobra restrita', 6: 'encalhado' };
 const DEST = [[/PT\s?LIS|LISBO|LISBON|^LIS$/, 'Lisboa'], [/SETUB|PT\s?SET/, 'Setúbal'], [/SINES|PT\s?SIE/, 'Sines'], [/LEIXO|PORTO|PT\s?LEI/, 'Leixões'], [/BARREIRO/, 'Barreiro'], [/SEIXAL/, 'Seixal'], [/FUNCHAL|MADEIRA/, 'Funchal'], [/AZOR|PONTA DELGADA/, 'Açores']];
 const destName = (d) => { const u = (d || '').toUpperCase(); for (const [re, n] of DEST) if (re.test(u)) return n; return d || ''; };
@@ -121,7 +126,7 @@ export function initIntent({ scene, camera, canvas, invalidate = () => {}, marks
         else {
           const [ft0, la0, lo0, al0] = p.first, fromAF = Object.entries(AF).find(([, [, la, lo]]) => kmBetween(la0, lo0, la, lo) < 8);
           if (vr > 500 && fromAF && al0 < 3000) it = { ...base, cls: 'depart', what: `Partida de ${fromAF[1][0]}${routeTxt ? ` · ${routeTxt}` : ''}`, how: [`a subir a ${Math.round(vr)} ft/min, ${Math.round(alt)} ft, rumo ${Math.round(f.trk ?? 0)}°`, routeTxt ? 'rota: base de dados de indicativos (adsb.lol)' : 'destino desconhecido (indicativo sem rota pública)'] };
-          else if (gs > 40) it = { ...base, cls: 'transit', what: `${alt > 20000 ? 'Em cruzeiro' : 'Em trânsito'} a ${Math.round(alt / 100) * 100} ft${routeTxt ? ` · ${routeTxt}` : ''}`, how: [`${Math.round(f.gs)} kt, rumo ${Math.round(f.trk ?? 0)}°, ${vr > 300 ? 'a subir' : vr < -300 ? 'a descer' : 'nivelado'}`] };
+          else if (gs > 40) it = { ...base, cls: 'transit', what: `${vr > 300 ? 'Em subida' : vr < -300 ? 'Em descida' : alt > 20000 ? 'Em cruzeiro' : 'Em voo nivelado'} a ${Math.round(alt / 100) * 100} ft${routeTxt ? ` · ${routeTxt}` : ''}`, how: [`${Math.round(f.gs)} kt, rumo ${Math.round(f.trk ?? 0)}°, ${vr > 300 ? 'a subir' : vr < -300 ? 'a descer' : 'nivelado'}`] };
         }
       }
       if (!it) { intents.delete(base.id); continue; }
@@ -147,8 +152,11 @@ export function initIntent({ scene, camera, canvas, invalidate = () => {}, marks
         if (nLegs) it = { ...base, cls: 'survey', what: `Levantamento em faixas (${nLegs} passagens)`, how: ['passagens paralelas em sentidos alternados: hidrografia, sonar ou dragagem'] };
         else if (Math.abs(T) > 600 && kind !== 'tug' && kind !== 'pleasure') it = { ...base, cls: 'loiter', sev: kind === 'other' ? 1 : 0, what: 'A pairar em círculos', how: [`${Math.round(Math.abs(T))}° de viragem em 30 min sem destino aparente`] };
         else {
-          const crs = f.cog ?? f.hdg ?? 0, inT = f.lon < -9.1 && f.lon > -9.45;
-          const dir = inT ? (Math.abs(angDiff(crs, 75)) < 60 ? 'a entrar no Tejo' : Math.abs(angDiff(crs, 255)) < 60 ? 'a sair para o Atlântico' : 'a atravessar o Tejo') : 'a navegar';
+          // entering / leaving the Tagus only means something at the river mouth (west of Belém–Trafaria); in the inner
+          // estuary a north–south course is a crossing, anything else is just sailing
+          const crs = f.cog ?? f.hdg ?? 0, mouth = f.lon < -9.22 && f.lon > -9.45 && kind !== 'ferry';
+          const cross = Math.abs(angDiff(crs, 0)) < 50 || Math.abs(angDiff(crs, 180)) < 50;
+          const dir = mouth ? (Math.abs(angDiff(crs, 75)) < 60 ? 'a entrar no Tejo' : Math.abs(angDiff(crs, 255)) < 60 ? 'a sair para o Atlântico' : 'a navegar') : f.lon > -9.25 && cross ? 'a atravessar o Tejo' : 'a navegar';
           // likely berth: a terminal that takes this kind of ship, ahead of the bow
           let best = null;
           for (const [nm, la, lo, ks] of TERM) {
@@ -158,7 +166,7 @@ export function initIntent({ scene, camera, canvas, invalidate = () => {}, marks
           }
           const eta = best ? (best.d * 1000 * 1.25) / Math.max(1, sog) : null;
           it = { ...base, cls: 'move', what: `${dir[0].toUpperCase() + dir.slice(1)}${best ? ` → ${best.nm}` : ''}`, eta: eta ? now + eta : null,
-            how: [`${(sog * 1.944).toFixed(1)} nós, rumo ${Math.round(crs)}°${dn ? ` · destino declarado no AIS: ${dn}` : ''}`, best ? `terminal provável pelo tipo (${kind}) e pela proa, chegada ~${hm(now + eta)}` : 'sem terminal compatível à proa'],
+            how: [`${(sog * 1.944).toFixed(1)} nós, rumo ${Math.round(crs)}°${now - f.t > 180 ? ` (última posição há ${Math.round((now - f.t) / 60)} min)` : ''}${dn ? ` · destino declarado no AIS: ${dn}` : ''}`, best ? `terminal provável pelo tipo (${kind}) e pela proa, chegada ~${hm(now + eta)}` : 'sem terminal compatível à proa'],
             pred: best ? [[f.lat, f.lon, 0, 0], [best.la, best.lo, 0, eta]] : project(h, 20, { gs: sog, vr: 0, alt: 0 }) };
         }
       }
