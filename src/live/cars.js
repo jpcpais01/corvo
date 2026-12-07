@@ -166,7 +166,7 @@ export function createCars(ctx) {
 
   // which streets to simulate: in front of the camera, out to where a car is still worth a couple of pixels
   const frustum = new THREE.Frustum(), pm = new THREE.Matrix4(), sph = new THREE.Sphere(), cp = new THREE.Vector3();
-  let viewKey = '', viewList = [], viewClosed, viewT = -1e9;
+  let viewKey = '', viewList = [], viewClosed, viewT = -1e9, viewScen, viewP, viewB, viewFlow, viewD = 0;
   function activate(now) {
     lastActive = now; lastCam.copy(camera.position); lastQ.copy(camera.quaternion);
     const { h, weekend } = lisbonNow(), hh = h % 24, i0 = Math.floor(hh), f = hh - i0, T = weekend ? END : DAY;
@@ -174,12 +174,17 @@ export function createCars(ctx) {
     camera.updateMatrixWorld(); pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); frustum.setFromProjectionMatrix(pm);
     cp.copy(camera.position);
     const R = Math.min(mobile ? 6000 : 9000, 1400 + Math.max(0, cp.y) * 4.5);
+    // a still view whose inputs barely moved (the hourly demand drifts ~0.1 % per 4 s): nothing to redo (a flow update or a
+    // scenario resets lastActive and its own inputs, so those always come through)
+    const vk = `${cp.x},${cp.y},${cp.z},${camera.quaternion.toArray()},${camera.projectionMatrix.elements},${R},${scen?.closed?.size ?? -1},${info.length}`;
+    const lodB = Math.max(0.55, lod());
+    if (vk === viewKey && scen === viewScen && Math.abs(pModel - viewP) < 0.005 && lodB === viewB && flowT === viewFlow && Math.abs(demand - viewD) < 0.01 * viewD && now - viewT < 30000) return false;
+    viewScen = scen; viewP = pModel; viewB = lodB; viewFlow = flowT; viewD = demand;
     for (const l of lanes.values()) l.active = false;
     let want = 0;
     // which streets are in view only changes with the camera (and closures): a still view (re-run every 4 s for the clock's
     // demand) reuses the list and its order for up to 30 s, and only the densities are new (the ground under far streets keeps
     // refining while tiles stream: re-walked on the 30 s turn, not on every refinement) — no 5-15 ms walk every 4 s
-    const vk = `${cp.x},${cp.y},${cp.z},${camera.quaternion.toArray()},${camera.projectionMatrix.elements},${R},${scen?.closed?.size ?? -1},${info.length}`;
     const tw0 = performance.now();
     if (vk !== viewKey || scen?.closed !== viewClosed || now - viewT > 30000) {
       viewKey = vk; viewT = now; viewClosed = scen?.closed; viewList = [];
@@ -197,7 +202,7 @@ export function createCars(ctx) {
     const cand = viewList, tw1 = performance.now();
     for (const c of cand) { const I = info[c.e]; c.k = (density(c.e, c.dir) * net.edges[c.e].L) / 1000; want += c.k * I.nl; }
     // nearest streets first at their real density, up to 70% of the budget; every street beyond shares the rest
-    const tw2 = performance.now(), B = BUDGET * Math.max(0.55, lod());
+    const tw2 = performance.now(), B = BUDGET * lodB;
     let used = 0, iFull = cand.length;
     for (let i = 0; i < cand.length; i++) { const w = cand[i].k * info[cand[i].e].nl; if (used + w > B * 0.7) { iFull = i; break; } used += w; }
     const rest = want - used, scale = rest > 0 ? Math.min(1, (B - used) / rest) : 1;
@@ -215,6 +220,7 @@ export function createCars(ctx) {
     // lanes that left the view drop their cars at once (they are off screen)
     for (const [key, l] of lanes) if (!l.active) { total -= l.cars.length; lanes.delete(key); }
     dbg.ms = [tw1 - tw0, tw2 - tw1, performance.now() - tw2].map((x) => +x.toFixed(1));   // walk, densities, lanes
+    return true;
   }
 
   // ─── cars ───
@@ -450,7 +456,7 @@ export function createCars(ctx) {
       // re-pick the streets in view twice a second, or at once after a big camera move
       // (a still camera re-picks every 4 s: the streets in view are the same, only demand drifts; a whole-city pick costs ~30 ms)
       const still = camera.position.distanceToSquared(lastCam) < 1 && camera.quaternion.angleTo(lastQ) < 1e-3;
-      if (now - lastActive > (still ? 4000 : 500) || camera.position.distanceToSquared(lastCam) > Math.max(400, camera.position.y * camera.position.y * 0.01)) { const ta = performance.now(); const keep = { stepMs: dbg.stepMs, drawMs: dbg.drawMs }; activate(now); cadence(); relayout = true; Object.assign(dbg, keep, { activateMs: +(performance.now() - ta).toFixed(1) }); }
+      if (now - lastActive > (still ? 4000 : 500) || camera.position.distanceToSquared(lastCam) > Math.max(400, camera.position.y * camera.position.y * 0.01)) { const ta = performance.now(); const keep = { stepMs: dbg.stepMs, drawMs: dbg.drawMs }; if (activate(now)) { cadence(); relayout = true; Object.assign(dbg, keep, { activateMs: +(performance.now() - ta).toFixed(1) }); } }
       const t0 = performance.now(); step(dt); const t1 = performance.now();
       shown = draw(); const t2 = performance.now();
       dbg.stepMs = +(0.9 * (dbg.stepMs || 0) + 0.1 * (t1 - t0)).toFixed(2); dbg.drawMs = +(0.9 * (dbg.drawMs || 0) + 0.1 * (t2 - t1)).toFixed(2);   // (smoothed, for window.__live.cars.stats)
