@@ -2,19 +2,18 @@
   "id": "/",
   "name": "CORVO",
   "short_name": "CORVO",
-  "description": "Lisboa inteira em 3D, \u00e0 escala real, com tr\u00e2nsito, transportes e avi\u00f5es ao vivo.",
+  "description": "CORVO: inteligência sobre Lisboa em 3D, ao vivo.",
   "lang": "pt-PT",
   "dir": "ltr",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#05070A",
-  "theme_color": "#05070A",
+  "background_color": "#06080B",
+  "theme_color": "#06080B",
   "categories": [
-    "travel",
-    "navigation",
-    "entertainment"
+    "productivity",
+    "utilities"
   ],
   "icons": [
     {
@@ -60,7 +59,7 @@
       ]
     },
     {
-      "name": "Bel\u00e9m",
+      "name": "Belém",
       "url": "/?cam=38.6955,-9.2060,1500,20,62",
       "icons": [
         {
@@ -70,7 +69,7 @@
       ]
     },
     {
-      "name": "Parque das Na\u00e7\u00f5es",
+      "name": "Parque das Nações",
       "url": "/?cam=38.7640,-9.0960,1800,200,62",
       "icons": [
         {
