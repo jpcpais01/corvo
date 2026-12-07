@@ -1,5 +1,6 @@
 name: cams-probe
 on:
+  workflow_dispatch:
   push:
     branches: [claude/project-thread-0cabke]
     paths: [tools/cams/live.cjs, tools/cams/apitest/**, tools/cams/probe.py, tools/cams/probe.txt, .github/workflows/cams-probe.yml]
