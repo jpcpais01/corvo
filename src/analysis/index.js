@@ -8,6 +8,7 @@ import { showTexture, hideOverlay } from '../layers/overlay.js';
 import { createEngine, rampTexture } from './engine.js';
 import { dayDirections, yearDirections, STEP_MIN, LON } from './directions.js';
 import { PVGIS_REF } from './pvgis.js';
+import { $t } from '../i18n/index.js';
 
 const ICON = {
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/>',
@@ -19,9 +20,9 @@ const KWH = ['#1d1f5c', '#2f55a8', '#3fa0c4', '#8fd3a6', '#ecea6e', '#ffe23c', '
 const KWH_LO = 700, KWH_HI = 2050;
 const PANEL = { eff: 0.21, pr: PVGIS_REF.kWhPerKWp, cover: 0.8, flatCover: 0.5, flatGain: 1.08, minE: 1000, house: 2500 };
 const DAYS = {
-  hoje: { label: 'Hoje' },
+  hoje: { label: $t('Today') },
   inverno: { label: '21 dez', doy: 355, off: 0 },
-  equinocio: { label: '20 mar', doy: 79, off: 0 },
+  equinocio: { label: $t('20 Mar'), doy: 79, off: 0 },
   verao: { label: '21 jun', doy: 172, off: 1 },
 };
 const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
@@ -75,7 +76,7 @@ export function initAnalysis({ renderer, scene, camera, controls, canvas, hud, g
     const job = { scene, objs, box: r.box, y0: (ground?.at?.(r.cx, r.cy) ?? 0) - 60, y1: 260, mode };
     if (mode === 'hours') {
       const D = dayOf(); dayInfo = { ...dayDirections(D.doy, D.off), ...D };
-      const dl = legend.hours.el.querySelector('.dl'); if (dl) dl.textContent = `${fmtH(dayInfo.n * STEP_MIN / 60).replace(' 00', '')} · todo o dia`;
+      const dl = legend.hours.el.querySelector('.dl'); if (dl) dl.textContent = $t`${fmtH(dayInfo.n * STEP_MIN / 60).replace(' 00', '')} · all day`;
       eng.start({ ...job, dirs: dayInfo.dirs, step: STEP_MIN / 60, paint: { ramp: ramps.hours, lo: 0, hi: dayInfo.n * STEP_MIN / 60 }, max: mobile ? 6 : 16 });
     } else {
       year ??= yearDirections();
@@ -174,20 +175,20 @@ export function initAnalysis({ renderer, scene, camera, controls, canvas, hud, g
     },
   };
 
-  handles.hours = registerLayer({ id: 'sol', label: 'Horas de sol', group: 'analysis', icon: ICON.sun, exclusive: 'map', set: set('hours'), legend: legend.hours.el, ask: [askHours],
+  handles.hours = registerLayer({ id: 'sol', label: $t('Sun hours'), group: 'analysis', icon: ICON.sun, exclusive: 'map', set: set('hours'), legend: legend.hours.el, ask: [askHours],
     about: 'Hours of direct sun (clear sky) on every street and roof around the view, for the HUD day or a solstice/equinox, from the 3D city and the real sun path.',
-    status: () => (mode === 'hours' && eng?.busy ? `a calcular ${Math.round(eng.progress * 100)} %` : `${dayOf().label} · céu limpo`) });
-  handles.solar = registerLayer({ id: 'solar', label: 'Potencial solar', group: 'analysis', icon: ICON.pv, exclusive: 'map', set: set('solar'), legend: legend.solar.el, ask: [askSolar],
+    status: () => (mode === 'hours' && eng?.busy ? `a calcular ${Math.round(eng.progress * 100)} %` : $t`${dayOf().label} · clear sky`) });
+  handles.solar = registerLayer({ id: 'solar', label: $t('Solar potential'), group: 'analysis', icon: ICON.pv, exclusive: 'map', set: set('solar'), legend: legend.solar.el, ask: [askSolar],
     about: 'Rooftop solar potential: kWh/m² a year on every roof around the view from PVGIS measured sunlight and real shading; tap a roof for kWh/year and kWp.',
-    status: () => (mode === 'solar' && eng?.busy ? `a calcular ${Math.round(eng.progress * 100)} %` : 'kWh/m² por ano · toque num telhado') });
+    status: () => (mode === 'solar' && eng?.busy ? `a calcular ${Math.round(eng.progress * 100)} %` : $t('kWh/m² per year · tap a roof')) });
 
   function createLegend(m) {
     const el = document.createElement('div'); el.className = 'wx-legend an-legend';
     if (m === 'hours') {
       el.innerHTML = `<div class="bar" style="background:linear-gradient(90deg, ${HOURS.join(', ')})"></div>`
         + `<div class="ends"><span>0 h</span><span class="dl">—</span></div>`
-        + `<div class="chips" role="group" aria-label="Dia">${Object.entries(DAYS).map(([k, d]) => `<button type="button" data-d="${k}">${d.label}</button>`).join('')}</div>`
-        + `<small>Sol direto em ruas e telhados, de sombra a sombra, a partir dos edifícios e árvores reais.</small>`;
+        + $t`<div class="chips" role="group" aria-label="Day">${Object.entries(DAYS).map(([k, d]) => `<button type="button" data-d="${k}">${d.label}</button>`).join('')}</div>`
+        + $t`<small>Direct sun on streets and roofs, from dawn shadow to dusk shadow, from the real buildings and trees.</small>`;
       const paint = () => el.querySelectorAll('.chips button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.d === dayKey)));
       el.querySelector('.chips').addEventListener('click', (e) => {
         const b = e.target.closest('button'); if (!b) return;
@@ -198,7 +199,7 @@ export function initAnalysis({ renderer, scene, camera, controls, canvas, hud, g
     } else {
       el.innerHTML = `<div class="bar" style="background:linear-gradient(90deg, ${KWH.join(', ')})"></div>`
         + `<div class="ends"><span>${KWH_LO}</span><span>kWh/m²·ano</span><span>${KWH_HI}</span></div>`
-        + `<small>Sol medido em Lisboa (PVGIS-SARAH3, 2005–2023) com as sombras reais de cada telhado.</small>`;
+        + $t`<small>Sunlight measured in {city} (PVGIS-SARAH3, 2005–2023) with each roof's real shadows.</small>`;
     }
     return { el, get paint() { return m === 'hours' ? legendPaint : null; } };
   }
@@ -262,20 +263,20 @@ export function initAnalysis({ renderer, scene, camera, controls, canvas, hud, g
     sel = roof ? win.g[k + 3] : null; eng.highlight?.(sel);
     card.show({
       title: fmtH(hrs) + ' de sol',
-      sub: `${roof ? 'Neste telhado' : 'Neste ponto da rua'} · ${dayInfo.label} · céu limpo`,
+      sub: $t`${roof ? $t('On this roof') : $t('At this point in the street')} · ${dayInfo.label} · clear sky`,
       html: `<svg class="an-tl" viewBox="0 0 ${W} 26" preserveAspectRatio="none" aria-hidden="true"><rect class="bg" x="0" y="0" width="${W}" height="14" rx="3"/>${segs}<line x1="${noonX}" x2="${noonX}" y1="15" y2="19"/></svg>`
-        + `<div class="an-tl-ax"><span>${clock(dayInfo.t0)}</span><span>meio-dia solar</span><span>${clock(dayInfo.t0 + day)}</span></div>`,
+        + $t`<div class="an-tl-ax"><span>${clock(dayInfo.t0)}</span><span>solar noon</span><span>${clock(dayInfo.t0 + day)}</span></div>`,
       rows: [
-        ['Do dia de luz', `${fmt((hrs / day) * 100)} % de ${fmtH(day)}`],
-        ['', runs.length ? 'Sol: ' + runs.slice(0, 4).map(([s0, s1]) => `${clock(T(s0))}–${clock(T(s1))}`).join(' · ') + (runs.length > 4 ? ' …' : '') : 'Sem sol direto neste dia.'],
+        [$t('Of daylight'), $t`${fmt((hrs / day) * 100)} % of ${fmtH(day)}`],
+        ['', runs.length ? $t('Sun: ') + runs.slice(0, 4).map(([s0, s1]) => `${clock(T(s0))}–${clock(T(s1))}`).join(' · ') + (runs.length > 4 ? ' …' : '') : $t('No direct sun on this day.')],
       ],
-      src: 'Sol real de Lisboa e sombras dos edifícios (LiDAR DGT) e árvores; de 10 em 10 min.',
+      src: $t('{city}\'s real sun and the shadows of buildings (DGT LiDAR) and trees; every 10 min.'),
     });
   }
 
   function solarCard(h) {
     const { win, k, px } = h, g = win.g, a = win.a, W = win.w;
-    if (g[k + 3] < 1.5) { sel = null; eng.highlight?.(null); card.show({ title: 'Escolha um telhado', sub: 'Toque num edifício para ver o seu potencial solar.', rows: [], src: '' }); return; }
+    if (g[k + 3] < 1.5) { sel = null; eng.highlight?.(null); card.show({ title: $t('Pick a roof'), sub: $t('Tap a building to see its solar potential.'), rows: [], src: '' }); return; }
     const id = g[k + 3], sc = eng.job.wAll / Math.max(1e-6, eng.job.wDone), refl = year.refl;
     // the roof: every texel of the same building reachable from the tap (flood fill over the window)
     const seen = new Uint8Array(W * W), stack = [h.j * W + h.i]; seen[h.j * W + h.i] = 1;
@@ -307,22 +308,22 @@ export function initAnalysis({ renderer, scene, camera, controls, canvas, hud, g
     const shade = un > 0 ? 1 - sh / un : 0, wShade = wUn > 0 ? 1 - wSh / wUn : 0;
     const pitched = tiltW > flatA;
     const az = (Math.atan2(azX, azY) * 180 / Math.PI + 360) % 360;   // compass bearing the slope faces (0 = N)
-    const dir = ['Norte', 'Nordeste', 'Este', 'Sudeste', 'Sul', 'Sudoeste', 'Oeste', 'Noroeste'][Math.round(az / 45) % 8];
+    const dir = [$t('North'), $t('Northeast'), $t('East'), $t('Southeast'), $t('South'), $t('Southwest'), $t('West'), $t('Northwest')][Math.round(az / 45) % 8];
     const rows = [
-      ['Produção estimada', kWh > 0 ? `${fmt(Math.round(kWh / 10) * 10)} kWh/ano` : 'pouco sol'],
-      ['Painéis', kWp > 0 ? `${fmt(kWp, kWp < 10 ? 1 : 0)} kWp · ${Math.max(1, Math.round(kWp / 0.45))} × 450 W` : '—'],
-      ['Área com bom sol', `${fmt(useRaw)} de ${fmt(area)} m²`],
-      ['Sol no telhado', `${fmt(eSum / area)} kWh/m²·ano`],
-      ['Perdido à sombra', `${fmt(shade * 100)} % · inverno ${fmt(wShade * 100)} %`],
-      ['Telhado', pitched ? `${dir}, ${fmt((tilt / tiltW) * 180 / Math.PI)}°` : 'plano'],
+      [$t('Estimated output'), kWh > 0 ? `${fmt(Math.round(kWh / 10) * 10)} kWh/ano` : 'pouco sol'],
+      [$t('Panels'), kWp > 0 ? `${fmt(kWp, kWp < 10 ? 1 : 0)} kWp · ${Math.max(1, Math.round(kWp / 0.45))} × 450 W` : '—'],
+      [$t('Area with good sun'), $t`${fmt(useRaw)} of ${fmt(area)} m²`],
+      [$t('Sun on the roof'), `${fmt(eSum / area)} kWh/m²·ano`],
+      [$t('Lost to shade'), `${fmt(shade * 100)} % · inverno ${fmt(wShade * 100)} %`],
+      [$t('Roof'), pitched ? `${dir}, ${fmt((tilt / tiltW) * 180 / Math.PI)}°` : 'plano'],
     ];
-    if (kWh > PANEL.house * 0.6) rows.push(['', `≈ consumo de ${fmt(kWh / PANEL.house, kWh < PANEL.house * 3 ? 1 : 0)} casas (${fmt(PANEL.house)} kWh/ano cada)`]);
-    if (edge) rows.push(['', 'O telhado continua para lá da janela analisada: valores parciais.']);
+    if (kWh > PANEL.house * 0.6) rows.push(['', $t`≈ the consumption of ${fmt(kWh / PANEL.house, kWh < PANEL.house * 3 ? 1 : 0)} homes (${fmt(PANEL.house)} kWh/year each)`]);
+    if (edge) rows.push(['', $t('The roof continues beyond the analysed window: partial values.')]);
     card.show({
-      title: kWh > 0 ? `${fmt(Math.round(kWh / 100) * 100)} kWh por ano` : 'Pouco sol aqui',
-      sub: `${area > 2500 ? 'Este quarteirão' : 'Este telhado'} · ${fmt(area)} m²`,
+      title: kWh > 0 ? $t`${fmt(Math.round(kWh / 100) * 100)} kWh per year` : $t('Little sun here'),
+      sub: `${area > 2500 ? $t('This block') : $t('This roof')} · ${fmt(area)} m²`,
       rows,
-      src: `Sol PVGIS-SARAH3 (2005–2023), sombras reais (LiDAR DGT, árvores). Painéis 21 %, perdas 14 %${pitched ? '' : ', planos a 15°'}.`,
+      src: $t`Sun PVGIS-SARAH3 (2005–2023), real shadows (DGT LiDAR, trees). Panels 21 %, losses 14 %${pitched ? '' : ', planos a 15°'}.`,
     });
   }
 
@@ -331,7 +332,7 @@ export function initAnalysis({ renderer, scene, camera, controls, canvas, hud, g
     const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
     return {
       show({ title, sub, rows, src, html = '' }) {
-        el.innerHTML = `<button type="button" class="x" aria-label="Fechar">×</button><b class="ti">${esc(title)}</b><small>${esc(sub || '')}</small>${html}`
+        el.innerHTML = $t`<button type="button" class="x" aria-label="Close">×</button><b class="ti">${esc(title)}</b><small>${esc(sub || '')}</small>${html}`
           + `<dl>${rows.map(([k, v]) => `<div${k ? '' : ' class="note"'}><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>${src ? `<em>${esc(src)}</em>` : ''}`;
         el.hidden = false;
         el.querySelector('.x').onclick = () => { el.hidden = true; sel = null; eng?.highlight?.(null); invalidate(); };

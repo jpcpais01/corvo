@@ -9,6 +9,7 @@ import * as THREE from 'three';
 import { CALIB } from './calib.js';
 import { createProjector } from './projector.js';
 import { createStandins } from './standins.js';
+import { $t } from '../i18n/index.js';
 
 const SW = 32, SH = 18;
 // 32×18 high-passed, z-scored grey thumbnail (same as tools/cams/sig.py)
@@ -123,7 +124,7 @@ export function createLive3D({ renderer, scene, camera, controls, ground, mobile
     const [forWorker, forColour] = await Promise.all([createImageBitmap(blob), createImageBitmap(blob)]);
     const res = await detect(forWorker, cal.crop);
     if (g !== gen) { forColour.close(); return; }
-    if (!res.ok) { forColour.close(); st.error = 'detetor indisponível'; onChange(st); return; }
+    if (!res.ok) { forColour.close(); st.error = $t('detector unavailable'); onChange(st); return; }
     st.ms = res.ms || performance.now() - t0;
     const dets = res.found.filter((d) => (d.y1 - d.y0) * (d.x1 - d.x0) < 0.25);
     colours(forColour, dets); forColour.close();

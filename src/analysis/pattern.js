@@ -12,16 +12,17 @@ import { createLabels } from '../layers/labels.js';
 import { ramp } from '../layers/palette.js';
 import { registerLayer, GROUPS, geo } from '../layers/registry.js';
 import './pattern.css';
+import { $t } from '../i18n/index.js';
 
 const ICON = '<path d="M3 12h3l2.5-6 4 12 3-8 2 4H21"/>';
-const SEVC = ['#e0a100', '#ef6c00', '#c62828'], SEVN = ['baixo', 'médio', 'alto'];
-const KIND = { tr: 'Trânsito', bs: 'Autocarros', ln: 'Carreira', op: 'Operador', ap: 'Aeroporto', lo: 'Helicóptero', sh: 'Rio', sx: 'Navio' };
-const UNIT = { tr: (v) => `${Math.round(v * 100)}% do livre`, bs: (v) => `${Math.round(v * 3.6)} km/h`, ln: (v) => `${fmt1(v)} veíc.`, op: (v) => `${Math.round(v)} veíc.`, ap: (v) => `${fmt1(v)} /15 min`, lo: (v) => `${fmt1(v)} min`, sh: (v) => `${fmt1(v)} navios` };
+const SEVC = ['#e0a100', '#ef6c00', '#c62828'], SEVN = ['baixo', $t('medium'), 'alto'];
+const KIND = { tr: $t('Traffic'), bs: $t('Buses'), ln: $t('Route'), op: $t('Operator'), ap: $t('Airport'), lo: $t('Helicopter'), sh: $t('River'), sx: $t('Ship') };
+const UNIT = { tr: (v) => $t`${Math.round(v * 100)}% of free-flow`, bs: (v) => `${Math.round(v * 3.6)} km/h`, ln: (v) => $t`${fmt1(v)} veh.`, op: (v) => $t`${Math.round(v)} veh.`, ap: (v) => `${fmt1(v)} /15 min`, lo: (v) => `${fmt1(v)} min`, sh: (v) => $t`${fmt1(v)} ships` };
 const SLOW = ['#fde39a', '#f98e52', '#e8553f', '#b8234f', '#7a1260'], FAST = ['#cfe8f3', '#7fb8da', '#3d85c6', '#1f4e9c'];
 const fmt1 = (v) => (Math.round(v * 10) / 10).toLocaleString('pt-PT');
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const hm = (t) => new Date(t * 1000).toLocaleTimeString('pt-PT', { timeZone: 'Europe/Lisbon', hour: '2-digit', minute: '2-digit' });
-const ago = (s) => (s < 90 ? 'agora mesmo' : s < 3600 ? `há ${Math.round(s / 60)} min` : `há ${fmt1(s / 3600)} h`);
+const ago = (s) => (s < 90 ? 'agora mesmo' : s < 3600 ? $t`${Math.round(s / 60)} min ago` : $t`${fmt1(s / 3600)} h ago`);
 
 export function initPattern({ scene, ground, camera, canvas, bounds, mobile, invalidate = () => {} }) {
   const box = [Math.min(-15000, bounds.minX - 500), Math.min(-9000, bounds.minY - 500), Math.max(12000, bounds.maxX + 500), Math.max(12000, bounds.maxY + 500)];
@@ -74,11 +75,11 @@ export function initPattern({ scene, ground, camera, canvas, bounds, mobile, inv
   function paintLegend() {
     const evs = data?.events || [], n = evs.length, L = data?.learn || {};
     const days = Math.max(L.tr || 0, L.bs || 0);
-    legend.innerHTML = `<b class="pat-h">${err && !data ? 'Sem dados ainda' : n ? `${n} ${n === 1 ? 'anomalia' : 'anomalias'} agora` : 'Tudo dentro do normal'}</b>`
+    legend.innerHTML = `<b class="pat-h">${err && !data ? $t('No data yet') : n ? $t`${n} ${n === 1 ? 'anomalia' : 'anomalias'} now` : $t('All within normal')}</b>`
       + `<div class="bar" style="background:linear-gradient(90deg, ${[...SLOW].reverse().join(', ')}, transparent 50%, ${FAST.join(', ')})"></div>`
-      + '<div class="pat-ends"><span>mais lento</span><span>normal</span><span>mais fluido</span></div>'
-      + (data ? `<small>Normal = ${esc(data.slot?.dtypeName || '')} às ${String(data.slot?.h ?? '').padStart(2, '0')}h, aprendido com ${days < 1 ? 'menos de 1 dia' : `${fmt1(days)} dias`} de histórico${days < 7 ? ' (ainda a aprender: só desvios grandes contam)' : ''}</small>` : `<small>${esc(err ? 'O coletor ainda não publicou (pattern-collector).' : 'a carregar…')}</small>`)
-      + (n || data?.recent?.length ? '<button type="button" class="pat-list-btn">Ver lista</button>' : '');
+      + $t('<div class="pat-ends"><span>slower</span><span>normal</span><span>more fluid</span></div>')
+      + (data ? $t`<small>Normal = ${esc(data.slot?.dtypeName || '')} at ${String(data.slot?.h ?? '').padStart(2, '0')}h, learned from ${days < 1 ? $t('less than 1 day') : `${fmt1(days)} dias`} of history${days < 7 ? $t(' (still learning: only large deviations count)') : ''}</small>` : `<small>${esc(err ? $t('The collector hasn\'t published yet (pattern-collector).') : $t('loading…'))}</small>`)
+      + (n || data?.recent?.length ? $t('<button type="button" class="pat-list-btn">See list</button>') : '');
     legend.querySelector('.pat-list-btn')?.addEventListener('click', (ev) => { ev.stopPropagation(); showList(); });
   }
 
@@ -96,34 +97,34 @@ export function initPattern({ scene, ground, camera, canvas, bounds, mobile, inv
     (s.o || []).forEach((v, i) => { if (v == null) { seg = false; return; } obs += `${seg ? 'L' : 'M'}${X(i).toFixed(1)},${Y(v).toFixed(1)}`; seg = true; });
     const last = (s.o || []).length - 1, lv = s.o?.[last];
     const ticks = [0, 6, 12, 18, 24].map((h) => `<text x="${Math.min(Wd - 8, Math.max(6, (h / 24) * Wd))}" y="${Hd + 10}">${h}h</text>`).join('');
-    return `<svg class="pat-spark" viewBox="0 -2 ${Wd} ${Hd + 14}" role="img" aria-label="Hoje contra o normal"><path class="band" d="${band}"/><path class="mean" d="${mean}"/><path class="obs" d="${obs}"/>`
-      + (lv != null ? `<circle cx="${X(last)}" cy="${Y(lv)}" r="3.2"/>` : '') + `${ticks}</svg><div class="pat-key"><span class="k-obs">hoje</span><span class="k-band">normal (faixa habitual)</span></div>`;
+    return $t`<svg class="pat-spark" viewBox="0 -2 ${Wd} ${Hd + 14}" role="img" aria-label="Today against normal"><path class="band" d="${band}"/><path class="mean" d="${mean}"/><path class="obs" d="${obs}"/>`
+      + (lv != null ? `<circle cx="${X(last)}" cy="${Y(lv)}" r="3.2"/>` : '') + $t`${ticks}</svg><div class="pat-key"><span class="k-obs">today</span><span class="k-band">normal (usual band)</span></div>`;
   }
   function showCard(e) {
     const s0 = e.sigs?.[0], k = e.kind, u = UNIT[k];
     const rows = [];
-    if (s0 && u && k !== 'sx') { rows.push(['Agora', u(s0.x)], [`Normal (${e.norm})`, `${u(s0.m)} (±${u(s0.sd).split(' ')[0]})`], ['Desvio', `${s0.z > 0 ? '+' : ''}${fmt1(s0.z)} σ`]); }
-    rows.push(['Desde', `${hm(e.since)}${e.stale ? ' · a acalmar' : ''}`]);
-    if (e.sigs?.length > 1) rows.push(['Abrange', `${e.sigs.length}${e.sigs.length >= 8 ? '+' : ''} ${k === 'ln' ? 'carreiras' : 'zonas de 1 km'}`]);
+    if (s0 && u && k !== 'sx') { rows.push([$t('Now'), u(s0.x)], [$t`Normal (${e.norm})`, `${u(s0.m)} (±${u(s0.sd).split(' ')[0]})`], [$t('Deviation'), `${s0.z > 0 ? '+' : ''}${fmt1(s0.z)} σ`]); }
+    rows.push([$t('Since'), `${hm(e.since)}${e.stale ? ' · a acalmar' : ''}`]);
+    if (e.sigs?.length > 1) rows.push([$t('Covers'), `${e.sigs.length}${e.sigs.length >= 8 ? '+' : ''} ${k === 'ln' ? 'carreiras' : $t('1 km zones')}`]);
     const why = (e.why || []).map((w) => `<li>${esc(w)}</li>`).join('');
-    card.innerHTML = `<button type="button" class="x" aria-label="Fechar">×</button>`
+    card.innerHTML = $t`<button type="button" class="x" aria-label="Close">×</button>`
       + `<span class="pat-sev s${e.sev}">${SEVN[e.sev]}${e.learning ? ' · a aprender' : ''}</span>`
       + `<b class="ti">${esc(e.title)}</b><small>${esc(e.where || '')}</small>`
       + `<dl>${rows.map(([a, b]) => `<div><dt>${esc(a)}</dt><dd>${esc(b)}</dd></div>`).join('')}</dl>`
-      + (why ? `<ul class="pat-why">${why}</ul>` : '<p class="pat-why none">Sem explicação conhecida: nada no calendário, sem chuva, sem cortes reportados.</p>')
+      + (why ? `<ul class="pat-why">${why}</ul>` : $t('<p class="pat-why none">No known explanation: nothing on the calendar, no rain, no reported closures.</p>'))
       + spark(e.series, k, e.dir)
-      + `<em>Padrões · normal aprendido por local, tipo de dia e quarto de hora · ${esc(SRC[k] || '')} · ${data ? `atualizado ${ago(Math.max(0, Date.now() / 1000 - data.t))}` : ''}</em>`;
+      + $t`<em>Patterns · normal learned per place, day type and quarter-hour · ${esc(SRC[k] || '')} · ${data ? `atualizado ${ago(Math.max(0, Date.now() / 1000 - data.t))}` : ''}</em>`;
     card.hidden = false;
     card.querySelector('.x').onclick = () => { card.hidden = true; sel = null; paint(); };
   }
-  const SRC = { tr: 'TomTom Traffic Flow', bs: 'GPS Carris + Carris Metropolitana', ln: 'GPS Carris/CM vs horário GTFS', op: 'GPS Carris/CM vs horário GTFS', ap: 'ADS-B (adsb.lol)', lo: 'ADS-B (adsb.lol)', sh: 'AIS (aisstream.io)', sx: 'AIS (aisstream.io)' };
+  const SRC = { tr: 'TomTom Traffic Flow', bs: 'GPS Carris + Carris Metropolitana', ln: $t('Carris/CM GPS vs GTFS timetable'), op: $t('Carris/CM GPS vs GTFS timetable'), ap: 'ADS-B (adsb.lol)', lo: 'ADS-B (adsb.lol)', sh: 'AIS (aisstream.io)', sx: 'AIS (aisstream.io)' };
   function showList() {
     const evs = data?.events || [], rec = data?.recent || [];
-    const row = (e, old) => `<button type="button" class="pat-row s${e.sev}" data-id="${esc(e.id)}"><i></i><span><b>${esc(e.title)}</b><small>${esc(e.where || '')} · ${old ? `${hm(e.since)}–${hm(e.end)}` : `desde ${hm(e.since)}`}</small></span></button>`;
-    card.innerHTML = `<button type="button" class="x" aria-label="Fechar">×</button><b class="ti">Fora do normal</b><small>${evs.length ? 'Agora, do mais grave para o menos' : 'Nada agora'}</small>`
+    const row = (e, old) => `<button type="button" class="pat-row s${e.sev}" data-id="${esc(e.id)}"><i></i><span><b>${esc(e.title)}</b><small>${esc(e.where || '')} · ${old ? `${hm(e.since)}–${hm(e.end)}` : $t`since ${hm(e.since)}`}</small></span></button>`;
+    card.innerHTML = $t`<button type="button" class="x" aria-label="Close">×</button><b class="ti">Out of the ordinary</b><small>${evs.length ? $t('Now, most severe first') : $t('Nothing now')}</small>`
       + `<div class="pat-rows">${evs.map((e) => row(e, false)).join('')}</div>`
-      + (rec.length ? `<small class="pat-sub">Últimas 24 h</small><div class="pat-rows">${rec.slice(0, 12).map((e) => row(e, true)).join('')}</div>` : '')
-      + '<em>Padrões · tocar numa linha leva ao local</em>';
+      + (rec.length ? $t`<small class="pat-sub">Last 24 h</small><div class="pat-rows">${rec.slice(0, 12).map((e) => row(e, true)).join('')}</div>` : '')
+      + $t('<em>Patterns · tap a row to go to the place</em>');
     card.hidden = false; sel = null;
     card.querySelector('.x').onclick = () => { card.hidden = true; };
     card.querySelectorAll('.pat-row').forEach((b) => b.addEventListener('click', () => select(b.dataset.id, true)));
@@ -144,7 +145,7 @@ export function initPattern({ scene, ground, camera, canvas, bounds, mobile, inv
       else { clearInterval(timer); ov.hide(api); card.hidden = true; sel = null; }
       labels.show(v); invalidate();
     },
-    status: () => (!on ? 'o que está fora do normal' : err && !data ? 'sem dados' : !data ? 'a carregar…' : data.events.length ? `${data.events.length} fora do normal` : 'tudo normal'),
+    status: () => (!on ? $t('what is out of the ordinary') : err && !data ? 'sem dados' : !data ? $t('loading…') : data.events.length ? $t`${data.events.length} out of the ordinary` : 'tudo normal'),
     legend,
     update() { if (on) labels.update(); },
     get data() { return data; },
@@ -158,12 +159,12 @@ export function initPattern({ scene, ground, camera, canvas, bounds, mobile, inv
     z: e.sigs?.[0]?.z, unit: e.sigs?.[0] && UNIT[e.kind] ? UNIT[e.kind](1).replace(/^[\d,.]+\s*/, '') : undefined, why: e.why, corroborated_by: e.corr,
   });
   const h = registerLayer({
-    id: 'padroes', label: 'Padrões', group: GROUPS.analysis ? 'analysis' : 'city', icon: ICON, exclusive: 'map',
+    id: 'padroes', label: $t('Patterns'), group: GROUPS.analysis ? 'analysis' : 'city', icon: ICON, exclusive: 'map',
     set: (v) => api.set(v), status: api.status, legend,
     about: 'Pattern of life: what is unusual in the city right now against its own learned rhythm (per 1 km of main road, bus line, the airport, low helicopters and the Tagus; per day type and quarter hour). Events with severity, since when and a likely explanation (match/concert nearby, rain, closures, a second sensor agreeing). Sources: TomTom flow, Carris/CM GPS vs GTFS timetable, ADS-B, AIS. Vehicles and infrastructure only.',
     ask: [
       {
-        name: 'pattern_anomalies', label: ['a ver o que está fora do normal', 'checking what is out of the ordinary'],
+        name: 'pattern_anomalies', label: [$t('checking what is out of the ordinary'), 'checking what is out of the ordinary'],
         description: 'What is out of the ordinary in Lisbon RIGHT NOW (and optionally in the last 24 h): traffic much slower or emptier than usual for this place and time, bus lines with fewer vehicles than their timetable and normal, an operator-wide shortfall (strike or GPS outage), airport landings/take-offs off their usual rate, helicopters hovering low, unusual river traffic, ships going dark. Each event has severity, since when, now vs normal, z-score and likely explanations. Also switches the Padrões map on and selects the top event. Use for "anything unusual today?", "why is traffic bad near X?", "is there a strike?".',
         input_schema: { type: 'object', properties: {
           kind: { type: 'string', enum: kindEnum, description: 'tr traffic, bs bus speed, ln bus line, op operator, ap airport, lo helicopters, sh river traffic, sx a ship' },
@@ -186,7 +187,7 @@ export function initPattern({ scene, ground, camera, canvas, bounds, mobile, inv
         },
       },
       {
-        name: 'pattern_normal', label: ['a ver o ritmo normal deste sítio', 'looking up the normal rhythm here'],
+        name: 'pattern_normal', label: [$t('checking this place\'s normal rhythm'), 'looking up the normal rhythm here'],
         description: 'The normal daily rhythm near a place versus today, from the Padrões model: for each nearby signal (traffic speed per 1 km of main road, bus speed, bus lines), today\'s values so far and the normal curve for today\'s day type, with the usual worst hours. Use for "when is traffic usually worst on X?", "is today normal at Y?", "how many buses does line 758 normally have now?".',
         input_schema: { type: 'object', properties: { lat: { type: 'number' }, lon: { type: 'number' }, kind: { type: 'string', enum: ['tr', 'bs', 'ln', 'ap', 'lo', 'sh'] }, radius_m: { type: 'integer' } }, required: ['lat', 'lon'] },
         async run({ lat, lon, kind, radius_m = 1500 }) {

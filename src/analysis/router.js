@@ -2,6 +2,7 @@
 // flow when /api/traffic has it, so emergency runs feel today's congestion (half of it, under siren).
 import { run as reach } from '../reach/client.js';
 import { getFlow } from '../live/flow.js';
+import { $t } from '../i18n/index.js';
 
 export function createRouter() {
   let live = false;
@@ -12,7 +13,7 @@ export function createRouter() {
       live = !!flow;
       return reach({ sources, mode: 'car', reverse, siren, maxT: 2400, box, res, live, flow: flow || undefined });
     },
-    status: () => (live ? 'trânsito ao vivo (TomTom)' : 'sem trânsito ao vivo'),
+    status: () => (live ? $t('live traffic (TomTom)') : $t('no live traffic')),
     live: () => live,
   };
 }

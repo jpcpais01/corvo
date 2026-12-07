@@ -23,16 +23,17 @@ import { buildRibbons, ribbonMaterial, drape } from '../live/ribbons.js';
 import './emergency.css';
 import { registerLayer, GROUPS, geo } from '../layers/registry.js';
 import { createRouter } from './router.js';
+import { $t } from '../i18n/index.js';
 
 const SCALE = 1200;   // colour scale and contour code run 0 → 20 min
 const STOPS = ['#1a9850', '#66bd63', '#d9ef8b', '#fee08b', '#fdae61', '#f46d43', '#d73027', '#a50f5b', '#5e0a6e'];
 const TURN = { rsb: 60, bv: 120, inem: 60, cvp: 60, psp: 60, gnr: 60, sns: 60 };
 
 export const SERVICES = {
-  fire: { label: 'Bombeiros', short: 'Bombeiros', target: 10, col: '#d7301f', note: 'do quartel, com saída de 1 min (Sapadores) ou 2 min (voluntários)' },
-  amb: { label: 'Ambulância', short: 'Ambulância', target: 15, col: '#f0b400', note: 'INEM, Cruz Vermelha, hospitais e quartéis de bombeiros · saída 1–2 min' },
-  police: { label: 'Polícia', short: 'Polícia', target: 10, col: '#1b4c9c', note: 'a partir da esquadra / posto (PSP, GNR) · patrulhas na rua chegam antes' },
-  er: { label: 'Urgência', short: 'Até à urgência', target: 20, col: '#7b2a8c', note: 'de carro até à urgência geral pública 24 h mais próxima' },
+  fire: { label: $t('Fire crews'), short: $t('Fire crews'), target: 10, col: '#d7301f', note: $t('from the station, turnout 1 min (professional) or 2 min (volunteers)') },
+  amb: { label: $t('Ambulance'), short: $t('Ambulance'), target: 15, col: '#f0b400', note: $t('INEM, Red Cross, hospitals and fire stations · turnout 1–2 min') },
+  police: { label: $t('Police'), short: $t('Police'), target: 10, col: '#1b4c9c', note: $t('from the police station / post (PSP, GNR) · patrols on the street arrive sooner') },
+  er: { label: $t('A&E'), short: $t('To A&E'), target: 20, col: '#7b2a8c', note: $t('by car to the nearest public 24 h general A&E') },
 };
 const ORDER = ['fire', 'amb', 'police', 'er'];
 const ICONS = {
@@ -66,14 +67,14 @@ export function createEmergency({ engine, ground, camera, canvas, bounds, mobile
 
   // ─── legend: service chips, colour bar, target and model note ───
   const legend = document.createElement('div'); legend.className = 'wx-legend emg-legend';
-  legend.innerHTML = `<div class="emg-chips" role="radiogroup" aria-label="Serviço">${ORDER.map((k) => `<button type="button" role="radio" data-k="${k}">${esc(SERVICES[k].label)}</button>`).join('')}</div>`
+  legend.innerHTML = $t`<div class="emg-chips" role="radiogroup" aria-label="Service">${ORDER.map((k) => `<button type="button" role="radio" data-k="${k}">${esc(SERVICES[k].label)}</button>`).join('')}</div>`
     + `<div class="bar" style="background:${rampCss(STOPS)}"></div><div class="ends"><span>0</span><span>5</span><span>10</span><span>15</span><span>20+ min</span></div><small class="emg-note"></small>`;
   legend.addEventListener('click', (e) => { const b = e.target.closest('button[data-k]'); if (b) { e.stopPropagation(); pick(b.dataset.k); } });
   function paintLegend() {
     for (const b of legend.querySelectorAll('button[data-k]')) b.setAttribute('aria-checked', String(b.dataset.k === svc));
     const g = grids[svc], S = SERVICES[svc];
-    const cov = g ? `${Math.round(g.within * 100)} % das ruas a menos de ${S.target} min · ` : 'a calcular… · ';
-    legend.querySelector('.emg-note').textContent = `${cov}${S.note}. ${svc === 'er' ? '' : 'Melhor caso: a unidade livre mais próxima, sem o tempo de atender e triar a chamada. '}Ruas OSM${engine.status?.() ? ', ' + engine.status() : ''}.`;
+    const cov = g ? $t`${Math.round(g.within * 100)} % of streets within ${S.target} min · ` : 'a calcular… · ';
+    legend.querySelector('.emg-note').textContent = $t`${cov}${S.note}. ${svc === 'er' ? '' : $t('Best case: the nearest free unit, without the time to answer and triage the call. ')}OSM streets${engine.status?.() ? ', ' + engine.status() : ''}.`;
   }
 
   async function load() {
@@ -91,13 +92,13 @@ export function createEmergency({ engine, ground, camera, canvas, bounds, mobile
       cls: `emg-st ${o.k}`, html: `<i title="${esc(o.n)}">${svgIcon(o.k)}</i>`, onClick: () => stationCard(o),
     })));
   }
-  const KIND = { fire: { rsb: 'Regimento de Sapadores Bombeiros (profissional, 24 h)', bv: 'Bombeiros voluntários / mistos' }, amb: { inem: 'Base de ambulâncias INEM', cvp: 'Cruz Vermelha Portuguesa' },
-    police: { psp: 'PSP', gnr: 'GNR' }, er: { sns: 'Urgência geral pública (SNS), 24 h', sub: 'Urgência básica pública (SUB)', ped: 'Urgência pediátrica pública', priv: 'Urgência privada' } };
+  const KIND = { fire: { rsb: $t('Sapadores fire brigade (professional, 24 h)'), bv: $t('Volunteer / mixed fire brigade') }, amb: { inem: $t('INEM ambulance base'), cvp: $t('Portuguese Red Cross') },
+    police: { psp: 'PSP', gnr: 'GNR' }, er: { sns: $t('Public general A&E (SNS), 24 h'), sub: $t('Public basic emergency unit (SUB)'), ped: $t('Public paediatric A&E'), priv: $t('Private A&E') } };
   function stationCard(o) {
-    const S = { fire: 'Bombeiros', amb: 'Ambulância', police: 'Polícia', er: 'Hospital' }[o.k];
-    const rows = [['Tipo', KIND[o.k]?.[o.s] || S]];
-    if (o.k !== 'er') rows.push(['Saída (modelo)', fmt(TURN[o.s] ?? 60)]);
-    if (o.k === 'er' && o.s !== 'sns' && o.s !== 'sub') rows.push(['', 'Não entra no mapa de urgência (só públicas gerais)']);
+    const S = { fire: $t('Fire crews'), amb: $t('Ambulance'), police: $t('Police'), er: 'Hospital' }[o.k];
+    const rows = [[$t('Type'), KIND[o.k]?.[o.s] || S]];
+    if (o.k !== 'er') rows.push([$t('Turnout (model)'), fmt(TURN[o.s] ?? 60)]);
+    if (o.k === 'er' && o.s !== 'sns' && o.s !== 'sub') rows.push(['', $t('Not on the A&E map (public general only)')]);
     card.show({ title: o.n, sub: S, rows, src: 'OpenStreetMap' });
   }
   const svgIcon = (k) => `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICONS[k]}</svg>`;
@@ -205,9 +206,9 @@ export function createEmergency({ engine, ground, camera, canvas, bounds, mobile
       return [SERVICES[k].short, Number.isFinite(t) ? `${fmt(t)}${late}${who ? ' · ' + who : ''}` : 'sem acesso por estrada'];
     });
     card.show({
-      title: 'Tempo de resposta', sub: `${SERVICES[svc].label}: rota desenhada no mapa`,
-      rows: [...rows, ['', `⚠ acima da meta (${ORDER.map((k) => `${SERVICES[k].short.toLowerCase()} ${SERVICES[k].target} min`).join(', ')}). Estimativa por rede viária, não dados de despacho.`]],
-      src: 'OSM · modelo iLisboa', onClose: () => { sel = null; drawRoute(null); },
+      title: $t('Response time'), sub: $t`${SERVICES[svc].label}: route drawn on the map`,
+      rows: [...rows, ['', $t`⚠ above target (${ORDER.map((k) => `${SERVICES[k].short.toLowerCase()} ${SERVICES[k].target} min`).join(', ')}). Estimate from the road network, not dispatch data.`]],
+      src: $t('OSM · CORVO model'), onClose: () => { sel = null; drawRoute(null); },
     });
   }
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
@@ -276,7 +277,7 @@ export function initEmergency({ scene, ground, camera, canvas, bounds, mobile, c
   em.attach(scene);
   const reqService = { type: 'string', enum: ORDER, description: 'fire = bombeiros, amb = ambulance (112), police = PSP/GNR, er = drive from the place to the nearest public 24 h urgência' };
   const def = {
-    id: 'emergencia', label: 'Emergência', group: GROUPS.analysis ? 'analysis' : 'city', icon: EMERGENCY_ICON, exclusive: 'map',
+    id: 'emergencia', label: $t('Emergency'), group: GROUPS.analysis ? 'analysis' : 'city', icon: EMERGENCY_ICON, exclusive: 'map',
     set: (v) => { em.set(v); invalidate(); }, status: em.status, legend: em.legend,
     about: 'Emergency response times: minutes for fire crews (bombeiros), an ambulance and the police (PSP/GNR) to reach every street from their stations, and the drive to the nearest public urgência; tap a place for the card and route. OSM stations + street graph, siren-speed model.',
     ask: [

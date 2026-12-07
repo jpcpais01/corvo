@@ -10,6 +10,7 @@ import { createBeacons } from '../live/beacons.js';
 import { registerLayer, setLayer } from '../layers/registry.js';
 import { claimTap, tapClaimed, setProbe } from '../pick.js';
 import { createLive3D } from './live3d.js';
+import { $t } from '../i18n/index.js';
 
 const R_PIN = 60000, R_CONE = 9000;   // m from the camera
 const COL = { road: new THREE.Color(0xf0a020), city: new THREE.Color(0x7c4dd8), stale: new THREE.Color(0x9a948c), hover: new THREE.Color(0xffffff) };
@@ -56,7 +57,7 @@ export function initCameras({ renderer, scene, camera, controls, canvas, live, m
       if (keep) { const s = d.cams.find((c) => c.id === keep); if (s) { selected = s; renderCard(); } }
       lastCam.set(1e9, 0, 0); handle.refresh();
       return d;
-    }).catch((e) => { err = 'sem ligação à lista de câmaras'; handle.refresh(); return data; }).finally(() => { loading = null; }));
+    }).catch((e) => { err = $t('no connection to the camera list'); handle.refresh(); return data; }).finally(() => { loading = null; }));
   }
   const kind = (c) => ((c.src === 'windy' && !c.traffic) || c.src === 'youtube' ? 'city' : 'road');
   const colour = (c) => (c === hover || c === selected ? COL.hover : c.status === 'stale' || c.status === 'down' ? COL.stale : COL[kind(c)]);
@@ -143,7 +144,7 @@ export function initCameras({ renderer, scene, camera, controls, canvas, live, m
   card.className = 'st-card cam-card'; card.hidden = true; card.setAttribute('aria-live', 'polite');
   document.body.appendChild(card);
   const lightbox = document.createElement('div'); lightbox.className = 'cam-full'; lightbox.hidden = true;
-  lightbox.innerHTML = '<img alt=""><p></p><button type="button" aria-label="Fechar">×</button>';
+  lightbox.innerHTML = $t('<img alt=""><p></p><button type="button" aria-label="Close">×</button>');
   document.body.appendChild(lightbox);
   const shut = () => { lightbox.hidden = true; };
   lightbox.onclick = shut;
@@ -155,35 +156,35 @@ export function initCameras({ renderer, scene, camera, controls, canvas, live, m
   const DIRS = ['norte', 'nordeste', 'este', 'sudeste', 'sul', 'sudoeste', 'oeste', 'noroeste'];
   const camIcon = '<svg viewBox="0 0 24 24"><rect x="3" y="7" width="13" height="10" rx="2"/><path d="M16 11l5-3v8l-5-3"/></svg>';
 
-  const cadence = (c) => (!c.every || c.every <= 75 ? 'nova imagem a cada minuto' : `nova imagem a cada ~${Math.round(c.every / 60)} min`);
+  const cadence = (c) => (!c.every || c.every <= 75 ? 'nova imagem a cada minuto' : $t`new picture every ~${Math.round(c.every / 60)} min`);
   function statusLine(c) {
     const now = Date.now() / 1000, age0 = c.age == null ? null : c.age + (now - c.at);
-    if (c.status === 'down') return '<span class="cam-st down">sem imagem</span> o operador não está a servir esta câmara agora';
-    if (c.status === 'stale') return `<span class="cam-st stale">parada</span> a última imagem tem ${ago(age0)}`;
-    if (c.src === 'windy') return `<span class="cam-st live"><i></i>${c.player ? 'em direto' : 'recente'}</span>${age0 != null ? ` imagem de há ${ago(age0)}` : ''}`;
-    if (c.status === 'unchecked' && !shownAt) return `<span class="cam-st">a ligar…</span> ${cadence(c)}`;
-    return `<span class="cam-st live"><i></i>ao vivo</span> ${cadence(c)}${shownAt ? ` · carregada às ${clock(shownAt)}` : ''}`;
+    if (c.status === 'down') return $t('<span class="cam-st down">no picture</span> the operator isn\'t serving this camera right now');
+    if (c.status === 'stale') return $t`<span class="cam-st stale">stalled</span> the last picture is ${ago(age0)} old`;
+    if (c.src === 'windy') return `<span class="cam-st live"><i></i>${c.player ? 'em direto' : 'recente'}</span>${age0 != null ? $t` picture from ${ago(age0)} ago` : ''}`;
+    if (c.status === 'unchecked' && !shownAt) return $t`<span class="cam-st">connecting…</span> ${cadence(c)}`;
+    return $t`<span class="cam-st live"><i></i>live</span> ${cadence(c)}${shownAt ? $t` · loaded at ${clock(shownAt)}` : ''}`;
   }
 
   function renderCard() {
     const c = selected; if (!c) return;
     const meta = [OPS[c.src], c.road, c.place].filter(Boolean).join(' · ');
-    const dir = c.head != null ? `Virada a ${DIRS[Math.round(c.head / 45) % 8]}${c.look ? ` (${esc(c.look)})` : ''}` : c.src !== 'windy' ? 'Direção não publicada: pode rodar' : '';
+    const dir = c.head != null ? $t`Facing ${DIRS[Math.round(c.head / 45) % 8]}${c.look ? ` (${esc(c.look)})` : ''}` : c.src !== 'windy' ? $t('Direction not published: it may rotate') : '';
     const media = c.src === 'windy' && playing && c.player
       ? `<div class="cam-media play"><iframe src="${esc(c.player)}" title="${esc(c.name)}" allow="autoplay; fullscreen" allowfullscreen loading="lazy"></iframe></div>`
-      : c.img ? `<div class="cam-media"><img src="${esc(fresh(c))}" alt="${esc(c.name)}"><span class="cam-load"></span>${c.src === 'windy' && c.player ? '<button type="button" class="cam-play">▶ Ver em direto</button>' : '<button type="button" class="cam-zoom" aria-label="Ecrã inteiro">⤢</button>'}</div>`
-      : '<div class="cam-media none">sem imagem</div>';
+      : c.img ? `<div class="cam-media"><img src="${esc(fresh(c))}" alt="${esc(c.name)}"><span class="cam-load"></span>${c.src === 'windy' && c.player ? $t('<button type="button" class="cam-play">▶ Watch live</button>') : $t('<button type="button" class="cam-zoom" aria-label="Full screen">⤢</button>')}</div>`
+      : $t('<div class="cam-media none">no picture</div>');
     const credit = c.src === 'windy'
       ? `Webcams provided by <a href="https://www.windy.com/" target="_blank" rel="noopener">windy.com</a> — <a href="https://www.windy.com/webcams/add" target="_blank" rel="noopener">add a webcam</a>`
-      : `Imagem de <a href="${esc(c.link)}" target="_blank" rel="noopener">${esc(c.credit)}</a>, tal como publicada${c.approx ? ' · posição aproximada' : ''}`;
-    card.innerHTML = `<header><b class="ic cam ${kind(c)}">${camIcon}</b><div><b class="ti">${esc(c.name)}</b><small>${esc(meta)}</small></div></header><button type="button" class="x" aria-label="Fechar">×</button>
+      : $t`Picture from <a href="${esc(c.link)}" target="_blank" rel="noopener">${esc(c.credit)}</a>, as published${c.approx ? $t(' · approximate position') : ''}`;
+    card.innerHTML = $t`<header><b class="ic cam ${kind(c)}">${camIcon}</b><div><b class="ti">${esc(c.name)}</b><small>${esc(meta)}</small></div></header><button type="button" class="x" aria-label="Close">×</button>
       ${media}<p class="cam-line">${statusLine(c)}</p>${dir ? `<p class="cam-line dim">${dir}</p>` : ''}${l3dBlock(c)}<p class="src">${credit}</p>`;
     card.querySelector('.x').onclick = close;
     const img = card.querySelector('.cam-media img');
     if (img) {
       const box = img.parentElement;
       img.onload = () => { box.classList.add('ok'); shownAt = Date.now(); const l = card.querySelector('.cam-line'); if (l) l.innerHTML = statusLine(c); };
-      img.onerror = () => { box.classList.add('err'); const l = card.querySelector('.cam-line'); if (l) l.innerHTML = '<span class="cam-st down">sem imagem</span> o operador não está a servir esta câmara agora'; };
+      img.onerror = () => { box.classList.add('err'); const l = card.querySelector('.cam-line'); if (l) l.innerHTML = $t('<span class="cam-st down">no picture</span> the operator isn\'t serving this camera right now'); };
       const wrap = c.src === 'windy' ? null : () => { lightbox.querySelector('img').src = img.src; lightbox.querySelector('p').textContent = `${c.name} · ${OPS[c.src]}`; lightbox.hidden = false; };
       if (wrap) { img.onclick = wrap; box.querySelector('.cam-zoom').onclick = wrap; }
       else img.onclick = () => window.open(c.link, '_blank', 'noopener');   // Windy terms: every image links to their page
@@ -191,24 +192,24 @@ export function initCameras({ renderer, scene, camera, controls, canvas, live, m
     const pb = card.querySelector('.cam-play'); if (pb) pb.onclick = () => { playing = true; renderCard(); };
     const tg = card.querySelector('.cam-3d .tg');
     if (tg) tg.onclick = () => { l3dOn = !l3dOn; tg.setAttribute('aria-pressed', l3dOn); if (l3dOn) l3d.attach(c, c.every || 60); else l3d.detach(); const el = card.querySelector('.cam-3d .st'); if (el) el.innerHTML = l3dLine(); invalidate(); };
-    const fb = card.querySelector('.cam-3d .from'); if (fb) fb.onclick = () => { if (l3d.viewing) l3d.leaveView(); else l3d.viewFrom(); fb.textContent = l3d.viewing ? 'Voltar ao mapa' : 'Ver da câmara'; };
+    const fb = card.querySelector('.cam-3d .from'); if (fb) fb.onclick = () => { if (l3d.viewing) l3d.leaveView(); else l3d.viewFrom(); fb.textContent = l3d.viewing ? $t('Back to the map') : $t('See from the camera'); };
   }
   function l3dBlock(c) {
     if (!l3d?.has(c.id)) return '';
-    return `<div class="cam-3d"><button type="button" class="tg" aria-pressed="${l3dOn}"><i></i>Projeção 3D</button><button type="button" class="from" ${l3d.status.state === 'live' ? '' : 'disabled'}>${l3d.viewing ? 'Voltar ao mapa' : 'Ver da câmara'}</button><p class="st">${l3dLine()}</p></div>`;
+    return $t`<div class="cam-3d"><button type="button" class="tg" aria-pressed="${l3dOn}"><i></i>3D projection</button><button type="button" class="from" ${l3d.status.state === 'live' ? '' : 'disabled'}>${l3d.viewing ? $t('Back to the map') : $t('See from the camera')}</button><p class="st">${l3dLine()}</p></div>`;
   }
   function l3dLine() {
     if (!l3d || !l3dOn) return 'desligada';
     const s = l3d.status;
-    if (s.state === 'loading') return 'a ligar à imagem…';
-    if (s.state === 'other-view') return '<span class="cam-st stale">outra vista</span> a câmara rodou para uma vista ainda sem pose: nada é projetado';
-    if (s.state === 'error') return `<span class="cam-st down">falhou</span> ${esc(s.error)}`;
+    if (s.state === 'loading') return $t('connecting to the picture…');
+    if (s.state === 'other-view') return $t('<span class="cam-st stale">other view</span> the camera turned to a view with no pose yet: nothing is projected');
+    if (s.state === 'error') return $t`<span class="cam-st down">failed</span> ${esc(s.error)}`;
     if (s.state !== 'live') return '';
     const n = s.dets ? Object.entries(s.dets) : null;
-    const PT = { car: 'carros', van: 'carrinhas', truck: 'camiões', bus: 'autocarros', motorcycle: 'motas', bicycle: 'bicicletas', person: 'pessoas' };
-    const det = s.error ? `<span class="cam-st down">detetor</span> ${esc(s.error)}` : n == null ? 'a detetar veículos e pessoas…' : n.length ? n.map(([k, v]) => `<b class="num">${v}</b> ${PT[k] || k}`).join(' · ') : 'sem veículos nem pessoas visíveis';
-    const src = s.source === 'relay' ? '<span class="cam-st live"><i></i>vídeo</span> relé local · ' : '';
-    return `${src}${s.preset ? `vista <b>${esc(s.preset)}</b> · ` : ''}pose ${esc(s.fit)}<br>${det}${s.dets ? ' <small>(modelos 3D estimados: tipo, cor e rumo; posição pelo chão LiDAR)</small>' : ''}`;
+    const PT = { car: 'carros', van: 'carrinhas', truck: $t('lorries'), bus: 'autocarros', motorcycle: 'motas', bicycle: 'bicicletas', person: 'pessoas' };
+    const det = s.error ? `<span class="cam-st down">detetor</span> ${esc(s.error)}` : n == null ? $t('detecting vehicles and people…') : n.length ? n.map(([k, v]) => `<b class="num">${v}</b> ${PT[k] || k}`).join(' · ') : $t('no vehicles or people visible');
+    const src = s.source === 'relay' ? $t('<span class="cam-st live"><i></i>video</span> local relay · ') : '';
+    return `${src}${s.preset ? `vista <b>${esc(s.preset)}</b> · ` : ''}pose ${esc(s.fit)}<br>${det}${s.dets ? $t(' <small>(estimated 3D models: type, colour and heading; position from the LiDAR ground)</small>') : ''}`;
   }
   // reload the picture in place (no flash): fetch into a fresh Image, swap when it has arrived
   function reload() {
@@ -239,10 +240,10 @@ export function initCameras({ renderer, scene, camera, controls, canvas, live, m
 
   // ─── layer ───
   const handle = registerLayer({
-    id: 'cams', label: 'Câmaras', group: 'live',
+    id: 'cams', label: $t('Cameras'), group: 'live',
     about: 'Public road cameras with their live picture: Lusoponte (25 de Abril and Vasco da Gama bridges) and Brisa motorway cameras (A1, A2, via Via Verde), plus Windy city/beach webcams when configured; pins, view direction, a card with the image',
     ask: [{
-      name: 'road_cameras', label: ['Câmaras de trânsito', 'Traffic cameras'],
+      name: 'road_cameras', label: [$t('Traffic cameras'), 'Traffic cameras'],
       description: 'List public traffic/road cameras near a place, or by road or name (e.g. "ponte 25 de abril", "A2"), with live/frozen status, picture age and view direction. Set open=true to open the nearest match on the map so the user sees its live picture.',
       input_schema: { type: 'object', properties: {
         lat: { type: 'number' }, lon: { type: 'number' },
@@ -270,9 +271,9 @@ export function initCameras({ renderer, scene, camera, controls, canvas, live, m
     icon: '<rect x="3" y="7" width="13" height="10" rx="2"/><path d="M16 11l5-3v8l-5-3"/>',
     status: () => {
       if (!on) return '';
-      if (!data) return err || 'a carregar…';
+      if (!data) return err || $t('loading…');
       const n = data.cams.length, l = data.cams.filter((c) => c.status === 'live' || c.status === 'unchecked').length;
-      return `${n} câmaras · ${l} ao vivo${err ? ' · ' + err : ''}`;
+      return $t`${n} cameras · ${l} live${err ? ' · ' + err : ''}`;
     },
     set: (v) => { on = v; group.visible = v; if (v) load().then(() => { place(); invalidate(); }); else { if (selected) close(); hover = null; peek.hidden = true; } },
   });
