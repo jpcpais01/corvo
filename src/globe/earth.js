@@ -1,7 +1,7 @@
 // The globe's Earth: a web-mercator quadtree of tiles bent onto the sphere, four streamed layers per tile, one shader.
 //
 //   imagery  EOX Sentinel-2 cloudless 2024 (the same tiles src/country.js drapes on Portugal: at the hand-over to the city the
-//            ground is the same picture)                                                         own zoom, up to 13
+//            ground is the same picture)                                                         own zoom, up to 14
 //   relief   AWS Terrain Tiles (Terrarium) → a normal map + land/sea mask, built on the CPU once per DEM tile; the relief is
 //            exaggerated at coarse zooms (a 40 km pixel averages the Andes flat) so mountains still catch a low sun       ≤ 9
 //   lights   NASA Black Marble (VIIRS night lights, GIBS)                                                                  ≤ 8
@@ -23,7 +23,7 @@ const DEM = (z, x, y) => `https://s3.amazonaws.com/elevation-tiles-prod/terrariu
 const LIT = (z, x, y) => `https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/VIIRS_Black_Marble/default/2016-01-01/GoogleMapsCompatible_Level8/${z}/${y}/${x}.png`;
 const CLD = (d, z, x, y) => `https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/VIIRS_NOAA20_CorrectedReflectance_TrueColor/default/${d}/GoogleMapsCompatible_Level9/${z}/${y}/${x}.jpg`;
 export const EARTH_ATTRIB = 'Sentinel-2 cloudless 2024 © EOX (Copernicus data); relief: AWS Terrain Tiles; luzes: NASA Black Marble; nuvens: NASA GIBS VIIRS NOAA-20';
-const N = 32, ZMAX_IMG = 13, ZMAX_DEM = 9, ZMAX_LIT = 8, ZMAX_CLD = 6, Z0 = 2, MERC = 85.0511;
+const N = 32, ZMAX_IMG = 14, ZMAX_DEM = 9, ZMAX_LIT = 8, ZMAX_CLD = 6, Z0 = 2, MERC = 85.0511;
 
 const x2lon = (x, z) => (x / 2 ** z) * 360 - 180;
 const y2lat = (y, z) => (Math.atan(Math.sinh(Math.PI * (1 - (2 * y) / 2 ** z))) * 180) / Math.PI;
@@ -258,7 +258,7 @@ void main() {
     mesh.position.copy(t.c); mesh.updateMatrix(); mesh.matrixAutoUpdate = false; mesh.frustumCulled = false; mesh.visible = false;
     mesh.name = `gt_${t.k}`;
     t.mesh = mesh; t.layers = [img, dem, lit, cld]; t.ready = true;
-    group.add(mesh); invalidate();
+    group.add(mesh); fresh.push(t); invalidate();
   }
   // the poles past mercator's edge: caps of ice
   for (const s of [1, -1]) {
@@ -277,8 +277,9 @@ void main() {
 
   // ─── selection ───
   const queue = []; let inflight = 0, frameN = 0;
-  const MAXQ = mobile ? 6 : 10, K = mobile ? 1.5 : 1.15, CAP = mobile ? 260 : 520;
+  const MAXQ = mobile ? 8 : 16, K = mobile ? 1.5 : 1.15, CAP = mobile ? 260 : 520;
   const frustum = new THREE.Frustum(), _m = new THREE.Matrix4(), _s = new THREE.Sphere();
+  let keepNow = false, nowT = 0;   // (keep: a preload's tiles are loaded and kept for 30 s even while no frame shows them)
   const request = (t, pri) => { if (!t.ready && !t.loading && t.fails < 3) { t.pri = pri; if (!t.queued) { t.queued = true; queue.push(t); } else t.pri = Math.min(t.pri, pri); } };
   const show = [];
   let cam = null, camR = 0, camD = new THREE.Vector3(), focal = 1000;
@@ -290,12 +291,12 @@ void main() {
     return ang - t.rad / R < Math.acos(Math.min(1, R / camR)) + 0.02;
   }
   function visit(t) {
-    t.used = frameN;
+    t.used = frameN; if (keepNow) t.keep = nowT + 30000;
     if (!visible(t)) return true;
     const d = Math.max(1, cam.position.distanceTo(t.c) - t.rad * 0.7), texel = t.size / 256;
     if (t.z < ZMAX_IMG && (texel * focal) / d > K) {
       const kids = [];
-      for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) { const c = tileOf(t.z + 1, t.x * 2 + i, t.y * 2 + j); c.used = frameN; kids.push(c); }
+      for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) { const c = tileOf(t.z + 1, t.x * 2 + i, t.y * 2 + j); c.used = frameN; if (keepNow) c.keep = nowT + 30000; kids.push(c); }
       for (const c of kids) if (visible(c)) request(c, d * (1 + c.z * 0.02));
       if (kids.every((c) => c.ready || !visible(c))) { let ok = true; for (const c of kids) ok = visit(c) && ok; if (ok) return true; }
     }
@@ -308,7 +309,7 @@ void main() {
     queue.sort((a, b) => a.pri - b.pri);
     while (queue.length && inflight < MAXQ) {
       const t = queue.shift(); t.queued = false;
-      if (t.ready || t.loading || (frameN - t.used > 3 && t.z > Z0)) continue;
+      if (t.ready || t.loading || (frameN - t.used > 3 && t.z > Z0 && !(t.keep >= nowT))) continue;
       t.loading = true; inflight++;
       build(t).catch((e) => { t.fails++; if (t.fails >= 3) console.warn('globe tile', t.k, e.message); }).finally(() => { t.loading = false; inflight--; pump(); });
     }
@@ -316,7 +317,7 @@ void main() {
   function release(l) { if (l && --l.users <= 0) { l.tex.image?.close?.(); l.tex.dispose(); cache.delete(l.k); if (l.k.startsWith('dem/')) heights.delete(l.k.slice(4)); } }
   function evict() {
     if (tiles.size < CAP) return;
-    const old = [...tiles.values()].filter((t) => t.ready && !t.mesh.visible && t.z > Z0).sort((a, b) => a.used - b.used);
+    const old = [...tiles.values()].filter((t) => t.ready && !t.mesh.visible && t.z > Z0 && !(t.keep >= nowT)).sort((a, b) => a.used - b.used);
     for (const t of old.slice(0, tiles.size - CAP * 0.8)) {
       group.remove(t.mesh); t.mesh.geometry.dispose(); t.mesh.material.dispose();
       for (const l of t.layers) release(l);
@@ -326,14 +327,15 @@ void main() {
   }
   // pull the tiles a view needs (also used to preload the hand-over view before the city leaves the screen)
   let lastKey = '';
-  function update(camera, f, apply = true) {
-    frameN++; cam = camera; focal = f;
+  function update(camera, f, apply = true, keep = false) {
+    frameN++; cam = camera; focal = f; keepNow = keep; nowT = performance.now();
     camera.updateMatrixWorld();
     _m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); frustum.setFromProjectionMatrix(_m);
     camR = camera.position.distanceTo(frame.center); camD.copy(camera.position).sub(frame.center).normalize();
     show.length = 0;
     let complete = true;
     for (const [x, y] of roots) complete = visit(tileOf(Z0, x, y)) && complete;
+    keepNow = false;
     pump();
     if (frameN % 90 === 0) evict();
     if (!apply) return complete && !queue.some((t) => frameN - t.used <= 1) && inflight === 0;
@@ -342,10 +344,28 @@ void main() {
     shared.uCamP.value.copy(camera.position).sub(frame.center).multiplyScalar(0.001);
     return complete;
   }
+  // Send built tiles to the GPU a few at a time (geometry buffers + textures + mip-maps), drawn into a 1×1 target: a tile's
+  // first real frame then uploads nothing. (Measured on an Intel Arc: the first globe frame of a flight uploaded ~70 tiles at
+  // once, 215 buffers, ~400 ms.)
+  const fresh = [], warmScene = new THREE.Scene(), warmCam = new THREE.PerspectiveCamera();
+  let warmRT = null;
+  function warm(renderer, n) {
+    if (!fresh.length) return 0;
+    const batch = [];
+    while (fresh.length && batch.length < n) { const t = fresh.shift(); if (!t.dead && t.mesh) batch.push(t); }
+    if (!batch.length) return 0;
+    warmRT ||= new THREE.WebGLRenderTarget(1, 1, { depthBuffer: true });
+    const vis = batch.map((t) => t.mesh.visible);
+    for (const t of batch) { t.mesh.visible = true; warmScene.add(t.mesh); }
+    const prev = renderer.getRenderTarget();
+    renderer.setRenderTarget(warmRT); renderer.render(warmScene, warmCam); renderer.setRenderTarget(prev);
+    batch.forEach((t, i) => { t.mesh.visible = vis[i]; group.add(t.mesh); });
+    return batch.length;
+  }
   // is the view (as last updated) fully refined? (nothing it needs still loading)
   const settled = () => inflight === 0 && !queue.some((t) => frameN - t.used <= 1);
   const stats = () => ({ tiles: tiles.size, shown: show.length, loading: inflight, queued: queue.length, maxZ: Math.max(0, ...show.map((t) => t.z)), cache: cache.size });
-  return { group, update, settled, stats, uniforms: shared, trans };
+    return { group, update, settled, stats, uniforms: shared, trans, warm };
 }
 
 // the limb: a shell at the top of the atmosphere, drawn where the view ray misses the planet
