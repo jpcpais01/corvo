@@ -102,7 +102,6 @@ export function initGlobe({ renderer, camera, controls, canvas, origin, sunDir, 
   let prep = null;
   function toGlobe() {
     if (mode !== 'city' || prep) return;
-    if (document.body.classList.contains('photo')) dispatchEvent(new Event('photo'));   // (photo mode is the city's: it steps out)
     const from = cityPose(); saved = from;
     const to = { lat: from.lat, lon: from.lon, h: 0, range: fitRange(), head: 0, tilt: 0 };
     prep = { t0: performance.now(), f: { kind: 'out', from, to, u: 0, dur: 3.6, snap: 1, rs: from.range }, i: 0, ok: new Set() };
@@ -444,7 +443,50 @@ export function initGlobe({ renderer, camera, controls, canvas, origin, sunDir, 
     if (fl) fl.t0 = performance.now();
     if (mode === 'in' || mode === 'out') { flightCam(); earth.update(gcam, focal()); drawGlobe(); }
   }
-  const composite = () => {};   // (no crossfade any more: kept for the city loop's call)
+  const composite = () => {};
+
+  // ─── photo mode on the globe (src/ui/photo.js): the globe drawn again at the photo's own size ───
+  // The view is the screen's, centred (photo mode has no panel to leave room for), in the real look like every photo.
+  // photoPrep(W, H) pulls the tiles that size needs (call until it returns 0); photoRender(W, H, T, ctx) draws it in tiles of
+  // at most T px onto a 2D canvas (each copied in the same task as its draw: the buffer is still there).
+  function photoCam(W, H) {
+    applyGlobe(pose); gcam.clearViewOffset(); gcam.aspect = W / H; gcam.updateProjectionMatrix(); gcam.updateMatrixWorld();
+    return H / (2 * Math.tan((gcam.fov * D2R) / 2));
+  }
+  function photoPrep(W, H) {
+    if (mode !== 'globe') return 1;
+    const f = photoCam(W, H);
+    const done = earth.update(gcam, f) && earth.settled();
+    earth.warm(renderer, 4); applyGlobe(pose); earth.update(gcam, focal()); touch();
+    return done ? 0 : Math.max(1, earth.stats().loading + earth.stats().queued);
+  }
+  function photoRender(W, H, T, ctx) {
+    const f = photoCam(W, H), exp = renderer.toneMappingExposure, size = renderer.getSize(new THREE.Vector2()), ratio = renderer.getPixelRatio();
+    earth.update(gcam, f);
+    renderer.toneMappingExposure = Math.abs(exp);
+    const gl = renderer.getContext(), one = W <= T && H <= T, M = one ? 0 : 48, step = T - 2 * M;
+    try {
+      renderer.setPixelRatio(1);
+      for (let iy = 0; iy < H; iy += step) for (let ix = 0; ix < W; ix += step) {
+        const iw = Math.min(step, W - ix), ih = Math.min(step, H - iy);
+        const rx = Math.max(0, ix - M), ry = Math.max(0, iy - M), rw = Math.min(W, ix + iw + M) - rx, rh = Math.min(H, iy + ih + M) - ry;
+        renderer.setSize(rw, rh, false);
+        if (gl.drawingBufferWidth !== rw || gl.drawingBufferHeight !== rh) throw new Error('small');
+        if (one) gcam.clearViewOffset(); else gcam.setViewOffset(W, H, rx, ry, rw, rh);
+        gcam.updateProjectionMatrix();
+        look(pose.range); intel.beforeRender(pose.range);
+        stars.material.uniforms.uPx.value = 1; stars.material.uniforms.uFade.value = sstep(2e5, 2e6, pose.range);
+        const cc = renderer.getClearColor(new THREE.Color()), ca = renderer.getClearAlpha(), ac = renderer.autoClear;
+        renderer.setClearColor(0x020304, 1); renderer.autoClear = true; renderer.setRenderTarget(null);
+        renderer.render(scene, gcam);
+        renderer.setClearColor(cc, ca); renderer.autoClear = ac;
+        ctx.drawImage(renderer.domElement, ix - rx, iy - ry, iw, ih, ix, iy, iw, ih);
+      }
+    } finally {
+      renderer.toneMappingExposure = exp; renderer.setPixelRatio(ratio); renderer.setSize(size.x, size.y, false);
+      gcam.aspect = camera.aspect; applyGlobe(pose); earth.update(gcam, focal()); touch();
+    }
+  }   // (no crossfade any more: kept for the city loop's call)
 
   // bottom-right readout
   const read = document.createElement('div'); read.className = 'gx-read'; hud.append(read);
@@ -485,7 +527,7 @@ export function initGlobe({ renderer, camera, controls, canvas, origin, sunDir, 
   const api = {
     tick, composite, afterSnap, snapTarget: () => snap.target(), toGlobe, toCity, flyTo,
     get mode() { return mode; }, get flying() { return !!fl && mode !== 'globe'; }, get mix() { return mix; },
-    owns: () => mode !== 'city', pose, earth, intel, stats: () => ({ mode, mix, ...earth.stats() }), lastFlight: null, match: M, _match: (at) => match(at),
+    owns: () => mode !== 'city', pose, earth, intel, stats: () => ({ mode, mix, ...earth.stats() }), lastFlight: null, match: M, photoPrep, photoRender, _match: (at) => match(at),
     bench: () => drawGlobe(),   // (tests: one globe frame)
   };
   window.__globe = api;

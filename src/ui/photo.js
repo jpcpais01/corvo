@@ -55,7 +55,7 @@ export function initPhoto({ renderer, camera, canvas, controls, mobile, hooks })
   for (const ev of ['pointerdown', 'pointermove', 'wheel', 'keydown']) addEventListener(ev, wake, { passive: true });
 
   function enter() {
-    if (on || window.__globe?.owns()) return;   // (a city tool: on the globe the city isn't drawn, so a shot would wait forever)
+    if (on) return;
     on = true; loadPlaces();   // (small: names and outlines, ready by the time a shot is taken)
     document.body.classList.add('photo'); ui.hidden = false; paintSizes();
     ui.classList.remove('hinted'); void ui.offsetWidth; ui.classList.add('hinted');
@@ -88,13 +88,51 @@ export function initPhoto({ renderer, camera, canvas, controls, mobile, hooks })
     wake();
   }
 
+  // on the globe the city isn't drawn: the globe makes the picture (src/globe/index.js photoPrep / photoRender)
+  async function shootGlobe(G, W, H, id, job) {
+    const t0 = performance.now();
+    while (!job.cancelled) {
+      const n = G.photoPrep(W, H);
+      msg.textContent = n ? $t`loading detail · ${n}` : $t('settling the light…');
+      if (!n || performance.now() - t0 > 20000) break;
+      await new Promise((r) => setTimeout(r, 100));
+    }
+    if (job.cancelled) return null;
+    msg.textContent = `a revelar ${id}…`;
+    await new Promise((r) => requestAnimationFrame(r));
+    const gl = renderer.getContext(), vp = gl.getParameter(gl.MAX_VIEWPORT_DIMS), rb = gl.getParameter(gl.MAX_RENDERBUFFER_SIZE);
+    let T = Math.min(rb, vp[0], vp[1], mobile ? 2048 : 4096);
+    const out = document.createElement('canvas'); out.width = W; out.height = H;
+    const ctx = out.getContext('2d'); ctx.fillStyle = '#020304'; ctx.fillRect(0, 0, W, H);
+    for (let tries = 0; ; tries++) {
+      try { G.photoRender(W, H, T, ctx); break; } catch (e) { if (e.message !== 'small' || tries > 3) throw e; T = Math.floor(T / 2); }
+    }
+    shotDepth = null; shotPlace = null;
+    return out;
+  }
+
   async function shoot(s, id) {
     if (busy) return;
+    const G = window.__globe;
+    if (G?.owns() && G.mode !== 'globe') return;   // (not mid-flight)
     const job = (busy = { cancelled: false });
     const [W, H] = dims(s);
     bar.hidden = true; work.hidden = false; ui.classList.add('working');
     const was = controls.enabled; controls.enabled = false;   // the frame holds still while the detail comes in
     try {
+      if (G?.owns()) {
+        const out = await shootGlobe(G, W, H, id, job);
+        if (!out) return;
+        const blob = await new Promise((r) => out.toBlob(r, 'image/jpeg', 0.94));
+        out.width = out.height = 0;
+        if (!blob) throw new Error('encode failed');
+        const d = new Date(), p = (v) => String(v).padStart(2, '0');
+        const name = `corvo-globe-${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}-${id.toLowerCase()}.jpg`;
+        result = { blob, name, url: URL.createObjectURL(blob), W, H, depth: null, place: null, missing: null };
+        window.__photo.last = { name, W, H, bytes: blob.size, globe: true };
+        showDone(result);
+        return;
+      }
       // 1. stream for the photo's resolution and wait for the tiles around the view (full ground, buildings, façade relief)
       hooks.begin(W, H); hooks.retry?.();
       // counts only what is in the frame; gives up when nothing has moved for a while (STALL) or at the cap, and says what was missing
@@ -131,7 +169,8 @@ export function initPhoto({ renderer, camera, canvas, controls, mobile, hooks })
       msg.textContent = $t('Couldn\'t create the photo.');
       await new Promise((r) => setTimeout(r, 2200));
     } finally {
-      hooks.end(); controls.enabled = was;
+      if (!G?.owns()) hooks.end();
+      controls.enabled = was;
       work.hidden = true; ui.classList.remove('working');
       if (done.hidden) bar.hidden = false;
       busy = null; wake(); hooks.invalidate();

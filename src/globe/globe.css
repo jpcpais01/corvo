@@ -220,5 +220,3 @@
 .gx-close:hover { border-color: var(--line-3); }
 @media (max-width: 640px) { .gx-close { display: none; } .gx-panel.closed { transform: translateY(100%); } }
 
-/* photo mode is a city tool (the city isn't drawn on the globe): its button steps aside there */
-.cx-globe [data-a="photo"] { display: none !important; }
