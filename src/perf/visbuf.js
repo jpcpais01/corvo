@@ -21,6 +21,7 @@ const Q = typeof location !== 'undefined' ? new URLSearchParams(location.search)
 const DBG = Q.has('vbdbg');
 
 const VS1 = /* glsl */`
+invariant gl_Position;
 attribute vec2 surf; attribute vec2 aFace;
 varying vec2 vSurf; varying vec2 vFace; varying vec3 vW;
 void main() {
@@ -169,7 +170,10 @@ export function createVisBuf({ renderer, scene, camera, makeMaterial }) {
   let broken = false;
 
   const m1 = new THREE.ShaderMaterial({ vertexShader: VS1, fragmentShader: FS1, uniforms: { uOff: { value: new THREE.Vector2() } } });
-  Object.assign(m1, { stencilWrite: true, stencilRef: 1, stencilFunc: THREE.AlwaysStencilFunc, stencilZPass: THREE.ReplaceStencilOp });
+  // two steps per sample: depth alone (cheap, early-z), then the 80-byte record written only by the front-most face (depth
+  // EQUAL) — written by every overlapping micro-triangle, that record was ~1 GB a frame of memory traffic on an iGPU
+  Object.assign(m1, { depthWrite: false, depthFunc: THREE.EqualDepth, stencilWrite: true, stencilRef: 1, stencilFunc: THREE.AlwaysStencilFunc, stencilZPass: THREE.ReplaceStencilOp });
+  const m1z = new THREE.ShaderMaterial({ vertexShader: VS1, fragmentShader: 'void main() { }', colorWrite: false, uniforms: m1.uniforms });
   const m2 = [0, 1, 2, 3].map((s) => {
     const m = makeMaterial(), ob = m.onBeforeCompile, key = m.customProgramCacheKey();
     m.onBeforeCompile = (sh, r) => {
@@ -216,6 +220,7 @@ export function createVisBuf({ renderer, scene, camera, makeMaterial }) {
       gl.bindFramebuffer(gl.FRAMEBUFFER, fb1);
       st.buffers.color.setMask(true); st.buffers.depth.setMask(true); st.buffers.stencil.setMask(0xff);
       gl.clearBufferfv(gl.COLOR, 0, [0, 0, 0, -1]); gl.clearBufferfi(gl.DEPTH_STENCIL, 0, 1, 0);
+      for (const o of list) r.renderBufferDirect(jcam, sc, o.geometry, m1z, o, null);
       for (const o of list) r.renderBufferDirect(jcam, sc, o.geometry, m1, o, null);
       gl.bindFramebuffer(gl.FRAMEBUFFER, fb2[s]);
       gl.clearBufferfv(gl.COLOR, 1, [-1, 0, 0, 0]);
