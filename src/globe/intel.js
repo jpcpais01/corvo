@@ -212,7 +212,7 @@ void main() {
     vertexShader: 'void main() { gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
     fragmentShader: 'uniform float uA; uniform vec3 uC; void main() { gl_FragColor = vec4(uC, uA); }',
   }));
-  coastLn.frustumCulled = false; coastLn.renderOrder = 4; group.add(coastLn);
+  coastLn.frustumCulled = false; coastLn.renderOrder = 4; coastLn.visible = false; group.add(coastLn);   // (João Dec 7: no outline round the land)
   fetch(NE + 'ne_110m_coastline.geojson').then((r) => r.json()).then((j) => {
     const v = [];
     for (const f of j.features) {
