@@ -262,6 +262,8 @@ export function createShips(ctx) {
   // ─── per frame ───
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(0, 0, 0, 'YZX'), pos = new THREE.Vector3(), scl = new THREE.Vector3(), col = new THREE.Color();
   const idx = {}; let lastFerry = 0, simT = 0;
+  const owner = {}, dirtyR = {};   // per kind: which vessel last wrote each instance slot; the slot range to upload this frame
+  for (const k in meshes) { owner[k] = new Array(MAXK[k]); dirtyR[k] = [Infinity, -1]; }
   // damped second-order response x'' = ω²(target − x) − 2ζω x'
   const resp = (s, target, T, zeta, dt) => {
     const w = (2 * Math.PI) / T;
@@ -313,15 +315,27 @@ export function createShips(ctx) {
       const mesh = meshes[v.kind], i = idx[v.kind] ?? 0;
       if (i >= MAXK[v.kind]) continue;
       idx[v.kind] = i + 1; v.slot = i;
+      // a boat whose slot already holds exactly this pose (the moored fleet away from the camera: ~2,000 of them) is not
+      // recomposed or re-uploaded; only the slots that changed go to the GPU (same matrices, bit for bit)
+      const rl = v.roll[0] + v.heel, yw = Math.PI / 2 - v.hd, pt = v.pitch[0] - (v.sog > 3 ? 0.012 : 0), hy = waterY + v.heave[0];
+      const own = owner[v.kind], c = v.pc || (v.pc = new Float64Array(9));
+      if (own[i] === v && c[0] === rl && c[1] === yw && c[2] === pt && c[3] === v.x && c[4] === hy && c[5] === v.y && c[6] === v.L && c[7] === v.B && c[8] === v.col) continue;
+      own[i] = v; c[0] = rl; c[1] = yw; c[2] = pt; c[3] = v.x; c[4] = hy; c[5] = v.y; c[6] = v.L; c[7] = v.B; c[8] = v.col;
       const def = BOAT_KINDS[v.kind];
-      e.set(v.roll[0] + v.heel, Math.PI / 2 - v.hd, v.pitch[0] - (v.sog > 3 ? 0.012 : 0));
+      e.set(rl, yw, pt);
       q.setFromEuler(e);
-      pos.set(v.x, waterY + v.heave[0], -v.y);
+      pos.set(v.x, hy, -v.y);
       scl.set(v.L / def.L, Math.sqrt(v.L / def.L), v.B / def.B);
       mesh.setMatrixAt(i, m4.compose(pos, q, scl));
       mesh.setColorAt(i, col.setHex(v.col));
+      const r = dirtyR[v.kind]; if (i < r[0]) r[0] = i; if (i > r[1]) r[1] = i;
     }
-    for (const [k, m] of Object.entries(meshes)) { m.count = idx[k] || 0; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
+    for (const [k, m] of Object.entries(meshes)) {
+      m.count = idx[k] || 0;
+      const r = dirtyR[k]; if (r[1] < r[0]) continue;
+      for (const [A, n] of [[m.instanceMatrix, 16], [m.instanceColor, 3]]) { A.clearUpdateRanges(); A.addUpdateRange(r[0] * n, (r[1] - r[0] + 1) * n); A.needsUpdate = true; }
+      r[0] = Infinity; r[1] = -1;
+    }
     // ── wakes: the nearest moving boats ──
     wakes.sort((a, b) => a[0] - b[0]);
     const W = Math.min(NWAKE, wakes.length), A = waterUniforms.uWakeA.value, B = waterUniforms.uWakeB.value;
