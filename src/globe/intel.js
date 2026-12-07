@@ -298,7 +298,7 @@ void main() {
       `<b>${esc(q.short || q.name)}</b><span>${q.c >= 0 ? '▲' : '▼'}${fmt(Math.abs(q.c), 2)}%</span>`, 'mkt', q, 0, -18);
     if (L.cities.on) {
       const minPop = range > 1.5e7 ? 9e6 : range > 8e6 ? 4e6 : range > 3e6 ? 1.5e6 : 0;
-      for (const c of D.cities) if (c.pop >= minPop || (c.cap && range < 8e6)) add(c.id, c.pop / 10 + (c.cap ? 1e6 : 0), c.lat, c.lon, 0, `gx-mk gx-city${c.cap ? ' cap' : ''}`, `<i></i><span>${esc(c.name)}</span>`, 'cities', c);
+      for (const c of D.cities) if (c.pop >= minPop || (c.cap && c.pop > 3e5 && range < 8e6)) add(c.id, c.pop / 10 + (c.cap && c.pop > 5e5 ? 1e6 : 0), c.lat, c.lon, 0, `gx-mk gx-city${c.cap ? ' cap' : ''}`, `<i></i><span>${esc(c.name)}</span>`, 'cities', c);
     }
     if (sel && (sel.layer === 'air' || sel.layer === 'sea')) {
       const d = sel.d; add('sel', 2e12, d.lat, d.lon, sel.layer === 'air' ? Math.max(1500, (d.alt > 0 ? d.alt : 0) * 0.3048) : 400, 'gx-mk gx-tag', `<b>${esc(sel.layer === 'air' ? d.cs || d.hex : d.name || d.mmsi)}</b>`, sel.layer, d, 14, -14);

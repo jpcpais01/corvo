@@ -4,7 +4,8 @@
 //              CDN 15 s. Community ADS-B: only aircraft that transmit and are heard.
 //   ?k=markets major indices (Yahoo Finance spark, 1 day at 15 min): price, % change on the previous close, open/closed by each
 //              exchange's own regular session, a sparkline. CDN 60 s. Delayed up to ~15 min (source terms).
-//   ?k=news    GDELT 2.0 event files of the last hour (4 × 15 min): events geolocated to a city or region, one per article
+//   ?k=news    GDELT 2.0 event files of the last hour (4 × 15 min): events geolocated to a city or a region outside the US
+//              (country and US-state centroids dropped: too coarse to place a story), one per article
 //              (its most-mentioned event), clustered by place; headline read from the article's address (GDELT has no
 //              titles). CDN 10 min.
 import zlib from 'node:zlib';
@@ -84,7 +85,7 @@ function slugTitle(u) {
     const U = new URL(u); let best = [];
     for (const seg of U.pathname.split('/')) {
       const s = decodeURIComponent(seg).replace(/\.(s?html?|php|aspx?|cms|ece|amp)$/i, '');
-      const w = s.split(/[-_+]+/).filter((t) => t && !/^\d+$/.test(t) && !/^[0-9a-f]{7,}$/i.test(t) && !/^(amp|index|story|news|article|id\d*)$/i.test(t) && t.length < 28);
+      const w = s.split(/[-_+.]+/).filter((t) => t && !/^\d+$/.test(t) && !/^[0-9a-f]{7,}$/i.test(t) && !/^(amp|index|story|news|article|id\d*)$/i.test(t) && t.length < 28);
       if (w.length > best.length) best = w;
     }
     if (best.length < 3) return '';
@@ -107,7 +108,7 @@ async function news(res) {
     for (const line of txt.split('\n')) {
       const c = line.split('\t'); if (c.length < 61) continue;
       const gt = +c[51], lat = +c[56], lon = +c[57], url = c[60].trim();
-      if (gt < 2 || !isFinite(lat) || !isFinite(lon) || (lat === 0 && lon === 0) || !/^https?:\/\//.test(url)) continue;
+      if (gt < 3 || !isFinite(lat) || !isFinite(lon) || (lat === 0 && lon === 0) || !/^https?:\/\//.test(url)) continue;
       events++;
       const ev = { root: c[28], quad: +c[29], gold: +c[30], men: +c[31], src: +c[32], tone: +c[34], place: c[52], cc: c[53], fid: c[58], lat, lon, url };
       const prev = byUrl.get(url);
@@ -136,7 +137,7 @@ async function news(res) {
     }
     return { place: c.place, full: c.full, cc: c.cc, lat: +c.lat.toFixed(3), lon: +c.lon.toFixed(3), n: c.n, mentions: c.mentions, tone: +(c.tone / c.n).toFixed(2), root,
       conflict: c.conf / c.n >= 0.5 && ['18', '19', '20'].includes(root), score: +(c.n + c.mentions / 25).toFixed(1), items: heads };
-  }).filter((c) => c.n >= 2 || c.mentions >= 20).sort((a, b) => b.score - a.score).slice(0, 160);
+  }).filter((c) => c.n >= 2 || c.mentions >= 10).sort((a, b) => b.score - a.score).slice(0, 160);
   res.setHeader('Cache-Control', 'public, s-maxage=600, stale-while-revalidate=900');
   return { t: t0 / 1000, files: got.filter((g) => g.status === 'fulfilled').length, events, articles: byUrl.size, c: out };
 }

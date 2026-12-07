@@ -254,7 +254,9 @@ export function initGlobe({ renderer, camera, controls, canvas, origin, sunDir, 
     earth.uniforms.uGrade.value = 1 - sstep(1.5e5, 2.5e6, alt);   // graded like the city's ground near it, plain from orbit
     earth.uniforms.uExposure.value = 0.34 + 0.06 * sstep(1e6, 1.5e7, alt);
     // Black Marble is ~600 m a pixel: from close up its glow would smear over the city's own lamps, so it gives way below ~400 km
-    earth.uniforms.uLightK.value = (intel.layers.lights.on ? 1 : 0) * (0.25 + 0.75 * sstep(6e4, 4e5, alt));
+    // and from orbit a pixel averages a city with the dark around it (mip-mapping): the lights are lifted so the night side
+    // still reads as it does in a long-exposure photograph of the Earth at night
+    earth.uniforms.uLightK.value = (intel.layers.lights.on ? 1 : 0) * (0.25 + 0.75 * sstep(6e4, 4e5, alt)) * (1 + 3 * sstep(1.5e6, 1.8e7, alt));
     stars.material.uniforms.uPx.value = renderer.getPixelRatio(); stars.material.uniforms.uFade.value = sstep(2e5, 2e6, alt);
     intel.beforeRender(alt);
     const ac = renderer.autoClear, cc = renderer.getClearColor(new THREE.Color()), ca = renderer.getClearAlpha();
@@ -282,7 +284,7 @@ export function initGlobe({ renderer, camera, controls, canvas, origin, sunDir, 
       } else fl.u += dt / fl.dur;
       const u = Math.min(1, fl.u);
       flightPose(fl, u, pose);
-      if (u >= 1) settle(fl.kind === 'in' ? 'city' : 'globe');
+      if (u >= 1) { api.lastFlight = { kind: fl.kind, wait: +(fl.wait || 0).toFixed(2) }; settle(fl.kind === 'in' ? 'city' : 'globe'); }
       else if (fl.kind === 'glide') { /* stays in the globe */ }
       if (mode === 'city') { applyCity(pose); mix = 0; return 'city'; }
     } else if (mode === 'globe') {
@@ -341,14 +343,19 @@ export function initGlobe({ renderer, camera, controls, canvas, origin, sunDir, 
       if (mode !== 'city') { clearInterval(iv); return; }
       applyGlobe(p); handCam.copy(gcam);
       const done = earth.update(handCam, focal(), false) && earth.settled();
-      if (done || ++n > 120) { clearInterval(iv); applyGlobe({ ...p, range: fitRange() }); handCam.copy(gcam); earth.update(handCam, focal(), false); }
+      if (done || ++n > 120) {
+        clearInterval(iv); applyGlobe({ ...p, range: fitRange() }); handCam.copy(gcam); earth.update(handCam, focal(), false);
+        // compile the globe's programs now, in the background (KHR_parallel_shader_compile), not on the first frame of the fade
+        renderer.compileAsync(scene, gcam).then(() => renderer.compileAsync(qScene, qCam)).catch(() => {});
+      }
     }, 500);
   }, 9000);
 
   const api = {
     tick, composite, toGlobe, toCity, flyTo,
     get mode() { return mode; }, get flying() { return !!fl && mode !== 'globe'; }, get mix() { return mix; },
-    owns: () => mode !== 'city', pose, earth, intel, stats: () => ({ mode, mix, ...earth.stats() }),
+    owns: () => mode !== 'city', pose, earth, intel, stats: () => ({ mode, mix, ...earth.stats() }), lastFlight: null,
+    bench: () => drawGlobe(null),   // (tests: one globe frame)
   };
   window.__globe = api;
   return api;
