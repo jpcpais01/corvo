@@ -19,6 +19,8 @@ const fromUrl = Q.get('layers') ?? Q.get('live');
 try { if (localStorage.getItem('corvo.layers.v') !== '2') { localStorage.removeItem(KEY); localStorage.removeItem('ilisboa.layers.known'); localStorage.setItem('corvo.layers.v', '2'); } } catch { /* private mode */ }
 let saved;
 try { saved = JSON.parse(localStorage.getItem(KEY) ?? localStorage.getItem('ilisboa.live') ?? '[]'); } catch { saved = []; }
+// João (Dec 7): Transportes starts off. Browsers that saved it on while it was a default lose it once.
+try { if (localStorage.getItem('corvo.transit.off') !== '1') { saved = saved.filter((id) => id !== 'transit'); localStorage.setItem(KEY, JSON.stringify(saved)); localStorage.setItem('corvo.transit.off', '1'); } } catch { /* private mode */ }
 const initial = new Set(fromUrl != null ? fromUrl.split(',').filter(Boolean) : saved);
 // layers this browser has already been offered: a default-on layer that ships later switches on once for everyone
 let known; try { known = new Set(JSON.parse(localStorage.getItem('ilisboa.layers.known') || '[]')); } catch { known = new Set(); }
@@ -33,7 +35,7 @@ export const GROUPS = { sensores: 'Sensores', intel: 'Intel', analise: 'Análise
 const FROM = { live: 'sensores', weather: 'ambiente', city: 'mapa', analysis: 'intel' };
 const CORVO = {
   // sensors: what is moving now
-  traffic: { group: 'sensores', rank: 1 }, transit: { group: 'sensores', rank: 2, on: true }, planes: { group: 'sensores', rank: 3, label: 'Aeronaves' },
+  traffic: { group: 'sensores', rank: 1 }, transit: { group: 'sensores', rank: 2 }, planes: { group: 'sensores', rank: 3, label: 'Aeronaves' },
   cams: { group: 'sensores', rank: 4 }, sismos: { group: 'sensores', rank: 5 },
   // intel: judgements the engines draw from the sensors
   padroes: { group: 'intel', rank: 1, label: 'Padrões' }, engano: { group: 'intel', rank: 2 }, gnss: { group: 'intel', rank: 3, label: 'Jamming GPS' },
