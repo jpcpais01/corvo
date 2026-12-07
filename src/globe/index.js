@@ -311,7 +311,7 @@ export function initGlobe({ renderer, camera, controls, canvas, origin, sunDir, 
     const keep = { ...pose }; Object.assign(pose, at); flightCam(); Object.assign(pose, keep);   // (the frame's own camera)
     earth.update(gcam, focal());
     look(at.range); earth.uniforms.uMatchK.value = 0;
-    mRT ||= new THREE.WebGLRenderTarget(MW, MH, { depthBuffer: true });
+    if (!mRT) { mRT = new THREE.WebGLRenderTarget(MW, MH, { depthBuffer: true, colorSpace: THREE.SRGBColorSpace }); mRT.isXRRenderTarget = true; mRT.texture.internalFormat = 'RGBA8'; }   // (as the screen: the same programs, nothing compiles)
     const hid = scene.children.filter((o) => o !== earth.group && o.visible); for (const o of hid) o.visible = false;
     const prev = renderer.getRenderTarget(), cc = renderer.getClearColor(new THREE.Color()), ca = renderer.getClearAlpha();
     renderer.setClearColor(0, 1); renderer.setRenderTarget(mRT);
@@ -331,6 +331,7 @@ export function initGlobe({ renderer, camera, controls, canvas, origin, sunDir, 
     earth.uniforms.uMatchL.value.fromArray(M.L); earth.uniforms.uMatchW.value.fromArray(M.W);
     frame.pos(at.lat, at.lon, 0, earth.uniforms.uMatchC.value).sub(frame.center).multiplyScalar(0.001);
     M.ms = performance.now() - t0;
+    const av = (a, o) => [0, 1, 2].map((c) => +(a[c + o] / Math.max(1, a[6])).toFixed(4)); M.dbg = { cityL: av(acc.L, 0), globeL: av(acc.L, 3), cityW: av(acc.W, 0), globeW: av(acc.W, 3) };
   }
   // the camera of a flight: the globe's, turned into the city's own camera near the city end (the same formula the city
   // uses), so the first and last frames are the city's frame to the pixel
@@ -439,7 +440,7 @@ export function initGlobe({ renderer, camera, controls, canvas, origin, sunDir, 
   const api = {
     tick, composite, afterSnap, snapTarget: () => snap.target(), toGlobe, toCity, flyTo,
     get mode() { return mode; }, get flying() { return !!fl && mode !== 'globe'; }, get mix() { return mix; },
-    owns: () => mode !== 'city', pose, earth, intel, stats: () => ({ mode, mix, ...earth.stats() }), lastFlight: null, match: M,
+    owns: () => mode !== 'city', pose, earth, intel, stats: () => ({ mode, mix, ...earth.stats() }), lastFlight: null, match: M, _match: (at) => match(at),
     bench: () => drawGlobe(),   // (tests: one globe frame)
   };
   window.__globe = api;
