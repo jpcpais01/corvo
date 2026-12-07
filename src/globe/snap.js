@@ -8,8 +8,9 @@
 // rises and tilts; where a pixel would be stretched over many screen pixels (behind a building, or the far ground seen from
 // above) the frame gives way to the globe under it. At the city end the projected frame IS the city's frame (same camera,
 // same picture), so the hand-over to the live city has nothing to change.
-// The frame is linear HDR (the city drawn into a target skips the tone mapping); this material applies the renderer's own
-// tone mapping and output conversion when it draws to the screen, the same as the city's frame on screen.
+// The target poses as an XR target (three's only switch for it): the city draws into it with exactly the programs it uses
+// for the screen (tone mapping + sRGB output), so taking the frame compiles nothing (as a plain target it recompiled ~19
+// city programs: a 700 ms frame on an Intel Arc) and the stored pixels are the screen's pixels.
 import * as THREE from 'three';
 
 export function createSnap(renderer) {
@@ -47,11 +48,9 @@ void main() {
   float edge = min(sc.x, sc.y) < 3. ? 1. : smoothstep(0., 6., min(e.x, e.y));
   float k = uA * smoothstep(.3, .65, smin) * edge * mix(1., uSkyA, vSky);
   if (k < .004) discard;
-  gl_FragColor = vec4(c.rgb, k);
-  #include <tonemapping_fragment>
-  #include <colorspace_fragment>
+  gl_FragColor = vec4(c.rgb, k);   // (already the screen's colours)
 }`,
-    transparent: true, depthTest: true, depthWrite: true,
+    transparent: true, depthTest: true, depthWrite: true, toneMapped: false,
   });
   const mesh = new THREE.Mesh(new THREE.BufferGeometry(), mat); mesh.frustumCulled = false;
   const scene = new THREE.Scene(); scene.add(mesh);
@@ -72,7 +71,8 @@ void main() {
     const w = size.x, h = size.y;
     if (!rt || rt.width !== w || rt.height !== h) {
       rt?.dispose();
-      rt = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples: 4, depthBuffer: true });
+      rt = new THREE.WebGLRenderTarget(w, h, { samples: 4, depthBuffer: true, colorSpace: THREE.SRGBColorSpace });
+      rt.isXRRenderTarget = true; rt.texture.internalFormat = 'RGBA8';   // (raw sRGB bytes, as on screen)
       rt.depthTexture = new THREE.DepthTexture(w, h, THREE.FloatType);
       rt.texture.minFilter = THREE.LinearFilter; rt.texture.generateMipmaps = false;
     }
