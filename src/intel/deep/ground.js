@@ -19,7 +19,8 @@ const GW = Math.ceil((BB.e - BB.w) / DLON), GH = Math.ceil((BB.n - BB.s) / DLAT)
 const col = (v) => { const a = Math.max(-1, Math.min(1, v / 8)); return a < 0 ? [255, Math.round(200 * (1 + a)), Math.round(120 * (1 + a))] : [Math.round(200 * (1 - a)), Math.round(220 - 60 * a), 255]; };
 
 async function load() {
-  const r = await fetch(SRC); if (!r.ok) throw new Error(r.status === 404 ? 'sem dados' : `egms ${r.status}`);
+  const r = await fetch(SRC);
+  if (!r.ok) { const l = await fetch(SRC.replace('&a=egms.bin.gz', '')).then((x) => (x.ok ? x.json() : null)).catch(() => null); throw new Error(!l?.assets?.some((a) => a[0] === 'egms.bin.gz') ? 'sem dados' : `egms ${r.status}`); }
   const buf = await r.arrayBuffer(), u8 = new Uint8Array(buf);
   const raw = u8[0] === 0x1f && u8[1] === 0x8b ? await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer() : buf;
   const dv = new DataView(raw), hl = dv.getUint32(0, true), head = JSON.parse(new TextDecoder().decode(new Uint8Array(raw, 4, hl)));

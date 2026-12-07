@@ -133,7 +133,7 @@ export function initCascade({ infra, engines, invalidate = () => {}, marks }) {
       invalidate();
     },
   });
-  return { get items() { return items; } };
+  return { get items() { return items; }, tick };
 }
 
 // ─────────────────────────────── RESILIÊNCIA ───────────────────────────────
