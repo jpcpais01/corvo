@@ -68,3 +68,14 @@ html :is(.ev-legend button.on, .air-legend .chips button.on) { background: var(-
 /* labels over the city: dark plates, hairline */
 html .maplabel { text-shadow: none; }
 html .maplabel b { color: var(--hi); }
+
+/* live 3D projection block in the camera card */
+.cam-card .cam-3d { margin: 8px 0 4px; padding: 8px 0 0; border-top: 1px solid rgba(127, 231, 255, .14); display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.cam-card .cam-3d button { font: inherit; font-size: 12px; color: #cfe9f2; background: rgba(127, 231, 255, .06); border: 1px solid rgba(127, 231, 255, .22); border-radius: 4px; padding: 4px 9px; cursor: pointer; }
+.cam-card .cam-3d button:disabled { opacity: .4; cursor: default; }
+.cam-card .cam-3d .tg i { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 6px; background: #3a4650; vertical-align: 1px; }
+.cam-card .cam-3d .tg[aria-pressed="true"] { color: #7FE7FF; border-color: rgba(127, 231, 255, .5); }
+.cam-card .cam-3d .tg[aria-pressed="true"] i { background: #7FE7FF; box-shadow: 0 0 6px #7FE7FF; }
+.cam-card .cam-3d .st { flex-basis: 100%; margin: 2px 0 0; font-size: 12px; line-height: 1.45; color: #9fb3bd; }
+.cam-card .cam-3d .st .num { font-family: ui-monospace, 'JetBrains Mono', monospace; color: #7FE7FF; font-weight: 600; }
+.cam-card .cam-3d .st small { color: #6d808a; }

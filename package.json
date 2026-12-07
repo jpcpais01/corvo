@@ -11,6 +11,7 @@
   "dependencies": {
     "@fontsource-variable/inter": "^5.3.1",
     "@fontsource-variable/jetbrains-mono": "^5.3.1",
+    "onnxruntime-web": "1.23.2",
     "satellite.js": "^7.2.0",
     "three": "^0.170.0",
     "three-mesh-bvh": "^0.9.1"

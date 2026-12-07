@@ -1264,7 +1264,7 @@ const reach = initReach({ scene, camera, canvas, ground: live.ground, hud, mobil
 // Infraestrutura (Análise): the power grid in 3D and what depends on it, plus the cascade simulator (src/infra)
 const infra = initInfra({ scene, camera, controls, canvas, live, mobile: isMobile, invalidate, night: cityUniforms.uNight }); window.__infra = infra;
 // public road + city cameras (Lusoponte, Brisa, Windy): pins, view wedges, a card with the live picture (src/cameras)
-const cams = initCameras({ scene, camera, canvas, live, mobile: isMobile, invalidate }); window.__cams = cams;
+const cams = initCameras({ renderer, scene, camera, controls, canvas, live, mobile: isMobile, invalidate }); window.__cams = cams;
 // landmarks: hover lights a famous building, a tap flies to it and opens its Wikipedia card (src/landmarks.js)
 const marks = initLandmarks({ scene, camera, controls, canvas, ground: live.ground, chase, drive, invalidate, mobile: isMobile }); window.__marks = marks;
 // Medir (Análise): tap-to-tap distances, areas, heights and slope profiles on the drawn city (src/measure.js)
@@ -1323,7 +1323,7 @@ renderer.setAnimationLoop((now) => {
   if (driving) drive.afterCamera(dt);
   coords.update();
   // render on demand: full rate while anything moves or loads; when the view is still, a quarter rate keeps the river alive
-  const active = moved || introT < 1 || needRender > 0 || !ready || uploads.length > 0 || SHOW_STATS || !!live.busy || layers.busy || analysis.busy || reach.busy || infra.busy || rainK > 0;   // live layers that are on want every frame
+  const active = moved || introT < 1 || needRender > 0 || !ready || uploads.length > 0 || SHOW_STATS || !!live.busy || layers.busy || analysis.busy || reach.busy || infra.busy || cams.busy || rainK > 0;   // live layers that are on want every frame
   if (needRender > 0) needRender--;
   idleN = active ? 0 : idleN + 1;
   // motion resolution: while the view moves, draw at ~2/3 the pixel ratio (≈2.2× fewer pixels); full sharpness ~0.15 s after it settles
