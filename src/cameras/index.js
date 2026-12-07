@@ -7,7 +7,7 @@
 // as the operator refreshes it (Lusoponte and Brisa: every minute) and can go full screen.
 import * as THREE from 'three';
 import { createBeacons } from '../live/beacons.js';
-import { registerLayer } from '../layers/registry.js';
+import { registerLayer, setLayer } from '../layers/registry.js';
 import { claimTap, tapClaimed, setProbe } from '../pick.js';
 import { createLive3D } from './live3d.js';
 
@@ -219,7 +219,7 @@ export function initCameras({ renderer, scene, camera, controls, canvas, live, m
   function open(c) {
     if (selected !== c) l3d?.detach();
     selected = c; playing = false; shownAt = 0;
-    if (l3dOn && l3d?.has(c.id) && on) l3d.attach(c, c.every || 60);
+    if (l3dOn && l3d?.has(c.id)) l3d.attach(c, c.every || 60);
     document.querySelector('.lm-card')?.setAttribute('hidden', '');
     for (const o of document.querySelectorAll('.st-card:not(.cam-card)')) if (!o.hidden) o.querySelector('.x')?.click();
     document.querySelector('.live-card:not(.follow)')?.setAttribute('hidden', '');
@@ -287,7 +287,7 @@ export function initCameras({ renderer, scene, camera, controls, canvas, live, m
     get busy() { return l3dBusy; },
     live3d: l3d,
     // test hooks
-    open: (q) => { const c = data?.cams.find((x) => x.id === q || x.name.toLowerCase().includes(String(q).toLowerCase())); if (c) open(c); return !!c; },
+    open: (q) => { if (!on) setLayer('cams', true); const c = data?.cams.find((x) => x.id === q || x.name.toLowerCase().includes(String(q).toLowerCase())); if (c) open(c); return !!c; },
     ask: (input) => handleAsk.run(input), close, pick, get selected() { return selected; }, get data() { return data; }, get visible() { return vis.length; }, load,
   };
 }
