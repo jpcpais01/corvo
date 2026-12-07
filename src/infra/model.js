@@ -12,6 +12,7 @@
 // Everything here is a model on open data, labelled as such in the UI.
 
 // hours of backup by asset type (typical for Portugal; DL 101-D/2020 for hospital generators)
+import { $t } from '../i18n/index.js';
 export const BACKUP = {
   urg: 72, hosp: 48,                     // hospital generators (fuel for 2–3 days on site)
   fire: 48, amb: 24,                     // fire/ambulance stations with generators
@@ -24,13 +25,13 @@ export const BACKUP = {
   signal: 0,                             // traffic lights: nearly all go dark at once
 };
 export const LABEL = {
-  urg: 'Urgência hospitalar', hosp: 'Hospital', fire: 'Bombeiros', amb: 'Base de ambulâncias', mast: 'Antena de telecomunicações', exch: 'Central telefónica',
-  dc: 'Centro de dados', ix: 'Ponto de troca de tráfego (IXP)', cls: 'Amarração de cabo submarino', eta: 'Tratamento / adução de água', pump: 'Estação elevatória de água',
-  epump: 'Estação elevatória de esgotos', etar: 'ETAR (águas residuais)', res: 'Reservatório de água', tower: 'Depósito de água elevado', station: 'Posto de combustível',
-  depot: 'Depósito de combustível', tanks: 'Parque de tanques de combustível', gas: 'Armazenagem de gás', airport: 'Aeroporto',
+  urg: $t('Hospital A&E'), hosp: 'Hospital', fire: $t('Fire station'), amb: $t('Ambulance base'), mast: $t('Telecom mast'), exch: $t('Telephone exchange'),
+  dc: $t('Data centre'), ix: $t('Internet exchange point (IXP)'), cls: $t('Submarine cable landing'), eta: $t('Water treatment / supply'), pump: $t('Water pumping station'),
+  epump: $t('Sewage pumping station'), etar: $t('Wastewater treatment plant'), res: $t('Water reservoir'), tower: $t('Water tower'), station: $t('Fuel station'),
+  depot: $t('Fuel depot'), tanks: $t('Fuel tank farm'), gas: $t('Gas storage'), airport: $t('Airport'),
 };
-export const CAT = { p: 'Energia', w: 'Água', t: 'Telecomunicações', f: 'Combustível', h: 'Saúde', e: 'Socorro', a: 'Transportes', m: 'Transportes' };
-export const SUBKIND = { T: 'Subestação da rede de transporte (REN)', D: 'Subestação AT/MT', S: 'Posto de corte / seccionamento', R: 'Subestação de tração', I: 'Subestação industrial / privada', G: 'Subestação de central', X: 'Transição aéreo-subterrâneo' };
+export const CAT = { p: $t('Power'), w: $t('Water'), t: $t('Telecommunications'), f: $t('Fuel'), h: $t('Health'), e: $t('Emergency services'), a: $t('Transport'), m: $t('Transport') };
+export const SUBKIND = { T: $t('Transmission substation (REN)'), D: $t('HV/MV substation'), S: $t('Switching station'), R: $t('Traction substation'), I: $t('Industrial / private substation'), G: $t('Power plant substation'), X: $t('Overhead-to-underground transition') };
 export const restoreKm = (t) => (t <= 0 ? 0 : t < 1 ? 0.8 * t : t < 4 ? 0.8 + ((t - 1) / 3) * 1.2 : 2);
 
 export function prepare(d) {

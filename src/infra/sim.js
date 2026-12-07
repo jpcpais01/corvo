@@ -17,23 +17,24 @@ import { registerAskTool, geo } from '../layers/registry.js';
 import { buildRibbons, drape, ribbonMaterial } from '../live/ribbons.js';
 import { powerCascade, BACKUP, LABEL, restoreKm, cellOf, SUBKIND } from './model.js';
 import { lisbonNow } from '../live/clock.js';
+import { $t } from '../i18n/index.js';
 
 const STEPS = [0, 0.5, 1, 4, 12, 24, 72];
-const STEP_LABEL = ['Agora', '30 min', '1 h', '4 h', '12 h', '24 h', '72 h'];
+const STEP_LABEL = [$t('Now'), '30 min', '1 h', '4 h', '12 h', '24 h', '72 h'];
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const mins = (s) => (s < 90 ? `${Math.round(s)} s` : `${Math.round(s / 60)} min`);
 const norm = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 // CP / Fertagus / MTS lines and the traction substations they run on (OSM names)
 const RAIL = [
-  { line: 'Cascais', name: 'Linha de Cascais', subs: /Cais do Sodré|Belém|Cruz Quebrada|Paço de Arcos|Carcavelos|São Pedro do Estoril/ },
-  { line: 'Sintra', name: 'Linhas de Sintra e Azambuja', subs: /Tração da Amadora|Tração de Sete Rios/ },
-  { line: 'Fertagus', name: 'Fertagus (Eixo Norte-Sul)', subs: /Tração do Fogueteiro|Tração de Sete Rios/ },
+  { line: 'Cascais', name: $t('Cascais line'), subs: /Cais do Sodré|Belém|Cruz Quebrada|Paço de Arcos|Carcavelos|São Pedro do Estoril/ },
+  { line: 'Sintra', name: $t('Sintra and Azambuja lines'), subs: /Tração da Amadora|Tração de Sete Rios/ },
+  { line: 'Fertagus', name: $t('Fertagus (North-South Axis)'), subs: /Tração do Fogueteiro|Tração de Sete Rios/ },
   { line: 'MTS', name: 'Metro Sul do Tejo', subs: /Metropolitano Sul do Tejo/ },
 ];
 const METRO = { Amarela: '#F4BC18', Azul: '#4E84C4', Verde: '#00A99D', Vermelha: '#E4003B' };
 // every impact and failure carries a short code instead of a pictogram (the console reads like a ledger, not a toy)
-const CODE = { '✅': 'OK', '⚡': 'ELE', '🚦': 'SEM', '〰': 'REC', '🏥': 'SAÚ', '📡': 'MÓV', '🖧': 'DAD', '💧': 'ÁGU', '🚽': 'ESG', '⛽': 'CMB', '🚒': 'SOC',
-  '✖': 'FORA', '🚆': 'CP', 'Ⓜ': 'MET', '🕒': 'TP', '🚗': 'VIA', '⏳': '···', '⚠': 'ERR', '🌉': 'PONTE', '🚇': 'TÚNEL', '🛣': 'RUA', '●': 'ATIVO' };
+const CODE = { '✅': 'OK', '⚡': $t('PWR'), '🚦': $t('SIG'), '〰': $t('BKP'), '🏥': $t('HLT'), '📡': $t('MOB'), '🖧': $t('DAT'), '💧': $t('WAT'), '🚽': $t('SEW'), '⛽': $t('FUE'), '🚒': $t('EMS'),
+  '✖': $t('OUT'), '🚆': 'CP', 'Ⓜ': 'MET', '🕒': $t('TRN'), '🚗': $t('ROAD'), '⏳': '···', '⚠': 'ERR', '🌉': $t('BRIDGE'), '🚇': $t('TUNNEL'), '🛣': $t('STREET'), '●': $t('ASSET') };
 const code = (e) => CODE[e] || e;
 const HUBS = ['Marquês de Pombal', 'Baixa-Chiado', 'Saldanha', 'Oriente', 'Cais do Sodré', 'Campo Grande'];
 
@@ -53,17 +54,17 @@ export function createSim(api) {
 
   // ─── panel ───
   const el = document.createElement('section'); el.className = 'inf-sim'; el.hidden = true; document.body.appendChild(el);
-  el.innerHTML = `<header><span class="cap">INFRAESTRUTURA · MODELO</span><b>Cascata</b><em>Derrube um elemento e veja o que cai a seguir, de agora a 72 h</em><button type="button" class="x" aria-label="Fechar">×</button></header>
+  el.innerHTML = $t`<header><span class="cap">INFRASTRUCTURE · MODEL</span><b>Cascade</b><em>Knock out an element and see what falls next, from now to 72 h</em><button type="button" class="x" aria-label="Close">×</button></header>
     <div class="fails"></div>
-    <div class="add"><input type="search" placeholder="Subestação, ponte, túnel, linha de Metro…" aria-label="Procurar o que falha"><button type="button" class="tap">Apontar no mapa</button></div>
+    <div class="add"><input type="search" placeholder="Substation, bridge, tunnel, Metro line…" aria-label="Search what fails"><button type="button" class="tap">Point on the map</button></div>
     <ul class="sugg" hidden></ul>
-    <div class="tl"><button type="button" class="play" aria-label="Reproduzir">▶</button><input type="range" min="0" max="${STEPS.length - 1}" step="1" value="0" aria-label="Tempo depois da falha"><div class="ticks">${STEP_LABEL.map((t) => `<span>${t}</span>`).join('')}</div></div>
-    <div class="out"><p class="hint">Escolha o que falha: procure acima, toque num elemento no mapa, ou use “Simular falha” no cartão de uma subestação. Pode juntar várias falhas.</p></div>
-    <footer>Modelo sobre dados abertos (OpenStreetMap, Censos 2021, horários GTFS). Áreas de serviço, cargas, autonomias e desvios são estimativas, não os planos da REN, E-Redes ou Proteção Civil.</footer>`;
+    <div class="tl"><button type="button" class="play" aria-label="Play">▶</button><input type="range" min="0" max="${STEPS.length - 1}" step="1" value="0" aria-label="Time after the failure"><div class="ticks">${STEP_LABEL.map((t) => `<span>${t}</span>`).join('')}</div></div>
+    <div class="out"><p class="hint">Choose what fails: search above, tap an element on the map, or use “Simulate failure” on a substation's card. You can combine several failures.</p></div>
+    <footer>Model on open data (OpenStreetMap, Census 2021, GTFS timetables). Service areas, loads, autonomy and detours are estimates, not the plans of the grid operators or civil protection.</footer>`;
   const $ = (s) => el.querySelector(s);
   const input = $('.add input'), sugg = $('.sugg'), slider = $('.tl input'), out = $('.out'), failsEl = $('.fails');
   $('.x').onclick = () => close();
-  $('.tap').onclick = () => { picking = !picking; $('.tap').classList.toggle('on', picking); $('.tap').textContent = picking ? 'Toque no que falha…' : 'Apontar no mapa'; };
+  $('.tap').onclick = () => { picking = !picking; $('.tap').classList.toggle('on', picking); $('.tap').textContent = picking ? $t('Tap what fails…') : $t('Point on the map'); };
   slider.oninput = () => { step = +slider.value; playing = false; $('.play').textContent = '▶'; recompute(false); };
   $('.play').onclick = () => { playing = !playing; $('.play').textContent = playing ? '❚❚' : '▶'; if (playing && step >= STEPS.length - 1) { step = 0; slider.value = 0; recompute(false); } playT = performance.now(); };
   input.addEventListener('input', () => suggest(input.value));
@@ -81,15 +82,15 @@ export function createSim(api) {
     const d = api.d; if (!d) return [];
     const n = norm(q).trim(), out2 = [];
     const hit = (s) => !n || norm(s).includes(n);
-    if (metro) for (const l of metro) if (hit(l.name) || hit('metro')) out2.push({ type: 'metro', line: l.short, name: l.name, icon: 'Ⓜ', sub: 'Linha do Metro', col: l.colour, score: 3 });
+    if (metro) for (const l of metro) if (hit(l.name) || hit('metro')) out2.push({ type: 'metro', line: l.short, name: l.name, icon: 'Ⓜ', sub: $t('Metro line'), col: l.colour, score: 3 });
     d.subs.forEach((s, i) => { if (s.n && 'TDSRI'.includes(s.k) && hit(s.n)) out2.push({ type: 'sub', i, name: s.n, icon: '⚡', sub: `${SUBKIND[s.k]}${s.kv.length ? ' · ' + s.kv.join('/') + ' kV' : ''}`, score: s.k === 'T' ? 2.5 : 2 }); });
-    if (structures) for (const s of structures) if (hit(s.name) || hit(s.kind === 'bridge' ? 'ponte viaduto' : 'túnel')) out2.push({ type: 'road', kind: s.kind, edges: s.edges, name: s.name, x: s.x, y: s.y, icon: s.kind === 'bridge' ? '🌉' : '🚇', sub: `${s.kind === 'bridge' ? 'Ponte / viaduto' : 'Túnel'} · ${(s.L / 1000).toFixed(1).replace('.', ',')} km`, score: (/Ponte /.test(s.name) ? 3 : 1.5) + (s.cls === 0 ? 0.5 : 0) });
+    if (structures) for (const s of structures) if (hit(s.name) || hit(s.kind === 'bridge' ? 'ponte viaduto' : $t('tunnel'))) out2.push({ type: 'road', kind: s.kind, edges: s.edges, name: s.name, x: s.x, y: s.y, icon: s.kind === 'bridge' ? '🌉' : '🚇', sub: `${s.kind === 'bridge' ? $t('Bridge / viaduct') : $t('Tunnel')} · ${(s.L / 1000).toFixed(1).replace('.', ',')} km`, score: (/Ponte /.test(s.name) ? 3 : 1.5) + (s.cls === 0 ? 0.5 : 0) });
     d.assets.forEach((a, i) => { if (a.name && ['urg', 'dc', 'ix', 'cls', 'eta', 'depot', 'tanks', 'airport', 'exch'].includes(a.s) && hit(a.name)) out2.push({ type: 'asset', i, name: a.name, icon: '●', sub: LABEL[a.s], score: 1 }); });
     return out2.sort((a, b) => b.score - a.score).slice(0, n ? 12 : 9);
   }
   function suggest(q) {
     const c = candidates(q);
-    sugg.innerHTML = c.map((x, k) => `<li><button type="button" data-k="${k}"><i class="cd"${x.col ? ` style="box-shadow:inset 3px 0 0 ${x.col}"` : ''}>${code(x.icon)}</i><span>${esc(x.name)}<small>${esc(x.sub || '')}</small></span></button></li>`).join('') || (q ? '<li class="none">Nada encontrado.</li>' : '');
+    sugg.innerHTML = c.map((x, k) => `<li><button type="button" data-k="${k}"><i class="cd"${x.col ? ` style="box-shadow:inset 3px 0 0 ${x.col}"` : ''}>${code(x.icon)}</i><span>${esc(x.name)}<small>${esc(x.sub || '')}</small></span></button></li>`).join('') || (q ? $t('<li class="none">Nothing found.</li>') : '');
     sugg.hidden = !c.length && !q;
     sugg.querySelectorAll('button').forEach((b) => { b.onclick = () => { const x = c[+b.dataset.k]; input.value = ''; sugg.hidden = true; input.blur(); add(x); }; });
   }
@@ -98,7 +99,7 @@ export function createSim(api) {
   const keyOf = (f) => (f.type === 'road' ? 'r' + f.edges.slice(0, 3).join(',') : f.type === 'metro' ? 'm' + f.line : f.type[0] + f.i);
   function add(f) {
     const d = api.d; if (!d) return;
-    if (f.type === 'sub') { f.name = d.subs[f.i].n || 'Subestação'; f.x = d.subs[f.i].x; f.y = d.subs[f.i].y; }
+    if (f.type === 'sub') { f.name = d.subs[f.i].n || $t('Substation'); f.x = d.subs[f.i].x; f.y = d.subs[f.i].y; }
     if (f.type === 'asset') { const a = d.assets[f.i]; f.name = a.name || LABEL[a.s]; f.x = a.x; f.y = a.y; }
     if (f.type === 'plant') return;   // plants don't carry the city (they trip with the grid)
     if (fails.some((g) => keyOf(g) === keyOf(f))) return;
@@ -106,8 +107,8 @@ export function createSim(api) {
     renderFails(); recompute(true);
   }
   function renderFails() {
-    failsEl.innerHTML = fails.map((f, k) => `<span class="chip"><i class="cd">${code(f.type === 'metro' ? 'Ⓜ' : f.type === 'road' ? (f.kind === 'bridge' ? '🌉' : f.kind === 'tunnel' ? '🚇' : '🛣') : f.type === 'asset' ? '●' : '⚡')}</i>${esc(api.shortName(f.name) || f.name)}<button type="button" data-k="${k}" aria-label="Retirar">×</button></span>`).join('')
-      + (fails.length ? '<button type="button" class="clear">Limpar</button>' : '');
+    failsEl.innerHTML = fails.map((f, k) => $t`<span class="chip"><i class="cd">${code(f.type === 'metro' ? 'Ⓜ' : f.type === 'road' ? (f.kind === 'bridge' ? '🌉' : f.kind === 'tunnel' ? '🚇' : '🛣') : f.type === 'asset' ? '●' : '⚡')}</i>${esc(api.shortName(f.name) || f.name)}<button type="button" data-k="${k}" aria-label="Remove">×</button></span>`).join('')
+      + (fails.length ? $t('<button type="button" class="clear">Clear</button>') : '');
     failsEl.querySelectorAll('.chip button').forEach((b) => { b.onclick = () => { fails.splice(+b.dataset.k, 1); renderFails(); recompute(true); }; });
     failsEl.querySelector('.clear')?.addEventListener('click', () => { fails = []; renderFails(); recompute(true); });
   }
@@ -118,7 +119,7 @@ export function createSim(api) {
     const my = ++gen, d = api.d, M = api.M, svc = api.svc;
     if (!d) return;
     const t = STEPS[step];
-    if (!fails.length) { res = null; api.setImpact(null); clearRoads(); setCars(null); out.innerHTML = '<p class="hint">Escolha o que falha: procure acima, toque num elemento no mapa, ou use “Simular falha” no cartão de uma subestação. Pode juntar várias falhas.</p>'; api.handle?.refresh(); return; }
+    if (!fails.length) { res = null; api.setImpact(null); clearRoads(); setCars(null); out.innerHTML = $t('<p class="hint">Choose what fails: search above, tap an element on the map, or use “Simulate failure” on a substation\'s card. You can combine several failures.</p>'); api.handle?.refresh(); return; }
     const subs = new Set(fails.filter((f) => f.type === 'sub').map((f) => f.i));
     const P = powerCascade(M, svc, { subs }, t);
     const assets = new Map(P.assets.map((a) => [a.i, a]));
@@ -130,7 +131,7 @@ export function createSim(api) {
     const metroOneLost = metroHV.some(([, i]) => !P.on[i]);
     const railDown = RAIL.filter((r) => dark(r.subs));
     const roadFails = fails.filter((f) => f.type === 'road');
-    if (roadFails.some((f) => /25 de Abril/.test(f.name)) && !railDown.some((r) => r.line === 'Fertagus')) railDown.push({ line: 'Fertagus', name: 'Fertagus (Eixo Norte-Sul)', why: 'circula no tabuleiro da Ponte 25 de Abril' });
+    if (roadFails.some((f) => /25 de Abril/.test(f.name)) && !railDown.some((r) => r.line === 'Fertagus')) railDown.push({ line: 'Fertagus', name: $t('Fertagus (North-South Axis)'), why: $t('runs on the deck of the 25 de Abril Bridge') });
     const metroDown = new Set(fails.filter((f) => f.type === 'metro').map((f) => f.line));
     if (metroPowerLost) for (const k of Object.keys(METRO)) metroDown.add(k);
     // the delay grid (emergency response) is filled in when the road results arrive
@@ -140,12 +141,12 @@ export function createSim(api) {
     render();
     // the slow parts, once per set of failures (not per timeline step)
     if (roadFails.length && !res.road) {
-      busy = true; stage = 'a calcular desvios…'; render();
+      busy = true; stage = $t('computing detours…'); render();
       try { const r = await roadImpact(roadFails); if (my !== gen && res.roadKey !== roadKeyOf(roadFails)) return; res.road = r; } catch (e) { console.warn(e); res.roadErr = String(e.message || e); }
       busy = false; stage = ''; applyImpact(); render();
     } else if (!roadFails.length) { clearRoads(); }
     if ((res.metroDown.length || res.railDown.length) && !res.transit) {
-      busy = true; stage = 'a calcular viagens de transportes…'; render();
+      busy = true; stage = $t('computing transit journeys…'); render();
       try { const tr = await transitImpact(res.metroDown, res.railDown.map((r) => r.line)); if (res.transitKey === tr.key) res.transit = tr; } catch (e) { console.warn(e); }
       busy = false; stage = ''; render();
     }
@@ -275,54 +276,54 @@ export function createSim(api) {
     const item = (ic, title, body, cls = '', fly = null) => items.push({ ic, title, body, cls, fly });
     const anyPower = fails.some((f) => f.type === 'sub');
     if (anyPower) {
-      if (!darkN || P.peopleT0 < 1) item('✅', 'A rede aguenta', 'Nenhuma subestação de distribuição fica sem alimentação: há caminhos alternativos (critério N-1).', 'ok');
+      if (!darkN || P.peopleT0 < 1) item('✅', $t('The grid holds'), $t('No distribution substation loses its feed: there are alternative paths (N-1 criterion).'), 'ok');
       else {
         const restored = P.peopleT0 > 0 ? 1 - ppl / P.peopleT0 : 0;
-        item('⚡', `${api.fmtN(ppl)} residentes sem eletricidade`, `${darkN} ${darkN === 1 ? 'subestação fica' : 'subestações ficam'} sem alimentação${t > 0 ? ` · ${Math.round(restored * 100)}% já realimentados por manobras na média tensão (até ${restoreKm(t).toFixed(1).replace('.', ',')} km das zonas com luz)` : ''}.`, 'bad', P.darkSubs[0] != null ? d.subs[P.darkSubs[0]] : null);
-        if (P.signals) item('🚦', `${P.signals} semáforos apagados`, 'Cruzamentos passam a cedência manual: o trânsito na zona abranda ~40% (os carros no mapa já o fazem).', 'warn');
+        item('⚡', $t`${api.fmtN(ppl)} residents without power`, $t`${darkN} ${darkN === 1 ? $t('substation is') : $t('substations are')} without a feed${t > 0 ? $t` · ${Math.round(restored * 100)}% already restored by medium-voltage switching (up to ${restoreKm(t).toFixed(1).replace('.', ',')} km from the lit areas)` : ''}.`, 'bad', P.darkSubs[0] != null ? d.subs[P.darkSubs[0]] : null);
+        if (P.signals) item('🚦', $t`${P.signals} traffic lights out`, $t('Junctions fall back to manual give-way: traffic in the area slows ~40% (the cars on the map already do).'), 'warn');
       }
     }
-    if (anyPower && P.strained.length) item('〰', `${P.strained.length} subestaç${P.strained.length === 1 ? 'ão' : 'ões'} em alimentação de recurso longa`, `${api.fmtN(P.strainedPeople)} residentes passam a depender de cabos de 60 kV de outras zonas (mais ${'≥'}5 km). O modelo só vê ligações, não capacidades: à hora de ponta pode haver cortes de carga rotativos.`, 'warn', d.subs[P.strained[0]]);
+    if (anyPower && P.strained.length) item('〰', (P.strained.length === 1 ? $t`${P.strained.length} substation on a long backup feed` : $t`${P.strained.length} substations on a long backup feed`), $t`${api.fmtN(P.strainedPeople)} residents now depend on 60 kV cables from other areas (${'≥'}5 km more). The model sees links, not capacities: at peak time there may be rolling load shedding.`, 'warn', d.subs[P.strained[0]]);
     const by = (s, st) => [...res.assets.entries()].filter(([i, a]) => d.assets[i].s === s && (!st || a.state === st));
     const H = [...by('urg'), ...by('hosp')];
-    if (H.length) { const dn = H.filter(([, a]) => a.state === 'down'), bk = H.filter(([, a]) => a.state === 'backup'); item('🏥', bk.length ? `${bk.length} hospita${bk.length === 1 ? 'l' : 'is'} em gerador` : `${dn.length} hospita${dn.length === 1 ? 'l' : 'is'} sem energia`, `${H.slice(0, 4).map(([i]) => esc(d.assets[i].name || 'hospital')).join(', ')}${H.length > 4 ? '…' : ''}. ${bk.length ? `Gasóleo para ~${Math.round(Math.min(...bk.map(([, a]) => a.left)))} h (típico).` : 'O combustível dos geradores esgotou: transferência de doentes.'}`, dn.length ? 'bad' : 'warn', d.assets[H[0][0]]); }
+    if (H.length) { const dn = H.filter(([, a]) => a.state === 'down'), bk = H.filter(([, a]) => a.state === 'backup'); item('🏥', bk.length ? (bk.length === 1 ? $t`${bk.length} hospital on generator` : $t`${bk.length} hospitals on generator`) : (dn.length === 1 ? $t`${dn.length} hospital without power` : $t`${dn.length} hospitals without power`), `${H.slice(0, 4).map(([i]) => esc(d.assets[i].name || 'hospital')).join(', ')}${H.length > 4 ? '…' : ''}. ${bk.length ? $t`Diesel for ~${Math.round(Math.min(...bk.map(([, a]) => a.left)))} h (typical).` : $t('The generators\' fuel ran out: patients are transferred.')}`, dn.length ? 'bad' : 'warn', d.assets[H[0][0]]); }
     const masts = by('mast');
-    if (masts.length) { const dn = masts.filter(([, a]) => a.state === 'down').length; item('📡', dn ? `${dn} antenas sem rede móvel` : `${masts.length} antenas em baterias`, dn ? 'As baterias das estações base esgotaram: buracos de cobertura móvel e dados (e chamadas para o 112) na zona sem luz.' : `Aguentam ~3 h; às ${STEP_LABEL[STEPS.findIndex((x) => x >= 3)] || '4 h'} a rede móvel começa a falhar.`, dn ? 'bad' : 'warn'); }
+    if (masts.length) { const dn = masts.filter(([, a]) => a.state === 'down').length; item('📡', dn ? $t`${dn} masts without mobile network` : $t`${masts.length} masts on batteries`, dn ? $t('The base stations\' batteries ran out: holes in mobile voice and data coverage (and 112 calls) in the dark area.') : $t`They last ~3 h; at ${STEP_LABEL[STEPS.findIndex((x) => x >= 3)] || '4 h'} the mobile network starts failing.`, dn ? 'bad' : 'warn'); }
     const tel = [...by('exch'), ...by('dc'), ...by('ix'), ...by('cls')];
-    if (tel.length) item('🖧', `${tel.length} centra${tel.length === 1 ? 'l' : 'is'} de telecomunicações / dados em reserva`, tel.slice(0, 3).map(([i]) => esc(d.assets[i].name || LABEL[d.assets[i].s])).join(', ') + ' · UPS + geradores (~8–48 h).', 'warn', d.assets[tel[0][0]]);
+    if (tel.length) item('🖧', (tel.length === 1 ? $t`${tel.length} telecom / data centre on backup` : $t`${tel.length} telecom / data centres on backup`), tel.slice(0, 3).map(([i]) => esc(d.assets[i].name || LABEL[d.assets[i].s])).join(', ') + ' · UPS + geradores (~8–48 h).', 'warn', d.assets[tel[0][0]]);
     const pumps = [...by('pump'), ...by('eta')], wres = [...by('res'), ...by('tower')], sew = [...by('epump'), ...by('etar')];
-    if (pumps.length || wres.length) item('💧', pumps.length ? `${pumps.length} captações/elevatórias de água paradas` : `${wres.length} reservatório${wres.length === 1 ? '' : 's'} sem bombagem de reposição`, wres.length ? (t < 12 ? `${wres.length} reservatórios mantêm as torneiras por gravidade (~12 h). Depois, falta pressão nos andares altos e nas zonas altas.` : `${wres.length} reservatórios já esgotados: zonas sem água ou com pressão baixa.`) : 'As zonas que dependem de bombagem perdem pressão já.', t >= 12 ? 'bad' : 'warn');
-    if (sew.length) item('🚽', `${sew.length} elevatórias de esgoto / ETAR sem energia`, 'Risco de descargas de águas residuais não tratadas no Tejo ao fim de algumas horas.', 'warn');
+    if (pumps.length || wres.length) item('💧', pumps.length ? $t`${pumps.length} water intakes/pumping stations stopped` : $t`${wres.length} reservoir${wres.length === 1 ? '' : 's'} without refill pumping`, wres.length ? (t < 12 ? $t`${wres.length} reservoirs keep the taps running by gravity (~12 h). After that, pressure drops on high floors and in high areas.` : $t`${wres.length} reservoirs already empty: areas without water or with low pressure.`) : $t('Areas that rely on pumping lose pressure at once.'), t >= 12 ? 'bad' : 'warn');
+    if (sew.length) item('🚽', $t`${sew.length} sewage pumping stations / treatment plants without power`, $t('Risk of untreated wastewater discharges into the river after a few hours.'), 'warn');
     const fuel = by('station').length, depots = [...by('depot'), ...by('tanks'), ...by('gas')];
-    if (fuel || depots.length) item('⛽', `${fuel} postos de combustível sem bombagem`, depots.length ? `e ${depots.length} depósito(s) / parque(s) de tanques sem energia.` : 'Não há abastecimento de viaturas na zona.', 'warn');
-    const fs = [...by('fire'), ...by('amb')]; if (fs.length) item('🚒', `${fs.length} quartéis em gerador`, 'Operacionais; o socorro continua.', '');
-    for (const [i, a] of res.assets) if (a.state === 'fail') item('✖', `${esc(d.assets[i].name || LABEL[d.assets[i].s])} fora de serviço`, LABEL[d.assets[i].s] === LABEL.urg ? 'Os doentes urgentes vão para a urgência seguinte (o mapa Emergência mostra os tempos).' : 'Os serviços que dele dependem ficam sem ele.', 'bad', d.assets[i]);
+    if (fuel || depots.length) item('⛽', $t`${fuel} fuel stations without pumping`, depots.length ? $t`and ${depots.length} depot(s) / tank farm(s) without power.` : $t('No refuelling of vehicles in the area.'), 'warn');
+    const fs = [...by('fire'), ...by('amb')]; if (fs.length) item('🚒', $t`${fs.length} fire stations on generator`, $t('Operational; emergency response continues.'), '');
+    for (const [i, a] of res.assets) if (a.state === 'fail') item('✖', $t`${esc(d.assets[i].name || LABEL[d.assets[i].s])} out of service`, LABEL[d.assets[i].s] === LABEL.urg ? $t('Urgent patients go to the next A&E (the Emergency map shows the times).') : $t('The services that depend on it lose it.'), 'bad', d.assets[i]);
     // trains and Metro
-    for (const r of res.railDown) item('🚆', `${r.name} parada`, r.why ? `Sem circulação: ${r.why}.` : 'Subestação de tração sem energia: sem corrente na catenária.', 'bad');
-    if (res.metroPowerLost) item('Ⓜ', 'Metro de Lisboa todo parado', 'As duas subestações de alta tensão do Metro (Calvanas, Oriente) ficam sem alimentação: comboios param nos túneis, evacuação a pé.', 'bad');
-    else if (res.metroOneLost) item('Ⓜ', 'Metro em alimentação única', 'Uma das subestações do Metro perdeu a alimentação; a outra assume (assumido). Sem margem para outra falha.', 'warn');
+    for (const r of res.railDown) item('🚆', $t`${r.name} stopped`, r.why ? $t`No service: ${r.why}.` : $t('Traction substation without power: no current in the overhead line.'), 'bad');
+    if (res.metroPowerLost) item('Ⓜ', $t('The whole Metro stopped'), $t('Both Metro high-voltage substations (Calvanas, Oriente) lose their feed: trains stop in the tunnels, evacuation on foot.'), 'bad');
+    else if (res.metroOneLost) item('Ⓜ', $t('Metro on a single feed'), $t('One of the Metro substations lost its feed; the other takes over (assumed). No margin for another failure.'), 'warn');
     const mDown = res.metroDown.filter((l) => !res.metroPowerLost);
-    if (mDown.length) item('Ⓜ', `Linha ${mDown.join(', ')} do Metro fechada`, `${(metro || []).filter((l) => mDown.includes(l.short)).reduce((n, l) => n + l.stops.length, 0)} estações sem serviço.`, 'bad');
-    if (res.transit?.rows?.length) item('🕒', 'Viagens mais longas em transportes', `<table>${res.transit.rows.map((r) => `<tr><td>${esc(r.from)} → ${esc(r.to)}</td><td>${Math.round(r.t0 / 60)} → ${r.t1 < Infinity ? Math.round(r.t1 / 60) : '—'} min</td></tr>`).join('')}</table><small>Partida agora, horários GTFS (motor Alcance).</small>`, 'warn');
+    if (mDown.length) item('Ⓜ', $t`Metro ${mDown.join(', ')} line closed`, $t`${(metro || []).filter((l) => mDown.includes(l.short)).reduce((n, l) => n + l.stops.length, 0)} stations out of service.`, 'bad');
+    if (res.transit?.rows?.length) item('🕒', $t('Longer transit journeys'), $t`<table>${res.transit.rows.map((r) => `<tr><td>${esc(r.from)} → ${esc(r.to)}</td><td>${Math.round(r.t0 / 60)} → ${r.t1 < Infinity ? Math.round(r.t1 / 60) : '—'} min</td></tr>`).join('')}</table><small>Leaving now, GTFS timetables (Reach engine).</small>`, 'warn');
     // roads
     const R = res.road;
     if (R) {
       const dv = R.div;
       const top = [...new Map(R.bands.gain.map((g) => [R.names[0], 0])).keys()];
       const byName = new Map(); for (const g of R.bands.gain) { const f = R.bands.geomOf.get(g.e); if (!f) continue; }
-      item('🚗', `${api.fmtN(dv.flow)} veículos/h desviados`, `Desvio típico +${Math.round(dv.medDetour / 60)} min (até +${Math.round(dv.maxDetour / 60)} min) · ${api.fmtN(dv.vehHours)} horas-veículo perdidas por hora de corte.${dv.lost / Math.max(1, dv.trips) >= 0.005 ? ` ${Math.round((dv.lost / Math.max(1, dv.trips)) * 100)}% das viagens deixam de ter alternativa razoável.` : ''} As ruas a laranja/vermelho recebem o tráfego; os carros no mapa seguem-no.`, 'bad');
+      item('🚗', $t`${api.fmtN(dv.flow)} vehicles/h diverted`, $t`Typical detour +${Math.round(dv.medDetour / 60)} min (up to +${Math.round(dv.maxDetour / 60)} min) · ${api.fmtN(dv.vehHours)} vehicle-hours lost per hour of closure.${dv.lost / Math.max(1, dv.trips) >= 0.005 ? $t` ${Math.round((dv.lost / Math.max(1, dv.trips)) * 100)}% of journeys no longer have a reasonable alternative.` : ''} Streets in orange/red take the traffic; the cars on the map follow it.`, 'bad');
       const F = R.fireStat, Hh = R.hospStat;
-      if (F.ppl >= 50) item('🚒', `Bombeiros mais lentos para ${api.fmtN(F.ppl)} residentes`, `+1 min ou mais (${api.fmtN(F.ppl5)} com +5 min); pior caso +${mins(F.mx)}. Zona a violeta no mapa.`, F.ppl5 > 1000 ? 'bad' : 'warn');
-      if (Hh.ppl >= 50) item('🏥', `Urgência mais longe para ${api.fmtN(Hh.ppl)} residentes`, `Ida de carro à urgência pública mais próxima: +1 min ou mais; pior caso +${mins(Hh.mx)}.`, 'warn');
-      if (F.ppl < 50 && Hh.ppl < 50) item('🚒', 'Socorro praticamente igual', 'Há quartéis e urgências dos dois lados do corte.', 'ok');
+      if (F.ppl >= 50) item('🚒', $t`Fire crews slower for ${api.fmtN(F.ppl)} residents`, $t`+1 min or more (${api.fmtN(F.ppl5)} with +5 min); worst case +${mins(F.mx)}. Violet area on the map.`, F.ppl5 > 1000 ? 'bad' : 'warn');
+      if (Hh.ppl >= 50) item('🏥', $t`A&E further away for ${api.fmtN(Hh.ppl)} residents`, $t`Drive to the nearest public A&E: +1 min or more; worst case +${mins(Hh.mx)}.`, 'warn');
+      if (F.ppl < 50 && Hh.ppl < 50) item('🚒', $t('Emergency response practically unchanged'), $t('There are fire stations and A&Es on both sides of the closure.'), 'ok');
     } else if (busy) item('⏳', stage, '', '');
-    if (res.roadErr) item('⚠', 'Não foi possível calcular os desvios', esc(res.roadErr), 'warn');
+    if (res.roadErr) item('⚠', $t('Couldn\'t compute the detours'), esc(res.roadErr), 'warn');
     // the answer first: the heaviest consequence as one big reading, then the ledger of everything else
     const hi = items.findIndex((x) => x.cls === 'bad'), h = hi >= 0 ? hi : items.findIndex((x) => x.cls !== '' || x.title), H0 = items[h];
     const m = H0 && /^([\d\s.,]+)\s+(.+)$/.exec(H0.title);
-    out.innerHTML = `<p class="when">${step ? `${STEP_LABEL[step]} depois da falha` : 'No momento da falha'} · ${lisbonHour()}</p>`
+    out.innerHTML = `<p class="when">${step ? $t`${STEP_LABEL[step]} after the failure` : $t('At the moment of failure')} · ${lisbonHour()}</p>`
       + (H0 ? `<div class="hero ${H0.cls}"><i class="cd">${code(H0.ic)}</i>${m ? `<b>${m[1].trim()}</b><span>${m[2]}</span>` : `<span class="w">${H0.title}</span>`}${H0.body ? `<p>${H0.body}</p>` : ''}</div>` : '')
-      + `<ul class="imp">${items.map((x, k) => (k === h ? '' : `<li class="${x.cls}"><i class="cd">${code(x.ic)}</i><div><b>${x.title}</b><p>${x.body}</p></div>${x.fly ? `<button type="button" class="fly" data-k="${k}" aria-label="Ver no mapa">VER</button>` : ''}</li>`)).join('')}</ul>`;
+      + `<ul class="imp">${items.map((x, k) => (k === h ? '' : `<li class="${x.cls}"><i class="cd">${code(x.ic)}</i><div><b>${x.title}</b><p>${x.body}</p></div>${x.fly ? $t`<button type="button" class="fly" data-k="${k}" aria-label="View on map">VIEW</button>` : ''}</li>`)).join('')}</ul>`;
     out.querySelectorAll('.fly').forEach((b) => { b.onclick = () => api.flyTo(items[+b.dataset.k].fly, 4000); });
     api.handle?.refresh();
   }
@@ -331,7 +332,7 @@ export function createSim(api) {
     const L = lisbonNow(), hud = window.__hud, h = hud && !hud.live() && isFinite(hud.hour()) ? hud.hour() : L.h;
     return { h, weekend: L.weekend };
   }
-  const lisbonHour = () => { const h = sceneTime().h, m = Math.round((h % 1) * 60) % 60; return `falha às ${String(Math.floor(h) % 24).padStart(2, '0')}:${String(m).padStart(2, '0')}`; };
+  const lisbonHour = () => { const h = sceneTime().h, m = Math.round((h % 1) * 60) % 60; return $t`failure at ${String(Math.floor(h) % 24).padStart(2, '0')}:${String(m).padStart(2, '0')}`; };
 
   // wide screens: the panel lives on the right edge where the layer dock opens, so the dock folds away while it's open
   let dockWas = false;
@@ -350,10 +351,10 @@ export function createSim(api) {
     fail(sel) { this.open(); api.load().then(() => { add({ ...sel }); api.select(null); }); },
     async pickStreet(x, y) {
       const r = await call('pick', { x, y }); if (r.none || !r.edges?.length) return;
-      picking = false; $('.tap').classList.remove('on'); $('.tap').textContent = 'Apontar no mapa';
-      add({ type: 'road', kind: r.kind, edges: r.edges, name: r.name || (r.kind === 'bridge' ? 'Ponte' : r.kind === 'tunnel' ? 'Túnel' : 'Rua'), x, y });
+      picking = false; $('.tap').classList.remove('on'); $('.tap').textContent = $t('Point on the map');
+      add({ type: 'road', kind: r.kind, edges: r.edges, name: r.name || (r.kind === 'bridge' ? $t('Bridge') : r.kind === 'tunnel' ? $t('Tunnel') : $t('Street')), x, y });
     },
-    status() { if (!res) return 'simulação'; return busy ? stage : res.P.people >= 1 ? `${api.fmtN(res.P.people)} sem luz · ${STEP_LABEL[step]}` : `${fails.length} falha${fails.length === 1 ? '' : 's'} · ${STEP_LABEL[step]}`; },
+    status() { if (!res) return $t('simulation'); return busy ? stage : res.P.people >= 1 ? $t`${api.fmtN(res.P.people)} without power · ${STEP_LABEL[step]}` : `${fails.length} falha${fails.length === 1 ? '' : 's'} · ${STEP_LABEL[step]}`; },
     update(dt, now) {
       if (roadMesh && roadV !== api.ground.version) { drape(roadMesh.geometry, api.ground, 1.2); if (closedMesh) drape(closedMesh.geometry, api.ground, 1.4); roadV = api.ground.version; }
       if (playing && now - playT > 1400) { playT = now; if (step < STEPS.length - 1) { step++; slider.value = step; recompute(false); } else { playing = false; $('.play').textContent = '▶'; } }

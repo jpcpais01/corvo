@@ -21,6 +21,7 @@ import { prepare, energise, parseSvc, feeds, BACKUP, LABEL, SUBKIND, CAT, cellOf
 import { createSim } from './sim.js';
 import './infra.css';
 import { cvClass, CV } from '../corvo/plate.js';
+import { $t } from '../i18n/index.js';
 
 export const KV_COL = (kv) => (kv >= 400 ? '#e0362c' : kv >= 220 ? '#f07d16' : kv >= 150 ? '#b04fd8' : kv >= 60 ? '#1f7fd6' : '#16a37f');
 export const CAT_COL = { p: '#1f7fd6', w: '#17a2c4', t: '#7b55d6', f: '#e09a00', h: '#e5356f', e: '#d23a26', a: '#56677a' };
@@ -28,7 +29,7 @@ const PYLON_H = (kv) => (kv >= 400 ? 52 : kv >= 220 ? 42 : kv >= 150 ? 36 : kv >
 const ICON = '<path d="M13 2.5 5.5 13.5h5.5L9.5 21.5 18.5 9.5H13z"/>';
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 export const fmtN = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(1).replace('.', ',')} M` : n >= 1e4 ? `${Math.round(n / 1e3)} mil` : n >= 1000 ? `${(n / 1e3).toFixed(1).replace('.', ',')} mil` : String(Math.round(n)));
-const CHIPS = [['p', 'Energia'], ['w', 'Água'], ['t', 'Telecom'], ['f', 'Combustível'], ['h', 'Saúde e socorro']];
+const CHIPS = [['p', $t('Power')], ['w', $t('Water')], ['t', 'Telecom'], ['f', $t('Fuel')], ['h', $t('Health and emergency')]];
 
 export function initInfra({ scene, camera, controls, canvas, live, mobile = false, invalidate = () => {}, night }) {
   const ground = live.ground;
@@ -204,7 +205,7 @@ export function initInfra({ scene, camera, controls, canvas, live, mobile = fals
     pinsBig.end(); pinsSmall.end();
     // names on the big transmission substations and on whatever is selected or failed
     const L = [];
-    d.subs.forEach((s, i) => { if ((s.k === 'T' && cats.has('p')) || (selected?.type === 'sub' && selected.i === i) || impact?.failedSubs.has(i)) { const z = ground.at(s.x, s.y); if (z > -50) L.push({ x: s.x, y: s.y, z: z + 34, html: esc(shortName(s.n) || 'Subestação'), maxD: s.k === 'T' ? 30000 : 9000, cls: impact?.failedSubs.has(i) ? 'fail' : '' }); } });
+    d.subs.forEach((s, i) => { if ((s.k === 'T' && cats.has('p')) || (selected?.type === 'sub' && selected.i === i) || impact?.failedSubs.has(i)) { const z = ground.at(s.x, s.y); if (z > -50) L.push({ x: s.x, y: s.y, z: z + 34, html: esc(shortName(s.n) || $t('Substation')), maxD: s.k === 'T' ? 30000 : 9000, cls: impact?.failedSubs.has(i) ? 'fail' : '' }); } });
     labels.set(L); labels.show(on);
   }
   const shortName = (n) => String(n || '').replace(/^Subestação (de |da |do |dos |das )?/i, '').replace(/^Posto de (Corte|Seccionamento) (de |da |do )?/i, 'PC ');
@@ -285,44 +286,44 @@ export function initInfra({ scene, camera, controls, canvas, live, mobile = fals
     let title = '', sub = '', rows = [], arcsL = [], note = '';
     if (sel.type === 'sub') {
       const s = d.subs[sel.i], kvs = s.kv.length ? s.kv.join(' / ') + ' kV' : '';
-      title = s.n || 'Subestação'; sub = `${SUBKIND[s.k] || 'Subestação'}${kvs ? ' · ' + kvs : ''}${s.op ? ' · ' + esc(s.op) : ''}`;
+      title = s.n || $t('Substation'); sub = `${SUBKIND[s.k] || $t('Substation')}${kvs ? ' · ' + kvs : ''}${s.op ? ' · ' + esc(s.op) : ''}`;
       const up = upstream(sel.i), sp = spof(sel.i), dn = downstream(sel.i), dep = dependents(sel.i);
-      if (s.p) { rows.push(['Abastece (est.)', `${fmtN(s.pop)} residentes`]); highlight.area = M.primIx.get(sel.i); }
+      if (s.p) { rows.push([$t('Supplies (est.)'), `${fmtN(s.pop)} residentes`]); highlight.area = M.primIx.get(sel.i); }
       const nf = feeds(M, sel.i);
-      rows.push(['Alimentação', !M.baseOn[sel.i] ? 'sem ligação conhecida' : `${nf} ${nf === 1 ? 'ligação' : 'ligações'}${up.some((u) => u.inf != null) ? ' (inclui ligações inferidas)' : ''}`]);
-      rows.push(['Ponto único de falha', sp.length ? sp.slice(0, 3).map((x) => (x.sub != null ? esc(shortName(d.subs[x.sub].n) || 'subestação') : `linha ${d.groups[x.group].kv} kV`)).join(', ') + (sp.length > 3 ? ` +${sp.length - 3}` : '') : 'nenhum: aguenta a perda de qualquer elemento (N-1)', sp.length ? 'warn' : 'ok']);
-      if (dn.length) rows.push(['Se falhar, apaga também', dn.slice(0, 4).map((t) => esc(shortName(d.subs[t].n) || 'subestação')).join(', ') + (dn.length > 4 ? ` +${dn.length - 4}` : '')]);
+      rows.push([$t('Feed'), !M.baseOn[sel.i] ? $t('no known link') : `${nf} ${nf === 1 ? $t('link') : $t('links')}${up.some((u) => u.inf != null) ? $t(' (includes inferred links)') : ''}`]);
+      rows.push([$t('Single point of failure'), sp.length ? sp.slice(0, 3).map((x) => (x.sub != null ? esc(shortName(d.subs[x.sub].n) || $t('substation')) : $t`${d.groups[x.group].kv} kV line`)).join(', ') + (sp.length > 3 ? ` +${sp.length - 3}` : '') : $t('none: survives the loss of any single element (N-1)'), sp.length ? 'warn' : 'ok']);
+      if (dn.length) rows.push([$t('If it fails, these go dark too'), dn.slice(0, 4).map((t) => esc(shortName(d.subs[t].n) || $t('substation'))).join(', ') + (dn.length > 4 ? ` +${dn.length - 4}` : '')]);
       const byCat = {}; for (const i of dep) { const a = d.assets[i]; byCat[a.s] = (byCat[a.s] || 0) + 1; }
       const depTxt = Object.entries(byCat).sort((a, b) => (BACKUP[a[0]] ?? 0) - (BACKUP[b[0]] ?? 0)).map(([k, n]) => `${n} × ${esc(LABEL[k] || k)}`).join(' · ');
-      if (depTxt) rows.push(['Dependem dela', depTxt]);
+      if (depTxt) rows.push([$t('Depend on it'), depTxt]);
       // arcs: feeders → this (blue), this → what depends on it (orange)
       for (const u of up) for (const t of u.subs.slice(0, 6)) arcsL.push({ a: [d.subs[t].x, d.subs[t].y], b: [s.x, s.y], col: u.inf != null ? '#8fb7ff' : '#4aa3ff' });
       for (const u of up) if (u.gi != null) highlight.groups.add(u.gi);
       const crit = dep.filter((i) => !['station', 'mast', 'res', 'tower'].includes(d.assets[i].s)).slice(0, 40), masts = dep.filter((i) => d.assets[i].s === 'mast').slice(0, 12);
       for (const i of [...crit, ...masts]) { const a = d.assets[i]; arcsL.push({ a: [s.x, s.y], b: [a.x, a.y], col: CAT_COL[a.k] }); highlight.pins.add('asset' + i); }
       for (const t of dn) arcsL.push({ a: [s.x, s.y], b: [d.subs[t].x, d.subs[t].y], col: '#ff7a45' });
-      if (up.some((u) => u.inf != null)) note = 'Ligações tracejadas são inferidas: o OSM não tem todos os cabos subterrâneos de 60 kV; assumimos duas alimentações (N-1) a partir das subestações mais próximas com essa tensão.';
+      if (up.some((u) => u.inf != null)) note = $t('Dashed links are inferred: OSM doesn\'t have every underground 60 kV cable; we assume two feeds (N-1) from the nearest substations at that voltage.');
     } else if (sel.type === 'plant') {
-      const p = d.plants[sel.i]; title = p.name || 'Central'; sub = `Central ${({ solar: 'solar', wind: 'eólica', gas: 'a gás', biogas: 'a biogás', biomass: 'a biomassa', waste: 'de resíduos' })[p.src] || ''} · ${String(p.mw).replace('.', ',')} MW${p.op ? ' · ' + esc(p.op) : ''}`;
-      rows.push(['Papel na rede', 'Injeta na rede; sem a rede, dispara (não abastece a cidade em ilha)']);
-      if (p.sub >= 0) { rows.push(['Ligada a', esc(d.subs[p.sub].n || 'subestação')]); arcsL.push({ a: [p.x, p.y], b: [d.subs[p.sub].x, d.subs[p.sub].y], col: '#5fb84a' }); }
+      const p = d.plants[sel.i]; title = p.name || $t('Power plant'); sub = $t`${({ solar: 'solar', wind: $t('wind'), gas: $t('gas'), biogas: $t('biogas'), biomass: 'a biomassa', waste: $t('waste') })[p.src] || ''} plant · ${String(p.mw).replace('.', ',')} MW${p.op ? ' · ' + esc(p.op) : ''}`;
+      rows.push([$t('Role in the grid'), $t('Feeds the grid; without the grid it trips (doesn\'t island-supply the city)')]);
+      if (p.sub >= 0) { rows.push([$t('Connected to'), esc(d.subs[p.sub].n || $t('substation'))]); arcsL.push({ a: [p.x, p.y], b: [d.subs[p.sub].x, d.subs[p.sub].y], col: '#5fb84a' }); }
     } else {
-      const a = d.assets[sel.i]; title = a.name || LABEL[a.s] || 'Infraestrutura'; sub = `${esc(LABEL[a.s] || a.s)}${a.op ? ' · ' + esc(a.op) : ''}`;
+      const a = d.assets[sel.i]; title = a.name || LABEL[a.s] || $t('Infrastructure'); sub = `${esc(LABEL[a.s] || a.s)}${a.op ? ' · ' + esc(a.op) : ''}`;
       if (a.sub >= 0) {
         const s = d.subs[a.sub], own = 'IR'.includes(s.k);
-        rows.push(['Energia de', `${esc(s.n || 'subestação')}${own ? ' (rede própria)' : ' (área de serviço estimada)'}`]);
-        const sp = spof(a.sub); rows.push(['Ponto único de falha a montante', sp.length ? sp.slice(0, 3).map((x) => (x.sub != null ? esc(shortName(d.subs[x.sub].n)) : `linha ${d.groups[x.group].kv} kV`)).join(', ') : 'nenhum (N-1)', sp.length ? 'warn' : 'ok']);
+        rows.push([$t('Power from'), `${esc(s.n || $t('substation'))}${own ? $t(' (own grid)') : $t(' (estimated service area)')}`]);
+        const sp = spof(a.sub); rows.push([$t('Upstream single point of failure'), sp.length ? sp.slice(0, 3).map((x) => (x.sub != null ? esc(shortName(d.subs[x.sub].n)) : $t`${d.groups[x.group].kv} kV line`)).join(', ') : $t('none (N-1)'), sp.length ? 'warn' : 'ok']);
         arcsL.push({ a: [s.x, s.y], b: [a.x, a.y], col: CAT_COL[a.k] });
         for (const u of upstream(a.sub)) { for (const t of u.subs.slice(0, 4)) arcsL.push({ a: [d.subs[t].x, d.subs[t].y], b: [s.x, s.y], col: '#4aa3ff' }); if (u.gi != null) highlight.groups.add(u.gi); }
         highlight.pins.add('sub' + a.sub);
       }
       const b = BACKUP[a.s] ?? 0;
-      rows.push(['Sem rede elétrica', b ? `gerador / baterias, ~${b} h (típico)` : 'para de imediato (sem reserva típica)', b ? '' : 'warn']);
-      if (a.s === 'res' || a.s === 'tower') rows.push(['', 'Água por gravidade: as torneiras aguentam enquanto o reservatório tiver água (~12 h); depois, falta pressão nas zonas que ele serve.', 'note']);
-      if (a.s === 'mast') rows.push(['', 'Uma estação base aguenta 2–4 h em baterias; depois, buraco de rede móvel à volta.', 'note']);
+      rows.push([$t('Without the power grid'), b ? $t`generator / batteries, ~${b} h (typical)` : $t('stops at once (no typical backup)'), b ? '' : 'warn']);
+      if (a.s === 'res' || a.s === 'tower') rows.push(['', $t('Gravity-fed water: taps keep working while the reservoir has water (~12 h); after that, pressure drops in the areas it serves.'), 'note']);
+      if (a.s === 'mast') rows.push(['', $t('A base station lasts 2–4 h on batteries; after that, a mobile coverage hole around it.'), 'note']);
     }
-    card.innerHTML = `<button type="button" class="x" aria-label="Fechar">×</button><b class="ti">${esc(title)}</b><small>${sub}</small><dl>${rowsHtml(rows)}</dl>`
-      + `${note ? `<p class="nt">${esc(note)}</p>` : ''}<div class="acts">${sel.type !== 'plant' ? '<button type="button" class="go fail">Simular falha</button>' : ''}</div><em>OpenStreetMap · Censos 2021 · modelo iLisboa (estimativa)</em>`;
+    card.innerHTML = $t`<button type="button" class="x" aria-label="Close">×</button><b class="ti">${esc(title)}</b><small>${sub}</small><dl>${rowsHtml(rows)}</dl>`
+      + $t`${note ? `<p class="nt">${esc(note)}</p>` : ''}<div class="acts">${sel.type !== 'plant' ? $t('<button type="button" class="go fail">Simulate failure</button>') : ''}</div><em>OpenStreetMap · Census 2021 · CORVO model (estimate)</em>`;
     card.hidden = false;
     card.querySelector('.x').onclick = () => select(null);
     card.querySelector('.fail')?.addEventListener('click', () => { sim.fail(sel); });
@@ -384,7 +385,7 @@ export function initInfra({ scene, camera, controls, canvas, live, mobile = fals
   const drawLegend = () => {
     legend.innerHTML = `<div class="inf-chips">${CHIPS.map(([k, n]) => `<button type="button" data-k="${k}" aria-checked="${cats.has(k)}"><i style="background:${CAT_COL[k === 'h' ? 'h' : k]}"></i>${n}</button>`).join('')}</div>`
       + `<div class="inf-kv">${[[400, '400 kV'], [220, '220'], [150, '150'], [60, '60'], [30, '≤30']].map(([v, t]) => `<span><i style="background:${KV_COL(v)}"></i>${t}</span>`).join('')}<span class="cb"><i></i>cabo</span></div>`
-      + `<button type="button" class="inf-sim-open">Simular falhas em cascata</button><small>OSM · estimativas onde os dados abertos faltam</small>`;
+      + $t`<button type="button" class="inf-sim-open">Simulate cascading failures</button><small>OSM · estimates where open data is missing</small>`;
   };
   drawLegend();
   legend.addEventListener('click', (e) => {
@@ -393,9 +394,9 @@ export function initInfra({ scene, camera, controls, canvas, live, mobile = fals
     if (e.target.closest('.inf-sim-open')) { e.stopPropagation(); sim.open(); }
   });
   const handle = registerLayer({
-    id: 'infra', label: 'Infraestrutura', group: 'analysis', icon: ICON, legend,
+    id: 'infra', label: $t('Infrastructure'), group: 'analysis', icon: ICON, legend,
     about: 'Critical infrastructure from OpenStreetMap: the power grid (REN/E-Redes substations, lines ≥30 kV as 3D pylons and wires, plants) and what depends on it (water works, pumping stations, reservoirs, telecom masts/exchanges/data centres, fuel depots/stations, hospitals, fire stations), with dependency links and single points of failure; plus a cascade simulator for failures (substations, lines, bridges, tunnels, streets, Metro lines)',
-    status: () => (!on ? '' : err ? 'erro a carregar' : !d ? 'a carregar…' : impact ? sim.status() : `${d.subs.filter((s) => 'TD'.includes(s.k)).length} subestações · ${d.lines.length} linhas · ${d.assets.length} ativos`),
+    status: () => (!on ? '' : err ? 'erro a carregar' : !d ? $t('loading…') : impact ? sim.status() : $t`${d.subs.filter((s) => 'TD'.includes(s.k)).length} substations · ${d.lines.length} lines · ${d.assets.length} assets`),
     set(v) {
       on = v; group.visible = v; labels.show(v);
       if (v) load().then(() => { placePylons(); placePins(); paintOverlay(); invalidate(); }).catch(() => {});
