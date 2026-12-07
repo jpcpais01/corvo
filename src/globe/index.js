@@ -434,7 +434,10 @@ export function initGlobe({ renderer, camera, controls, canvas, origin, sunDir, 
   const PATH = [14000, 40000, 140000, 600000, 3e6];
   let pi = 0, prog = 0;
   setTimeout(function step() {
-    const busy = mode === 'out' || mode === 'in';
+    // (on the globe only the landing view is kept warm, and only while the view itself is settled: the whole path competed with
+    // the place being looked at for downloads and memory, so a far place never got sharp)
+    if (mode === 'globe' && pi < PATH.length + 1) pi = PATH.length + 1;
+    const busy = mode === 'out' || mode === 'in' || (mode === 'globe' && (drag || zoomTo != null || !earth.settled()));
     if (!busy) {
       const c = mode === 'city' ? cityPose() : (saved || { lat: origin.lat, lon: origin.lon });
       // (then the landing view itself and a step above it, tilted as it is: the last part of the way in looks along it)
@@ -446,10 +449,11 @@ export function initGlobe({ renderer, camera, controls, canvas, origin, sunDir, 
       if (!compiled) { snap.target(); snap.prime(); compiled = true; renderer.compileAsync(scene, handCam).then(() => renderer.compileAsync(snap.scene, handCam)).catch(() => {}); }
       const done = earth.update(handCam, focal(), false, true) && earth.settled();
       earth.warm(renderer, 8);
-      if (done || ++prog > 40) { pi = (pi + 1) % (PATH.length + 3); prog = 0; }
+      if (done || ++prog > 40) { pi = (pi + 1) % (PATH.length + 3); prog = 0;
+        if (mode === 'globe' && pi === 0) pi = PATH.length + 1; }
       if (mode === 'globe') { applyGlobe(pose); }
     }
-    setTimeout(step, busy ? 1000 : pi === 0 && prog === 0 ? 4000 : 250);
+    setTimeout(step, busy ? 1000 : (pi === 0 || (mode === 'globe' && pi === PATH.length + 1)) && prog === 0 ? 4000 : 250);
   }, 4000);
   let compiled = false;
 

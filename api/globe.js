@@ -87,10 +87,10 @@ function slugTitle(u) {
     const U = new URL(u); let best = [];
     for (const seg of U.pathname.split('/')) {
       const s = decodeURIComponent(seg).replace(/\.(s?html?|php|aspx?|cms|ece|amp)$/i, '');
-      const w = s.split(/[-_+.]+/).filter((t) => t && !/^\d+$/.test(t) && !/^[0-9a-f]{7,}$/i.test(t) && !/^(amp|index|story|news|article|id\d*)$/i.test(t) && t.length < 28);
+      const w = s.split(/[-_+.]+/).filter((t) => t && !/^\d+$/.test(t) && !/^[0-9a-f]{7,}$/i.test(t) && !(/\d/.test(t) && /^[0-9a-f]+$/i.test(t)) && !/^(amp|index|story|news|article|id\d*)$/i.test(t) && t.length < 28);
       if (w.length > best.length) best = w;
     }
-    if (best.length < 3) return '';
+    if (best.length < 3 || best.filter((t) => /^[a-zà-ÿ]{3,}$/i.test(t)).length < 3) return '';   // (ids and hashes are no headline)
     const t = best.join(' ').slice(0, 140);
     return t[0].toUpperCase() + t.slice(1);
   } catch { return ''; }

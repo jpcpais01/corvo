@@ -402,7 +402,10 @@ void main() {
   function release(l) { if (l && --l.users <= 0) { l.tex.image?.close?.(); l.tex.dispose(); cache.delete(l.k); if (l.k.startsWith('dem/')) heights.delete(l.k.slice(4)); } }
   function evict() {
     if (tiles.size < CAP) return;
-    const old = [...tiles.values()].filter((t) => t.built && !t.mesh.visible && t.z > Z0 && !(t.keep >= nowT)).sort((a, b) => a.used - b.used);
+    // (never a tile the view touched in the last ~2 s: those are the children waiting for their siblings before they show;
+    // dropping them was the endless fuzzy flicker. A preload's keep holds only while the budget has room for it.)
+    const over = tiles.size > CAP * 1.4;
+    const old = [...tiles.values()].filter((t) => t.built && !t.mesh.visible && t.z > Z0 && frameN - t.used > 120 && (over || !(t.keep >= nowT))).sort((a, b) => a.used - b.used);
     for (const t of old.slice(0, tiles.size - CAP * 0.8)) {
       group.remove(t.mesh); t.mesh.geometry.dispose(); t.mesh.material.dispose();
       for (const l of t.layers) release(l);
