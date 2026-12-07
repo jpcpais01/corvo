@@ -279,7 +279,7 @@ export function initPhoto({ renderer, camera, canvas, controls, mobile, hooks })
       camera.fov = f0 + (f1 - f0) * e; camera.updateProjectionMatrix(); camera.lookAt(controls.target);
       hooks.invalidate();
       if (k < 1) requestAnimationFrame(step);
-      else { canvas.removeEventListener('pointerdown', stop); canvas.removeEventListener('wheel', stop); controls.update?.(); history.replaceState(null, '', '#' + [...v.p, ...v.t].map((n) => Math.round(n)).join(',')); }
+      else { canvas.removeEventListener('pointerdown', stop); canvas.removeEventListener('wheel', stop); controls.update?.(); }
     };
     requestAnimationFrame(step);
     if (mobile) showViews(false);   // (a phone needs the whole screen to see it)

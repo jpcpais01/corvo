@@ -1238,7 +1238,9 @@ const fit = THREE.MathUtils.clamp(1.3 / camera.aspect, 1, 2.4); // portrait phon
 const endPos = focus.clone().add(new THREE.Vector3(-360, 330, 900).multiplyScalar(fit));
 const startPos = new THREE.Vector3(center.x, size * 1.5, center.z + 300);
 let introT = 0;
-const fromHash = location.hash.slice(1).split(',').map(Number);
+// a shared view link (#x,y,z,tx,ty,tz[,fov], from Vistas) opens once; the hash is then dropped, so a refresh goes HOME
+const fromHash = performance.getEntriesByType?.('navigation')?.[0]?.type === 'reload' ? [] : location.hash.slice(1).split(',').map(Number);
+if (location.hash) try { history.replaceState(history.state, '', location.pathname + location.search); } catch { /* sandboxed */ }
 // ?cam=lat,lon,range,heading,tilt[,lift] — same convention as Google Earth URLs, for side-by-side checks; lift raises the target (monuments)
 const cam = (new URLSearchParams(location.search).get('cam') || '').split(',').map(Number);
 const camOnGround = (cam.length === 5 || cam.length === 6) && cam.every(isFinite);
@@ -1258,10 +1260,7 @@ if (camOnGround) {
   camera.position.fromArray(HOME, 0); controls.target.fromArray(HOME, 3); introT = 1;
   camera.fov = HOME[6]; camera.updateProjectionMatrix();
 }
-controls.addEventListener('end', () => {
-  const v = [...camera.position.toArray(), ...controls.target.toArray()].map((n) => Math.round(n));
-  history.replaceState(null, '', '#' + v.join(','));
-});
+// (the camera is NOT written to the URL: João wants every load and refresh to open at HOME; share a view from Vistas)
 // live layers (traffic, transport, planes): separate module, off until toggled
 const live = initLive({ scene, camera, renderer, canvas, ll, bounds: { minX, minY, maxX, maxY }, chase, night: cityUniforms.uNight, mobile: isMobile, lod: () => lodK }); window.__live = live;
 // map layers (weather: temperature, wind, rain; city: freguesias, density): src/layers, off until toggled
