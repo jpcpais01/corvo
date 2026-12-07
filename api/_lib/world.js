@@ -4,7 +4,7 @@
 //
 //   jam       GNSS interference, live: ADS-B position-integrity of every aircraft heard by adsb.lol over the watched regions
 //             (Europe, Middle East, Black Sea/Caucasus, East Asia). An aircraft that broadcasts ADS-B v1/v2 and reports
-//             NACp < 8 or NIC < 7, or that is placed by MLAT though its own GPS position was valid minutes before
+//             NACp < 8 (NIC < 7 when no NACp), or that is placed by MLAT though its own GPS position was valid minutes before
 //             (readsb gpsOkBefore), is "degraded". Per 1° cell: aircraft and degraded. The share is the signal (GPSJam's method,
 //             computed live instead of daily).
 //   choke     Maritime chokepoints: IMF PortWatch daily transit counts (satellite AIS, all 28 chokepoints, published weekly,
@@ -45,6 +45,7 @@ const JAM_C = (() => {
   band(36, -8, 44, 7); band(41.5, -8, 48, 7); band(47, -4, 46, 7.5); band(52.5, -6, 42, 8); band(58, 4, 34, 8.5); band(63, 8, 30, 11);
   band(31, 26, 58, 7); band(25.5, 34, 58, 8);   // Levant, Iraq, Iran, Gulf, Red Sea
   band(16, 38, 50, 12);                          // Bab-el-Mandeb, Yemen
+  band(56.5, 38, 54, 8); band(61, 40, 56, 8);   // western Russia (GPSJam shows wide interference there)
   c.push([33, 66], [31, 73], [28, 77], [24, 70]); // Afghanistan/Pakistan/India border
   c.push([37.5, 127], [35, 132], [25, 121], [21, 96], [40, 140]);   // Korea, Japan, Taiwan, Myanmar
   return c;
@@ -75,7 +76,7 @@ export async function jam(res) {
       const nacp = a.nac_p, nic = a.nic;
       const lost = a.gpsOkBefore != null && now / 1000 - a.gpsOkBefore < 900;
       if (nacp == null && nic == null && !lost) continue;
-      const bad = lost || (nacp != null && nacp < 8) || (nic != null && nic < 7);
+      const bad = lost || (nacp != null ? nacp < 8 : nic < 7);   // GPSJam's rule (NACp < 8); NIC only when NACp is absent
       seen.set(a.hex, [a.lat, a.lon, bad, lost]);
     }
   });

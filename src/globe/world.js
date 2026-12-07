@@ -339,7 +339,7 @@ export function createWorld({ frame, group, invalidate, esc, fmt, ago }) {
       return `<header><span class="gx-cap">INTERFERÊNCIA GNSS · AO VIVO</span><h3>${esc(d.name || placeName(d.lat, d.lon))}</h3>${badge('jam')}</header>
         <div class="gx-big ${share >= 0.1 ? 'dn' : 'up'}"><b>${Math.round(share * 100)}%</b><span>${d.bad} de ${d.n} aeronaves</span></div>
         ${d.cells ? row('Células de 1°', d.cells) : ''}${row('GPS perdido → MLAT', d.lost ?? 0)}${row('Centro', `${d.lat.toFixed(2)}, ${d.lon.toFixed(2)}`)}
-        <p class="gx-note">Aeronaves ADS-B v1/v2 com NACp &lt; 8 ou NIC &lt; 7, ou posicionadas por multilateração depois de o próprio GPS ter falhado. Interferência intencional (empastelamento ou falsificação) é a causa mais comum onde a percentagem é alta e persistente; uma aeronave só pode ser um equipamento avariado.</p>`;
+        <p class="gx-note">Aeronaves ADS-B v1/v2 com NACp &lt; 8 (regra do GPSJam; NIC &lt; 7 se não houver NACp), ou posicionadas por multilateração depois de o próprio GPS ter falhado. Interferência intencional (empastelamento ou falsificação) é a causa mais comum onde a percentagem é alta e persistente; uma aeronave só pode ser um equipamento avariado.</p>`;
     }
     if (s.layer === 'choke') {
       const sp = d.spark.filter((v) => v != null), lo = Math.min(...sp), hi = Math.max(...sp);
