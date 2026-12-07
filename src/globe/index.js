@@ -81,7 +81,7 @@ export function initGlobe({ renderer, camera, controls, canvas, origin, sunDir, 
   const phone = () => innerWidth <= 640;
   function freeArea() {   // the free part of the screen's centre, relative to the screen's centre (CSS px), and its size
     if (phone()) return { dx: 0, dy: -60, w: innerWidth, h: innerHeight - 46 - 40 - 120 };
-    const left = 64 + Math.min(372, innerWidth * 0.4);
+    const left = intel?.freeLeft ? intel.freeLeft() : 64 + Math.min(372, innerWidth * 0.4);   // (rail + the stage panel as it slides)
     return { dx: left / 2, dy: 0, w: innerWidth - left, h: innerHeight - 46 - 40 };
   }
   // the range that frames the whole disc (with a margin) in the free part of the screen

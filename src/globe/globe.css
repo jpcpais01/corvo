@@ -210,3 +210,12 @@
 
 /* the panel and the card sit above the place labels (the labels layer comes later in the HUD and painted over the panel's text) */
 .gx-panel, .gx-card { z-index: 1; }
+
+/* the stage panel closes (click the open stage again, or ✕) and slides out; the globe recentres in step (index.js freeArea) */
+.gx-panel { transition: transform 0.38s cubic-bezier(0.2, 0.7, 0.2, 1), opacity 0.3s; }
+.gx-panel.closed { transform: translateX(-100%); opacity: 0; pointer-events: none; }
+.gx-close { position: absolute; right: 12px; top: 14px; width: 28px; height: 28px; border: 1px solid var(--line-2); background: none; cursor: pointer; }
+.gx-close::before, .gx-close::after { content: ''; position: absolute; left: 7px; top: 13px; width: 12px; height: 1px; background: var(--ink); transform: rotate(45deg); }
+.gx-close::after { transform: rotate(-45deg); }
+.gx-close:hover { border-color: var(--line-3); }
+@media (max-width: 640px) { .gx-close { display: none; } .gx-panel.closed { transform: translateY(100%); } }

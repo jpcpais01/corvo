@@ -62,7 +62,7 @@ export function createIntel({ frame, gcam, scene, hud, mobile, invalidate, enter
   // ─── HUD skeleton ───
   hud.innerHTML = $t`
     <aside class="gx-panel" aria-label="Globe">
-      <header><span class="gx-cap">WORLD</span><h2>Globe</h2><p>Global intelligence in real and near-real time</p><button type="button" class="gx-fold" aria-label="Fold panel"></button></header>
+      <header><span class="gx-cap">WORLD</span><h2>Globe</h2><p>Global intelligence in real and near-real time</p><button type="button" class="gx-fold" aria-label="Fold panel"></button><button type="button" class="gx-close" aria-label="Close panel" title="Close"></button></header>
       <div class="gx-body">
         <section class="gx-layers"></section>
         <section class="gx-sec gx-world"></section>
@@ -76,6 +76,7 @@ export function createIntel({ frame, gcam, scene, hud, mobile, invalidate, enter
   const panel = hud.querySelector('.gx-panel'), marks = hud.querySelector('.gx-marks'), card = hud.querySelector('.gx-card');
   hud.querySelector('.gx-src').textContent = $t`Sources: ${attrib}; Natural Earth; adsb.lol (ODbL); aisstream.io; GDELT; Yahoo Finance.`;
   hud.querySelector('.gx-fold').onclick = () => panel.classList.toggle('folded');
+  hud.querySelector('.gx-close').onclick = () => setOpen(false);
   if (mobile) panel.classList.add('folded');
   const FRESH = { live: $t('LIVE'), delay: $t('DELAY ≤15 MIN'), '15m': $t('EVERY 15 MIN'), static: $t('STATIC'), day: $t('YESTERDAY'), ...world.FRESH };
   function paintLayers() {
@@ -288,7 +289,12 @@ void main() {
     }
   }
   let rT = 0;
-  function update(dt) { if (!active) return false; rT += dt; if (rT > 1.5) { rT = 0; reckon(); return true; } return false; }
+  function update(dt) {
+    if (!active) return false;
+    const goal = open ? 1 : 0; let moved = false;
+    if (openK !== goal) { openK += (goal - openK) * Math.min(1, dt * 7); if (Math.abs(goal - openK) < 0.002) openK = goal; moved = true; }
+    rT += dt;
+    if (moved) { if (rT > 1.5) { rT = 0; reckon(); } return true; } if (rT > 1.5) { rT = 0; reckon(); return true; } return false; }
 
   // ─── side panel: markets, news ───
   function paintMkt() {
@@ -450,6 +456,19 @@ void main() {
     select: (x) => select(x), flyTo: (...a) => flyTo(...a), cities: () => D.cities,
   });
   world.mount(hud.querySelector('.gx-world'));
+  // the panel closes and opens like the city's stages: click (or key) the open stage again, or the panel's ✕. The globe
+  // recentres in the free space as it slides (index.js freeArea reads freeLeft(), animated in update()).
+  let open = read('corvo.globe.open') !== '0', openK = open ? 1 : 0;
+  function setOpen(v) {
+    open = v; store('corvo.globe.open', v ? '1' : '0'); panel.classList.toggle('closed', !v);
+    for (const b of document.querySelectorAll('.gx-stage')) b.setAttribute('aria-current', String(v && +b.dataset.t === tab));
+    invalidate();
+  }
+  const toggleTab = (t) => (t === tab && open ? setOpen(false) : (setTab(t), setOpen(true)));
+  function freeLeft() {   // CSS px from the left edge to where the free part of the screen starts
+    const rail = document.querySelector('.cx-rail')?.getBoundingClientRect().right || 0;
+    return rail + (panel.offsetWidth || 0) * openK;
+  }
   function setTab(t) {
     tab = t; store('corvo.globe.tab', String(t)); panel.dataset.tab = t;
     const T = TABS[t - 1];
@@ -464,16 +483,16 @@ void main() {
     const rail = document.querySelector('.cx-rail'); if (!rail || rail.querySelector('.gx-stages')) return;
     const nav = document.createElement('div'); nav.className = 'gx-stages'; nav.setAttribute('role', 'group'); nav.setAttribute('aria-label', $t('World stages'));
     nav.innerHTML = TABS.map((T, i) => `<button type="button" class="gx-stage" data-t="${i + 1}" title="${esc(T.label)} (${i + 1})" aria-current="${i + 1 === tab}"><span class="n">${T.n}</span><span class="l">${esc(T.label)}</span></button>`).join('');
-    nav.addEventListener('click', (e) => { const b = e.target.closest('.gx-stage'); if (b) setTab(+b.dataset.t); });
+    nav.addEventListener('click', (e) => { const b = e.target.closest('.gx-stage'); if (b) toggleTab(+b.dataset.t); });
     rail.prepend(nav);
   }
   // keys 1–5 belong to the globe while it is up (capture: before the console's own stage keys)
   addEventListener('keydown', (e) => {
     if (!active || e.metaKey || e.ctrlKey || e.altKey || /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName)) return;
-    if (/^[1-5]$/.test(e.key)) { e.preventDefault(); e.stopImmediatePropagation(); setTab(+e.key); }
+    if (/^[1-5]$/.test(e.key)) { e.preventDefault(); e.stopImmediatePropagation(); toggleTab(+e.key); }
   }, true);
-  addEventListener('corvo:globe-tab', (e) => { if (active) setTab(e.detail || 1); });
-  mountRail(); setTab(tab);
+  addEventListener('corvo:globe-tab', (e) => { if (active) { setTab(e.detail || 1); setOpen(true); } });
+  mountRail(); setTab(tab); setOpen(open);
   paintLayers(); apply();
-  return { setActive, update, layout, click, hover, select, groundAt, beforeRender, get selected() { return sel; }, data: D, layers: L, world };
+  return { setActive, update, freeLeft, get panelOpen() { return open; }, layout, click, hover, select, groundAt, beforeRender, get selected() { return sel; }, data: D, layers: L, world };
 }
