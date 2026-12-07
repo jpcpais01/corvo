@@ -277,7 +277,7 @@ vec3 corvoPlate( vec3 nW, vec3 rel, vec3 alb ) {
   col += CVC( 0xF1E7CC ) * cvGlow * .35;              // lit windows after dusk: the city's occupancy, faint and warm
 #elif CV_CLASS == 2
   // ground: ink, with the road network lifted out of it, squares a step above, parks a step below, and the terrain drawn as
-  // contours (every 10 m, heavier every 50 m) over a hillshade from the same drafting light
+  // a hillshade from the same drafting light
   vec4 s = cvSurf;
   col = CVC( 0x0D1115 );
   col = mix( col, CVC( 0x232B33 ), clamp( s.x + s.y, 0., 1. ) );
@@ -285,20 +285,11 @@ vec3 corvoPlate( vec3 nW, vec3 rel, vec3 alb ) {
   col = mix( col, CVC( 0x0E1813 ), s.w );
   col *= .62 + .62 * lam;
   col = mix( col, CVC( 0xA9B6BF ), s.z * smoothstep( .36, .55, aL ) * .6 );   // lane lines and crossings
-  float fy = fwidth( wp.y ) + 1e-4, fade = 1. - smoothstep( 1.2, 4., fy );
-  if ( fade > 0. ) {
-    float d10 = abs( fract( wp.y / 10. + .5 ) - .5 ) * 10., d50 = abs( fract( wp.y / 50. + .5 ) - .5 ) * 50.;
-    float l10 = 1. - smoothstep( .4 * fy, 1.2 * fy, d10 ), l50 = 1. - smoothstep( .6 * fy, 1.8 * fy, d50 );
-    col = mix( col, CVC( 0x7C8F9D ), max( l10 * .35, l50 * .7 ) * fade );
-  }
 #elif CV_CLASS == 3
-  // water: one dark body, its wave field just visible under the drafting light
-  // water: a nautical chart. Deeper is darker; isobaths every 5 m; the shoreline drawn as one line (the river's own depth and
+  // water: a nautical chart. Deeper is darker; the shoreline drawn as one line (the river's own depth and
   // shore-distance fields, from waterMaterial: cvSurf = depth m, shore distance m, metres per pixel)
-  float dep = cvSurf.x, fwD = fwidth( dep ) + 1e-4, mpp = max( cvSurf.z, 1e-3 );
+  float dep = cvSurf.x, mpp = max( cvSurf.z, 1e-3 );
   col = mix( CVC( 0x0F1D26 ), CVC( 0x060B0F ), smoothstep( 0., 18., dep ) ) * ( .85 + .35 * lam );
-  float iso = 1. - smoothstep( .5 * fwD, 1.4 * fwD, abs( fract( dep / 5. + .5 ) - .5 ) * 5. );
-  col = mix( col, CVC( 0x3B5160 ), iso * .32 * ( 1. - smoothstep( .3, 1.2, fwD ) ) * step( 2.5, dep ) );
   col = mix( col, CVC( 0x9DB2BF ), ( 1. - smoothstep( 1.2 * mpp, 2.6 * mpp, cvSurf.y ) ) * .8 * ( 1. - smoothstep( 3., 8., mpp ) ) );
 #elif CV_CLASS == 4
   // vegetation: present, but it recedes
