@@ -641,8 +641,8 @@ float wn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
   normal = normalize((viewMatrix * vec4(nW, 0.0)).xyz);
   float unres = max(var - res, var * .25);                     // what the resolved trains don't carry (the capillary end)
   // sparkle: the capillary roughness itself is patchy at the metre scale, so the glitter breaks into grains instead of a flat sheet
-  float spk = wn(p / 2.7 + vec2(t * .9, -t * .6)) * .6 + wn(p / 9. - vec2(t * .3, 0.)) * .4;
-  float grain = mix(1., .6 + .8 * spk, 1. - smoothstep(.6, 3., fw));
+  float gk = 1. - smoothstep(.6, 3., fw), grain = 1.;          // (past 3 m a pixel the grain has faded out exactly: no noise taps)
+  if (gk > 0.) { float spk = wn(p / 2.7 + vec2(t * .9, -t * .6)) * .6 + wn(p / 9. - vec2(t * .3, 0.)) * .4; grain = mix(1., .6 + .8 * spk, gk); }
   roughnessFactor = clamp(pow(unres, .25) * .8 * grain, .06, .4);
 
   // ─── colour: clear channel water vs turbid estuary vs shallow bottom ───
@@ -666,9 +666,9 @@ float wn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
   // ─── foam: shore lapping, whitecaps (Monahan: W = 3.84e-6 U^3.41), wakes ───
   float s1 = textureLod(alphaMap, vAlphaMapUv, 1.2).r;
   float edge = 1. - smoothstep(.5, .97, s1);
-  float fn = wn(p * .9 + vec2(t * .25, -t * .18)) * .6 + wn(p * 2.7 - vec2(t * .4, t * .3)) * .4;
-  float fine = 1. - smoothstep(30., 140., fw * 400.);
-  float foam = edge * smoothstep(.62, .78, fn + edge * .45 + h * .15) * fine * (.4 + .6 * amp);
+  float fine = 1. - smoothstep(30., 140., fw * 400.), foam = 0.;   // (shore lapping: exactly none where fine is 0)
+  if (fine > 0.) { float fn = wn(p * .9 + vec2(t * .25, -t * .18)) * .6 + wn(p * 2.7 - vec2(t * .4, t * .3)) * .4;
+    foam = edge * smoothstep(.62, .78, fn + edge * .45 + h * .15) * fine * (.4 + .6 * amp); }
   float cover = clamp(3.84e-6 * pow(U, 3.41) * shelter, 0., .2);
   float cap = wn(q / vec2(9., 5.) - vec2(t * 1.6, 0.)) * .7 + wn(p / 2.3 + t * .3) * .3;
   float caps = smoothstep(1. - cover * 4., 1. - cover * 4. + .06, cap) * smoothstep(0., .5, h + .2);
