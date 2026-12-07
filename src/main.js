@@ -1459,6 +1459,7 @@ try {
     const hit = new THREE.Raycaster(controls.target.clone().setY(2000), new THREE.Vector3(0, -1, 0)).intersectObjects(terrain)[0];
     if (hit) { const dy = hit.point.y + (cam[5] || 0) - controls.target.y; controls.target.y += dy; camera.position.y += dy; }
   }
+  if (window.__cvIntro) await window.__cvIntro;   // let the logo entrance finish (index.html, ?intro=1)
   document.getElementById('loading').classList.add('done');
 } catch (err) {
   console.error(err);
