@@ -40,6 +40,7 @@ import { initDeep } from './intel/deep/index.js';
 import { deriveVaryings } from './perf/derive.js';
 import { createFaceTable, FACETAB } from './perf/facetab.js';
 import { createVisBuf, VISBUF } from './perf/visbuf.js';
+import { createMeshlets } from './perf/meshlets.js';
 import './corvo/tools.css';   // last: the tools' panels in the console's language (after every layer's own sheet)
 
 const isMobile = matchMedia('(pointer: coarse)').matches || Math.min(screen.width, screen.height) < 700;
@@ -658,6 +659,12 @@ function subDraw() {   // every frame: how much of each tile's parts list is wor
     try { return r0(sc, cam); } finally { for (const e of subParts) e.mesh.geometry.setDrawRange(0, e.n); }
   };
 }
+// building triangles regrouped into runs that can be skipped when they face away or lie outside the view (src/perf/meshlets.js)
+const meshlets = createMeshlets({ renderer, camera }); window.__meshlets = meshlets;
+async function addMeshlets(tile, obj) {
+  const ms = []; obj.traverse((o) => { if (o.isMesh && o.name.startsWith('buildings') && o.geometry.index) ms.push(o); });
+  await Promise.all(ms.map((o) => work(tile.a, 'meshlets', meshlets.args(o)).then((R) => meshlets.attach(o, R)).catch((e) => console.warn('meshlets', e?.message || e))));
+}
 async function load(tile, mode) {
   const upgrade = tile.state === 2;   // mid → full: the mid copy stays on screen until the full one is in
   tile.state = upgrade ? 2 : 1; tile.loading = mode; const gen = (tile.gen = (tile.gen || 0) + 1);
@@ -673,6 +680,7 @@ async function load(tile, mode) {
     if (tile.gen !== gen || tile.state === 0) { drop(obj); return; }   // (dropped while it waited its turn)
     const parts = SUBTRI && workers.length ? await orderParts(tile, obj) : null;
     if (tile.gen !== gen || tile.state === 0) { drop(obj); return; }
+    if (meshlets && !SUBTRI && workers.length) { await addMeshlets(tile, obj); if (tile.gen !== gen || tile.state === 0) { drop(obj); return; } }
     if (WARMADD) { await warm(obj); obj.userData.warmed = true; if (tile.gen !== gen || tile.state === 0) { drop(obj); return; } }
     if (tile.obj) { scene.remove(tile.obj); drop(tile.obj); }
     tile.obj = obj; scene.add(still(obj));

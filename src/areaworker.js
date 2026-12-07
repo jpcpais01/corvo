@@ -7,6 +7,7 @@
 // would sample at that distance). The main thread asks for the coarsest level it can draw identically and a finer one as the
 // camera comes closer, so an area 30 px wide no longer holds a 1937 px ground atlas and an 11 Mpx mask in video memory.
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { buildMeshlets } from './perf/meshlets-build.js';
 
 const masks = new Map();   // url → { uniform } | { W, H, r: Uint8Array (full res) }, kept while the area may ask again
 
@@ -277,6 +278,7 @@ function orderParts({ pos: P, ps, po, style, ss, so, index, k }) {
   return [{ index: out, sz, nBig: big.length }, [out.buffer, sz.buffer]];
 }
 OPS.order = orderParts;
+OPS.meshlets = (d) => { const r = buildMeshlets(d); return [r, [r.index.buffer, r.D.buffer, r.starts.buffer, r.counts.buffer]]; };   // (src/perf/meshlets.js)
 
 self.onmessage = async ({ data }) => {
   try { const [res, tr] = await OPS[data.op](data); self.postMessage({ id: data.id, res }, tr); }
