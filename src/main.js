@@ -1330,11 +1330,11 @@ renderer.setAnimationLoop((now) => {
   }
   const flying = marks.update(dt, now);   // a tapped landmark: the camera flies round to frame it
   const touching = touch.update(dt);
-  const moved = (globe?.flying ? true : controls.update(dt)) || touching || flying;
+  const moved = (globe?.flying ? false : controls.update(dt)) || touching || flying;   // (a flight's 'snap' frame: the city's still view, at full sharpness)
   if (chase.busy) { introT = 1; chase.update(dt); }   // after the controls: the chase keeps their orbit and carries it along
   coords.update();
   // render on demand: full rate while anything moves or loads; when the view is still, a quarter rate keeps the river alive
-  const active = moved || introT < 1 || needRender > 0 || !ready || uploads.length > 0 || SHOW_STATS || !!live.busy || layers.busy || analysis.busy || reach.busy || infra.busy || cams.busy || rainK > 0;   // live layers that are on want every frame
+  const active = moved || gs === 'snap' || introT < 1 || needRender > 0 || !ready || uploads.length > 0 || SHOW_STATS || !!live.busy || layers.busy || analysis.busy || reach.busy || infra.busy || cams.busy || rainK > 0;   // live layers that are on want every frame
   if (needRender > 0) needRender--;
   idleN = active ? 0 : idleN + 1;
   // motion resolution: while the view moves, draw at ~2/3 the pixel ratio (≈2.2× fewer pixels); full sharpness ~0.15 s after it settles
@@ -1400,8 +1400,9 @@ renderer.setAnimationLoop((now) => {
   deep.update(dt, now);
   layers.update(dt, now); analysis.update(now);
   if (shotDraw) { const d = shotDraw; shotDraw = null; d(); wasActive = false; last = performance.now(); needRender = 2; return; }   // (a photo frame is slow by design: not timed)
+  if (gs === 'snap') renderer.setRenderTarget(globe.snapTarget());   // (a globe flight takes this one frame of the city, src/globe/snap.js)
   visBuf?.begin(); renderer.render(scene, camera); visBuf?.end();
-  if (gs === 'mix') globe.composite();   // (the crossfade frames only)
+  if (gs === 'snap') { renderer.setRenderTarget(null); globe.afterSnap(); last = performance.now(); return; }
 
   // adaptive resolution: hold 60 fps on phones (timed on consecutive moving frames only)
   if (!active || !wasActive) { wasActive = active; return; }

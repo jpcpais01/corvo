@@ -2,12 +2,12 @@
 //
 // The globe has its own scene and camera (src/globe/earth.js, intel.js) in Lisbon's local frame, so near Lisbon the two
 // worlds share coordinates. One "pose" describes the view in both: the point looked at (lat, lon), the range to it, the
-// heading and the tilt. A flight animates the pose; below ~45 km the pose drives the city camera, above ~85 km the globe's,
-// and in between both are drawn and the globe fades in over the city (one extra render target, only for those frames).
+// heading and the tilt. A flight animates the pose and draws ONLY the globe: the city is one frame of itself (colour + depth,
+// src/globe/snap.js) re-projected in 3D over the globe, drawn once at the flight's city end. Near the city the globe camera
+// follows the city's own camera formula, so the first and last frames are the city's frame exactly.
 //  · out (button, key G, or zooming out past the city's 100 km): range grows evenly in log scale (the "powers of ten" feel:
-//    every second covers the same factor), the tilt straightens and north turns up on the way; the globe tiles for the
-//    hand-over view are preloaded while the camera is still over the city, and the climb waits for them if it must (the
-//    picture never changes under the fade);
+//    every second covers the same factor), the tilt straightens and north turns up on the way; the globe tiles along the
+//    climb are preloaded (and sent to the GPU, a few at a time) while the city is idle;
 //  · in (click Lisboa, the panel's button, or zooming into Lisbon on the globe): a great-circle glide, an arc in log range,
 //    and the descent ends on the exact view the city was left at.
 // While the globe owns the screen the city loop does nothing (zero cost); input goes to a transparent layer over the canvas,
@@ -16,8 +16,9 @@ import * as THREE from 'three';
 import './globe.css';
 import { createEarth, createSky, createStars, makeFrame, EARTH_ATTRIB } from './earth.js';
 import { createIntel } from './intel.js';
+import { createSnap } from './snap.js';
 
-const LOG = Math.log, H0 = 45000, H1 = 85000;   // the crossfade window (camera range, m)
+const LOG = Math.log, H1 = 85000;   // past this range the globe centres in the free part of the screen
 const ease = (u) => (u < 0.5 ? 4 * u * u * u : 1 - (-2 * u + 2) ** 3 / 2);
 const sstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -53,11 +54,11 @@ export function initGlobe({ renderer, camera, controls, canvas, origin, sunDir, 
     const t = controls.target, c = camera.position, d = _v.subVectors(c, t), range = d.length(); d.divideScalar(range);
     return { lat: origin.lat + -t.z / mLat, lon: origin.lon + t.x / mLon, h: t.y, range, tilt: Math.acos(THREE.MathUtils.clamp(d.y, -1, 1)), head: Math.atan2(-d.x, d.z) };
   }
-  function applyCity(p) {
+  function applyCity(p, cam = camera, target = controls.target) {
     const tx = (p.lon - origin.lon) * mLon, tz = -(p.lat - origin.lat) * mLat, st = Math.sin(p.tilt);
-    controls.target.set(tx, p.h, tz);
-    camera.position.set(tx - st * Math.sin(p.head) * p.range, p.h + Math.cos(p.tilt) * p.range, tz + st * Math.cos(p.head) * p.range);
-    camera.lookAt(controls.target);
+    target.set(tx, p.h, tz);
+    cam.position.set(tx - st * Math.sin(p.head) * p.range, p.h + Math.cos(p.tilt) * p.range, tz + st * Math.cos(p.head) * p.range);
+    cam.lookAt(target);
   }
   function applyGlobe(p) {
     const { e, n, u } = frame.enu(p.lat, p.lon);
@@ -92,13 +93,14 @@ export function initGlobe({ renderer, camera, controls, canvas, origin, sunDir, 
 
   // ─── state ───
   let mode = 'city', fl = null, mix = 0;
-  const handCam = new THREE.PerspectiveCamera();
+  const handCam = new THREE.PerspectiveCamera(), cityCam = new THREE.PerspectiveCamera(), _tg = new THREE.Vector3();
+  const snap = createSnap(renderer);
   function toGlobe() {
     if (mode !== 'city') return;
-    const from = cityPose(); saved = from;
+    const from = cityPose(); saved = from; Object.assign(pose, from);
     const to = { lat: from.lat, lon: from.lon, h: 0, range: fitRange(), head: 0, tilt: 0 };
-    fl = { kind: 'out', from, to, u: 0, dur: 3.6, wait: 0 };
-    mode = 'out'; begin();
+    fl = { kind: 'out', from, to, u: 0, dur: 3.6, snap: 1, rs: from.range };
+    mode = 'out'; begin(); root.classList.add('cx-globe');
     act?.setActive(true);
   }
   function toCity(dest) {
@@ -106,7 +108,7 @@ export function initGlobe({ renderer, camera, controls, canvas, origin, sunDir, 
     const to = dest || saved || { lat: origin.lat, lon: origin.lon, h: 30, range: 9000, head: 0, tilt: 0.9 };
     const from = { ...pose };
     const arc = arcBetween(from, to);
-    fl = { kind: 'in', from, to, u: 0, dur: THREE.MathUtils.clamp(2.6 + arc / 6e6, 2.6, 4.2), arc };
+    fl = { kind: 'in', from, to, u: 0, dur: THREE.MathUtils.clamp(2.6 + arc / 6e6, 2.6, 4.2), arc, snap: 1, rs: to.range };
     mode = 'in'; intel.select(null);
   }
   function flyTo(lat, lon, range) {   // within the globe
@@ -248,16 +250,7 @@ export function initGlobe({ renderer, camera, controls, canvas, origin, sunDir, 
   const act = registerAction?.({ id: 'globo', label: 'Globo', key: 'G', icon: '<circle cx="12" cy="12" r="8.6"/><path d="M3.4 12h17.2M12 3.4c2.6 2.4 3.9 5.3 3.9 8.6s-1.3 6.2-3.9 8.6M12 3.4C9.4 5.8 8.1 8.7 8.1 12s1.3 6.2 3.9 8.6"/>', run: () => toggle() });
   hud.addEventListener('click', (e) => { if (e.target.closest('[data-gx="city"]') && calm()) toCity(); if (e.target.closest('[data-gx="north"]')) { pose.head = 0; pose.tilt = 0; touch(); } });
 
-  // ─── the crossfade: the globe into a target, laid over the city ───
-  let rt = null;
-  const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
-    uniforms: { tMap: { value: null }, uA: { value: 0 } }, depthTest: false, depthWrite: false, transparent: true,
-    vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }',
-    fragmentShader: 'uniform sampler2D tMap; uniform float uA; varying vec2 vUv; void main() { gl_FragColor = vec4(texture2D(tMap, vUv).rgb, uA); }',
-  }));
-  quad.frustumCulled = false; const qScene = new THREE.Scene(); qScene.add(quad); const qCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
-
-  function drawGlobe(target) {
+  function drawGlobe() {
     earth.uniforms.uSun.value.copy(sunDir);
     const alt = pose.range;
     earth.uniforms.uGrade.value = 1 - sstep(1.5e5, 2.5e6, alt);   // graded like the city's ground near it, plain from orbit
@@ -270,73 +263,81 @@ export function initGlobe({ renderer, camera, controls, canvas, origin, sunDir, 
     intel.beforeRender(alt);
     const ac = renderer.autoClear, cc = renderer.getClearColor(new THREE.Color()), ca = renderer.getClearAlpha();
     renderer.setClearColor(0x020304, 1); renderer.autoClear = true;
-    renderer.setRenderTarget(target); renderer.render(scene, gcam); renderer.setRenderTarget(null);
+    renderer.setRenderTarget(null); renderer.render(scene, gcam);
     renderer.setClearColor(cc, ca); renderer.autoClear = ac;
+    // the city's frame, re-projected, while the flight is near the city end
+    if (fl && fl.rs) {
+      const a = 1 - sstep(LOG(Math.max(fl.rs * 3, 12000)), LOG(Math.max(fl.rs * 12, 50000)), LOG(alt));
+      const skyA = 1 - sstep(LOG(fl.rs * 1.1), LOG(fl.rs * 2.2), LOG(alt));
+      snap.draw(gcam, a, skyA, Math.max(10, gcam.position.distanceTo(frame.center) - frame.R - Math.max(0, pose.h || 0)));
+    }
+  }
+  // the camera of a flight: the globe's, turned into the city's own camera near the city end (the same formula the city
+  // uses), so the first and last frames are the city's frame to the pixel
+  function flightCam() {
+    applyGlobe(pose);
+    if (!fl) return;
+    const w = 1 - sstep(LOG(fl.rs * 1.2), LOG(fl.rs * 8), LOG(pose.range));
+    if (w <= 0) return;
+    cityCam.copy(gcam); applyCity(pose, cityCam, _tg);
+    gcam.position.lerp(cityCam.position, w); gcam.quaternion.slerp(cityCam.quaternion, w); gcam.updateMatrixWorld();
   }
 
   // ─── per frame (from the city loop, before anything else) ───
+  // returns 'city' (the city draws as usual), 'snap' (the city draws ONE frame into the snapshot target: call afterSnap()),
+  // or 'globe' (the globe drew the frame; the city does nothing)
   let last = 0;
   const lastSun = new THREE.Vector3();
-  const stepPose = {};
   function tick(dt) {
     if (mode === 'city') return 'city';
+    if (fl && fl.snap === 1) {
+      // the city's frame at the flight's city end: where the city camera is now (out), or the view we land on (in)
+      fl.snap = 2;
+      if (fl.kind === 'in') applyCity(fl.to);
+      return 'snap';
+    }
     if (fl) {
-      // the climb out holds just before the fade until the hand-over view's tiles are in (at most ~2.5 s)
-      if (fl.kind === 'out') {
-        const nu = fl.u + dt / fl.dur, r = flightPose(fl, nu, stepPose).range;
-        let ready = true;
-        if (!fl.ready) {
-          applyGlobe({ ...fl.to, range: H0 * 1.15, lat: fl.from.lat, lon: fl.from.lon, head: 0, tilt: 0, h: 0 }); handCam.copy(gcam);
-          ready = fl.ready = earth.update(handCam, focal(), false) && earth.settled();
-        }
-        if (!ready && r > H0 * 0.9 && fl.wait < 2.5) fl.wait += dt; else fl.u = nu;
-      } else fl.u += dt / fl.dur;
+      fl.u += dt / fl.dur;
       const u = Math.min(1, fl.u);
       flightPose(fl, u, pose);
-      if (u >= 1) { api.lastFlight = { kind: fl.kind, wait: +(fl.wait || 0).toFixed(2) }; settle(fl.kind === 'in' ? 'city' : 'globe'); }
-      else if (fl.kind === 'glide') { /* stays in the globe */ }
-      if (mode === 'city') { applyCity(pose); mix = 0; return 'city'; }
+      if (u >= 1) {
+        api.lastFlight = { kind: fl.kind, ms: Math.round(performance.now() - fl.t0) };
+        const k = fl.kind; settle(k === 'in' ? 'city' : 'globe');
+        if (k === 'in') { applyCity(pose); snap.dispose(); mix = 0; return 'city'; }
+      }
     } else if (mode === 'globe') {
       // inertia, smooth zoom
       if (!drag && (Math.abs(vel.lat) + Math.abs(vel.lon) > 1e-3)) { move(vel.lat * dt, vel.lon * dt); const k = Math.exp(-dt * 4.5); vel.lat *= k; vel.lon *= k; }
       if (zoomTo != null) { const l = LOG(pose.range), lt = LOG(zoomTo), nl = l + (lt - l) * Math.min(1, dt * 9); pose.range = Math.exp(nl); pose.tilt = clampTilt(pose.tilt); touch(); if (Math.abs(lt - nl) < 1e-3) { pose.range = zoomTo; zoomTo = null; } }
       // zoomed into Lisbon: carry on down into the city
       if (zoomedIn && calm() && pose.range < 100000 && arcBetween(pose, origin) < 160000) toCity(saved ? { ...saved } : undefined);
+      if (fl && fl.snap === 1) return tick(0);
     }
-    mix = sstep(LOG(H0), LOG(H1), LOG(pose.range));
+    mix = 1;
     if (fl) touch();
     if (!lastSun.equals(sunDir)) { lastSun.copy(sunDir); touch(); }   // (the time slider moves the terminator)
-    if (mix < 1 && (mode === 'out' || mode === 'in')) applyCity(pose);
-    if (mix > 0) applyGlobe(pose);
-    if (mix >= 1) {
-      // globe only: refine, lay out the intel, draw (on demand; a slow tick keeps the moving dots alive)
-      const now = performance.now();
-      const moving = fl || drag || zoomTo != null || Math.abs(vel.lat) + Math.abs(vel.lon) > 1e-3;
-      earth.update(gcam, focal());
-      if (intel.update(dt, moving)) dirty.n = Math.max(dirty.n, 1);
-      if (moving || dirty.n > 0 || now - last > 250) {
-        if (dirty.n > 0) dirty.n--;
-        last = now; drawGlobe(null); intel.layout(moving);
-        readout();
-      }
-      root.classList.toggle('cx-globe', true); hud.hidden = mode !== 'globe';
-      return 'globe';
+    if (fl) flightCam(); else applyGlobe(pose);
+    // refine, send a few new tiles to the GPU, lay out the intel, draw (on demand; a slow tick keeps the moving dots alive)
+    const now = performance.now();
+    const moving = fl || drag || zoomTo != null || Math.abs(vel.lat) + Math.abs(vel.lon) > 1e-3;
+    earth.update(gcam, focal());
+    earth.warm(renderer, 3);
+    if (intel.update(dt, moving)) dirty.n = Math.max(dirty.n, 1);
+    if (moving || dirty.n > 0 || now - last > 250) {
+      if (dirty.n > 0) dirty.n--;
+      last = now; drawGlobe(); if (mode === 'globe') intel.layout(moving);
+      readout();
     }
-    if (mix > 0) earth.update(gcam, focal());
-    return mix > 0 ? 'mix' : 'city';
+    hud.hidden = mode !== 'globe';
+    return 'globe';
   }
-  // after the city drew itself: lay the globe over it (crossfade frames only)
-  function composite() {
-    if (mix <= 0 || mix >= 1) return;
-    const w = renderer.domElement.width, h = renderer.domElement.height;
-    if (!rt || rt.width !== w || rt.height !== h) { rt?.dispose(); rt = new THREE.WebGLRenderTarget(w, h, { depthBuffer: true, samples: 0 }); }
-    drawGlobe(rt);
-    quad.material.uniforms.tMap.value = rt.texture; quad.material.uniforms.uA.value = mix;
-    const ac = renderer.autoClear; renderer.autoClear = false; renderer.render(qScene, qCam); renderer.autoClear = ac;
-    root.classList.toggle('cx-globe', mix > 0.5 && mode !== 'in');
+  // the city just drew its frame into snapTarget() (a 'snap' frame): keep it, and draw this frame as the globe
+  function afterSnap() {
+    snap.captured(camera);
+    if (fl) fl.t0 = performance.now();
+    if (mode === 'in' || mode === 'out') { flightCam(); earth.update(gcam, focal()); drawGlobe(); }
   }
-  // free the crossfade target once settled
-  setInterval(() => { if (mode === 'globe' || mode === 'city') { rt?.dispose(); rt = null; } }, 5000);
+  const composite = () => {};   // (no crossfade any more: kept for the city loop's call)
 
   // bottom-right readout
   const read = document.createElement('div'); read.className = 'gx-read'; hud.append(read);
@@ -345,26 +346,34 @@ export function initGlobe({ renderer, camera, controls, canvas, origin, sunDir, 
     read.innerHTML = `<span>${Math.abs(pose.lat).toFixed(2)}°${pose.lat >= 0 ? 'N' : 'S'} ${Math.abs(pose.lon).toFixed(2)}°${pose.lon >= 0 ? 'E' : 'W'}</span><span>ALT ${alt >= 1e6 ? (alt / 1000).toLocaleString('pt-PT', { maximumFractionDigits: 0 }) : (alt / 1000).toFixed(0)} km</span><button type="button" data-gx="north" title="Norte para cima (N)">N</button>`;
   }
 
-  // preload the coarse world and the hand-over column while the city is idle (so the first zoom-out never waits)
-  setTimeout(() => {
-    const p = { lat: origin.lat, lon: origin.lon, h: 0, range: H0 * 1.15, head: 0, tilt: 0 };
-    let n = 0; const iv = setInterval(() => {
-      if (mode !== 'city') { clearInterval(iv); return; }
-      applyGlobe(p); handCam.copy(gcam);
-      const done = earth.update(handCam, focal(), false) && earth.settled();
-      if (done || ++n > 120) {
-        clearInterval(iv); applyGlobe({ ...p, range: fitRange() }); handCam.copy(gcam); earth.update(handCam, focal(), false);
-        // compile the globe's programs now, in the background (KHR_parallel_shader_compile), not on the first frame of the fade
-        renderer.compileAsync(scene, gcam).then(() => renderer.compileAsync(qScene, qCam)).catch(() => {});
-      }
-    }, 500);
-  }, 9000);
+  // Preload, while the city is idle: the globe along the climb (a few views from the hand-over to the whole disc), built and
+  // sent to the GPU a few tiles at a time, so the first zoom-out never waits and never uploads a burst. Re-checked every
+  // few seconds (tiles evicted while browsing the globe come back before the next flight).
+  const PATH = [14000, 40000, 140000, 600000, 3e6];
+  let pi = 0, prog = 0;
+  setTimeout(function step() {
+    const busy = mode === 'out' || mode === 'in';
+    if (!busy) {
+      const c = mode === 'city' ? cityPose() : (saved || { lat: origin.lat, lon: origin.lon });
+      const range = pi < PATH.length ? PATH[pi] : fitRange();
+      handCam.copy(camera);
+      const p = { lat: c.lat, lon: c.lon, h: 0, range, head: 0, tilt: 0 };
+      const keep = { ...pose }; Object.assign(pose, p); applyGlobe(p); Object.assign(pose, keep);
+      handCam.copy(gcam);
+      const done = earth.update(handCam, focal(), false, true) && earth.settled();
+      earth.warm(renderer, 6);
+      if (done || ++prog > 40) { pi = (pi + 1) % (PATH.length + 1); prog = 0; if (pi === 0 && !compiled) { compiled = true; renderer.compileAsync(scene, gcam).then(() => renderer.compileAsync(snap.scene, gcam)).catch(() => {}); } }
+      if (mode === 'globe') { applyGlobe(pose); }
+    }
+    setTimeout(step, busy ? 1000 : pi === 0 && prog === 0 ? 4000 : 250);
+  }, 4000);
+  let compiled = false;
 
   const api = {
-    tick, composite, toGlobe, toCity, flyTo,
+    tick, composite, afterSnap, snapTarget: () => snap.target(), toGlobe, toCity, flyTo,
     get mode() { return mode; }, get flying() { return !!fl && mode !== 'globe'; }, get mix() { return mix; },
     owns: () => mode !== 'city', pose, earth, intel, stats: () => ({ mode, mix, ...earth.stats() }), lastFlight: null,
-    bench: () => drawGlobe(null),   // (tests: one globe frame)
+    bench: () => drawGlobe(),   // (tests: one globe frame)
   };
   window.__globe = api;
   return api;
