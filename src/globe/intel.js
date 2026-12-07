@@ -14,7 +14,7 @@
 // small pool of HTML labels, decluttered by priority each laid-out frame. Picking is one CPU pass on click.
 import * as THREE from 'three';
 import { createWorld } from './world.js';
-import { $t, LOC } from '../i18n/index.js';
+import { $t, LOC, localNames } from '../i18n/index.js';
 
 const NE = 'https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/';
 const D2R = Math.PI / 180;
@@ -229,7 +229,7 @@ void main() {
 
   // ─── data ───
   const D = { cities: [], air: [], sea: [], mkt: [], news: [], airT: 0, seaT: 0 };
-  const getJ = async (u) => { const r = await fetch(u); if (!r.ok) throw new Error(`HTTP ${r.status}`); const j = await r.json(); if (j.error) throw new Error(j.error); return j; };
+  const getJ = async (u) => { const r = await fetch(u); if (!r.ok) throw new Error(`HTTP ${r.status}`); const j = await r.json(); if (j.error) throw new Error(j.error); return localNames(j); };
   fetch(NE + 'ne_110m_populated_places_simple.geojson').then((r) => r.json()).then((j) => {
     D.cities = j.features.map((f) => { const p = f.properties; return { id: 'c' + p.ne_id, name: p.name, country: p.adm0name, lat: p.latitude, lon: p.longitude, pop: p.pop_max, cap: /capital/.test(p.featurecla) && !/alt/.test(p.featurecla), rank: p.scalerank }; })
       .filter((c) => !(Math.abs(c.lat - 38.72) < 0.3 && Math.abs(c.lon + 9.14) < 0.3));   // (Lisbon has its own marker)
@@ -398,7 +398,7 @@ void main() {
         ${em ? `<p class="gx-alert">${em}</p>` : ''}
         ${row($t('Type'), esc(d.desc || d.type))}${row($t('Registration'), esc(d.reg))}${row('ICAO 24', esc(d.hex.toUpperCase()))}
         ${row('Altitude', d.alt === -1 ? $t('on the ground') : d.alt != null ? `${fmt(d.alt)} ft` : '—')}${row($t('Speed'), d.gs != null ? `${fmt(d.gs)} kt` : '—')}${row($t('Heading'), d.trk != null ? `${fmt(d.trk)}°` : '—')}
-        ${row($t('Position'), `${d.lat.toFixed(3)}, ${d.lon.toFixed(3)}`)}${row($t('Reason'), esc(d.why))}
+        ${row($t('Position'), `${d.lat.toFixed(3)}, ${d.lon.toFixed(3)}`)}${row($t('Reason'), esc(String(d.why || '').split(' · ').map((x) => $t(x)).join(' · ')))}
         <p class="gx-note">Position estimated between readings (heading and speed). Only aircraft that transmit ADS-B/MLAT and are heard by the community network appear.</p>`;
     } else if (s.layer === 'sea') {
       h = $t`<header><span class="gx-cap">SHIP · AIS</span><h3>${esc(d.name || 'MMSI ' + d.mmsi)}</h3>${badge('sea')}</header>

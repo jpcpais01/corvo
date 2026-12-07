@@ -58,3 +58,16 @@ if (typeof document !== 'undefined') {
   r.style.setProperty('--tx-noimg', JSON.stringify($t('picture unavailable')));
   r.style.setProperty('--tx-measure', JSON.stringify($t('Measure')));
 }
+
+// Server feeds speak English. In Portuguese, a record's `pt` name (countries) replaces its name, and short names / market
+// names / places go through the dictionary. Walks the arrays at the top of a response, in place.
+export function localNames(j) {
+  if (lang === 'en' || !j || typeof j !== 'object') return j;
+  for (const v of Object.values(j)) if (Array.isArray(v)) for (const o of v) {
+    if (!o || typeof o !== 'object' || Array.isArray(o)) continue;
+    if (o.pt) o.name = o.pt; else if (typeof o.name === 'string') o.name = $t(o.name);
+    if (typeof o.short === 'string') o.short = $t(o.short);
+    if (typeof o.place === 'string') o.place = $t(o.place);
+  }
+  return j;
+}

@@ -20,7 +20,7 @@ async function get(u, ms = 9000, as = 'json') {
 }
 
 async function air(res) {
-  const srcs = [['mil', 'militar'], ['sqk/7700', 'squawk 7700'], ['sqk/7600', 'squawk 7600'], ['sqk/7500', 'squawk 7500']];
+  const srcs = [['mil', 'military'], ['sqk/7700', 'squawk 7700'], ['sqk/7600', 'squawk 7600'], ['sqk/7500', 'squawk 7500']];
   const got = await Promise.allSettled(srcs.map(([p]) => get(`https://api.adsb.lol/v2/${p}`, 8000)));
   if (!got.some((g) => g.status === 'fulfilled')) throw new Error('adsb.lol unreachable');
   const by = new Map(); let now = Date.now();
@@ -41,17 +41,17 @@ async function air(res) {
 
 // [symbol, name, short, place, lat, lon] (no place: shown in the list only)
 const IDX = [
-  ['^GSPC', 'S&P 500', 'S&P 500', 'Nova Iorque', 40.707, -74.011], ['^IXIC', 'Nasdaq Composite', 'NASDAQ', 'Nova Iorque', 40.757, -73.986],
-  ['^GSPTSE', 'S&P/TSX', 'TSX', 'Toronto', 43.648, -79.381], ['^MXX', 'IPC México', 'IPC', 'Cidade do México', 19.433, -99.133],
-  ['^BVSP', 'Ibovespa', 'IBOVESPA', 'São Paulo', -23.547, -46.634], ['^FTSE', 'FTSE 100', 'FTSE 100', 'Londres', 51.515, -0.098],
+  ['^GSPC', 'S&P 500', 'S&P 500', 'New York', 40.707, -74.011], ['^IXIC', 'Nasdaq Composite', 'NASDAQ', 'New York', 40.757, -73.986],
+  ['^GSPTSE', 'S&P/TSX', 'TSX', 'Toronto', 43.648, -79.381], ['^MXX', 'IPC Mexico', 'IPC', 'Mexico City', 19.433, -99.133],
+  ['^BVSP', 'Ibovespa', 'IBOVESPA', 'São Paulo', -23.547, -46.634], ['^FTSE', 'FTSE 100', 'FTSE 100', 'London', 51.515, -0.098],
   ['^GDAXI', 'DAX', 'DAX', 'Frankfurt', 50.111, 8.682], ['^FCHI', 'CAC 40', 'CAC 40', 'Paris', 48.869, 2.341],
-  ['PSI20.LS', 'PSI', 'PSI', 'Lisboa', 38.711, -9.137], ['^IBEX', 'IBEX 35', 'IBEX', 'Madrid', 40.418, -3.704],
-  ['FTSEMIB.MI', 'FTSE MIB', 'MIB', 'Milão', 45.464, 9.19], ['^SSMI', 'SMI', 'SMI', 'Zurique', 47.377, 8.54],
-  ['^TA125.TA', 'TA-125', 'TA-125', 'Telavive', 32.08, 34.78], ['^BSESN', 'BSE Sensex', 'SENSEX', 'Bombaim', 18.93, 72.833],
-  ['000001.SS', 'SSE Composite', 'SSE', 'Xangai', 31.23, 121.474], ['^HSI', 'Hang Seng', 'HANG SENG', 'Hong Kong', 22.283, 114.158],
-  ['^N225', 'Nikkei 225', 'NIKKEI', 'Tóquio', 35.682, 139.774], ['^KS11', 'KOSPI', 'KOSPI', 'Seul', 37.567, 126.978],
-  ['^STI', 'Straits Times', 'STI', 'Singapura', 1.283, 103.851], ['^AXJO', 'S&P/ASX 200', 'ASX 200', 'Sydney', -33.865, 151.209],
-  ['BZ=F', 'Brent (barril)', 'BRENT'], ['GC=F', 'Ouro (onça)', 'OURO'], ['EURUSD=X', 'EUR/USD', 'EUR/USD'], ['BTC-USD', 'Bitcoin (USD)', 'BTC'],
+  ['PSI20.LS', 'PSI', 'PSI', 'Lisbon', 38.711, -9.137], ['^IBEX', 'IBEX 35', 'IBEX', 'Madrid', 40.418, -3.704],
+  ['FTSEMIB.MI', 'FTSE MIB', 'MIB', 'Milan', 45.464, 9.19], ['^SSMI', 'SMI', 'SMI', 'Zurich', 47.377, 8.54],
+  ['^TA125.TA', 'TA-125', 'TA-125', 'Tel Aviv', 32.08, 34.78], ['^BSESN', 'BSE Sensex', 'SENSEX', 'Mumbai', 18.93, 72.833],
+  ['000001.SS', 'SSE Composite', 'SSE', 'Shanghai', 31.23, 121.474], ['^HSI', 'Hang Seng', 'HANG SENG', 'Hong Kong', 22.283, 114.158],
+  ['^N225', 'Nikkei 225', 'NIKKEI', 'Tokyo', 35.682, 139.774], ['^KS11', 'KOSPI', 'KOSPI', 'Seoul', 37.567, 126.978],
+  ['^STI', 'Straits Times', 'STI', 'Singapore', 1.283, 103.851], ['^AXJO', 'S&P/ASX 200', 'ASX 200', 'Sydney', -33.865, 151.209],
+  ['BZ=F', 'Brent (barrel)', 'BRENT'], ['GC=F', 'Gold (oz)', 'GOLD'], ['EURUSD=X', 'EUR/USD', 'EUR/USD'], ['BTC-USD', 'Bitcoin (USD)', 'BTC'],
 ];
 async function markets(res) {
   const chunks = [IDX.slice(0, 12), IDX.slice(12)];

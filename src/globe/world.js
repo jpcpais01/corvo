@@ -14,7 +14,7 @@
 // ANALYSIS (panel "Análise global"): every signal is dropped into 5° cells; a cell where ≥ 2 independent sources agree is a
 // "convergence" (amber), ≥ 3 is red. The SITREP sentences are built from the same numbers, each one a link to its place.
 import * as THREE from 'three';
-import { $t } from '../i18n/index.js';
+import { $t, localNames } from '../i18n/index.js';
 
 const D2R = Math.PI / 180;
 const CREAM = [0.957, 0.957, 0.922], AMB = [0.91, 0.663, 0.227], RED = [0.898, 0.282, 0.302], CABLE = [0.45, 0.56, 0.64];
@@ -91,7 +91,7 @@ export function createWorld({ frame, group, invalidate, esc, fmt, ago }) {
   firePts.name = 'w-fires'; firePts.frustumCulled = false; firePts.renderOrder = 6; firePts.visible = false; group.add(firePts);
 
   // ─── fetch + state ───
-  const getJ = async (u) => { const r = await fetch(u); const j = await r.json().catch(() => ({ error: `HTTP ${r.status}` })); if (!r.ok || j.error) throw new Error(j.error || `HTTP ${r.status}`); return j; };
+  const getJ = async (u) => { const r = await fetch(u); const j = await r.json().catch(() => ({ error: `HTTP ${r.status}` })); if (!r.ok || j.error) throw new Error(j.error || `HTTP ${r.status}`); return localNames(j); };
   const st = (k, s) => host?.setState(k, s);
   function poll(k, url, done, every) {
     return [async () => {
@@ -105,7 +105,7 @@ export function createWorld({ frame, group, invalidate, esc, fmt, ago }) {
     poll('choke', '/api/globe?k=choke', (j) => ({ n: j.p.filter((p) => Math.abs(p.z ?? 0) >= 2).length, note: $t`data to ${j.last}`, t: Date.parse(j.last + 'T23:59:59Z') / 1000 }), 3600000),
     poll('mil', '/api/globe?k=milpat', (j) => { buildMil(); return { n: j.total, note: $t`${j.a.filter((a) => a.orbit?.orbit).length} in orbit` }; }, 240000),
     poll('hazards', '/api/globe?k=hazards', (j) => ({ n: j.eq.length + j.gd.length, note: j.kp ? `Kp ${j.kp.now}` : '' }), 600000),
-    poll('conflict', '/api/globe?k=conflict', (j) => { buildConflict(); return { n: j.cells.length, note: `${j.files[0]}+${j.files[1]} ficheiros` }; }, 1800000),
+    poll('conflict', '/api/globe?k=conflict', (j) => { buildConflict(); return { n: j.cells.length, note: $t`${j.files[0]}+${j.files[1]} files` }; }, 1800000),
     poll('fires', '/api/globe?k=fires', (j) => { buildFires(); return { n: j.detections, note: j.sats.join(' + ') }; }, 1800000),
     poll('net', '/api/globe?k=outages', (j) => ({ n: j.o.filter((o) => o.country > 0 && o.srcs.some((x) => x === 'bgp' || x === 'ping-slash24')).length, note: $t`${j.o.length} countries with affected networks` }), 600000),
     poll('cables', '/api/globe?k=cables', (j) => { buildCables(); return { n: j.n, t: 0 }; }, 86400000),

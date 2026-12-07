@@ -94,12 +94,12 @@ export async function jam(res) {
 
 // ─── chokepoints (IMF PortWatch) ───
 const CHOKE = {   // portid → [lat, lon, short]
-  chokepoint1: [30.6, 32.35, 'SUEZ'], chokepoint2: [9.1, -79.7, 'PANAMÁ'], chokepoint3: [41.1, 29.05, 'BÓSFORO'], chokepoint4: [12.6, 43.4, 'BAB-EL-MANDEB'],
-  chokepoint5: [2.5, 101.4, 'MALACA'], chokepoint6: [26.55, 56.45, 'ORMUZ'], chokepoint7: [-34.6, 18.6, 'CABO DA BOA ESPERANÇA'], chokepoint8: [35.95, -5.55, 'GIBRALTAR'],
-  chokepoint9: [51.0, 1.45, 'DOVER'], chokepoint10: [55.95, 12.7, 'ØRESUND'], chokepoint11: [24.4, 119.6, 'TAIWAN'], chokepoint12: [34.4, 129.4, 'COREIA'],
+  chokepoint1: [30.6, 32.35, 'SUEZ'], chokepoint2: [9.1, -79.7, 'PANAMA'], chokepoint3: [41.1, 29.05, 'BOSPORUS'], chokepoint4: [12.6, 43.4, 'BAB-EL-MANDEB'],
+  chokepoint5: [2.5, 101.4, 'MALACCA'], chokepoint6: [26.55, 56.45, 'HORMUZ'], chokepoint7: [-34.6, 18.6, 'CAPE OF GOOD HOPE'], chokepoint8: [35.95, -5.55, 'GIBRALTAR'],
+  chokepoint9: [51.0, 1.45, 'DOVER'], chokepoint10: [55.95, 12.7, 'ØRESUND'], chokepoint11: [24.4, 119.6, 'TAIWAN'], chokepoint12: [34.4, 129.4, 'KOREA'],
   chokepoint13: [41.55, 140.6, 'TSUGARU'], chokepoint14: [20.4, 121.3, 'LUZON'], chokepoint15: [-8.75, 115.75, 'LOMBOK'], chokepoint16: [-8.4, 125.1, 'OMBAI'],
   chokepoint17: [38.3, 121.1, 'BOHAI'], chokepoint18: [-10.4, 142.3, 'TORRES'], chokepoint19: [-6.0, 105.8, 'SUNDA'], chokepoint20: [-2.5, 118.2, 'MAKASSAR'],
-  chokepoint21: [-53.4, -70.6, 'MAGALHÃES'], chokepoint22: [21.6, -85.8, 'IUCATÃ'], chokepoint23: [19.9, -73.8, 'BARLAVENTO'], chokepoint24: [18.3, -67.9, 'MONA'],
+  chokepoint21: [-53.4, -70.6, 'MAGELLAN'], chokepoint22: [21.6, -85.8, 'YUCATÁN'], chokepoint23: [19.9, -73.8, 'WINDWARD'], chokepoint24: [18.3, -67.9, 'MONA'],
   chokepoint25: [7.8, 117.0, 'BALABAC'], chokepoint26: [65.9, -169.0, 'BERING'], chokepoint27: [12.5, 120.6, 'MINDORO'], chokepoint28: [45.3, 36.55, 'KERCH'],
 };
 const PW = 'https://services9.arcgis.com/weJ1QsnbMYJlCHdG/arcgis/rest/services/Daily_Chokepoints_Data/FeatureServer/0/query';
@@ -201,7 +201,7 @@ async function countries() {
   const m = new Map();
   for (const f of j.features) {
     const p = f.properties, iso = p.ISO_A2_EH && p.ISO_A2_EH !== '-99' ? p.ISO_A2_EH : p.ISO_A2;
-    const v = { iso, name: p.NAME_PT || p.NAME, en: p.NAME, lat: p.LABEL_Y, lon: p.LABEL_X, fips: p.FIPS_10 };
+    const v = { iso, name: p.NAME, pt: p.NAME_PT || p.NAME, lat: p.LABEL_Y, lon: p.LABEL_X, fips: p.FIPS_10 };
     if (iso && iso !== '-99') m.set(iso, v);
     if (p.FIPS_10 && p.FIPS_10 !== '-99') m.set('F:' + p.FIPS_10, v);
   }
@@ -218,7 +218,7 @@ export async function outages(res) {
     let iso = null;
     if (kind === 'country') iso = id; else if (kind === 'geoasn') iso = id.split('-').pop(); else continue;
     const c = C.get(iso); if (!c) continue;
-    let o = by.get(iso); if (!o) by.set(iso, (o = { iso, name: c.name, lat: r1(c.lat, 2), lon: r1(c.lon, 2), country: 0, srcs: new Set(), asns: [], start: Infinity, end: 0 }));
+    let o = by.get(iso); if (!o) by.set(iso, (o = { iso, name: c.name, pt: c.pt, lat: r1(c.lat, 2), lon: r1(c.lon, 2), country: 0, srcs: new Set(), asns: [], start: Infinity, end: 0 }));
     const end = e.start + e.duration;
     o.start = Math.min(o.start, e.start); o.end = Math.max(o.end, end);
     if (kind === 'country') { o.country = Math.max(o.country, e.score); o.srcs.add(e.datasource); }
@@ -279,7 +279,7 @@ export async function conflict(res) {
   };
   const countriesOut = [...cty.values()].map((a) => {
     const ci = C.get('F:' + a.cc);
-    return { cc: a.cc, name: ci?.name || a.name, lat: ci ? r1(ci.lat, 2) : null, lon: ci ? r1(ci.lon, 2) : null,
+    return { cc: a.cc, name: ci?.name || a.name, pt: ci?.pt, lat: ci ? r1(ci.lat, 2) : null, lon: ci ? r1(ci.lon, 2) : null,
       conflict: stat(a.r[0], a.b[0]), protest: stat(a.r[1], a.b[1]), tone: a.r[0] + a.r[1] ? r1(a.tone / (a.r[0] + a.r[1]), 1) : 0, urls: a.urls };
   }).filter((a) => a.conflict.now + a.protest.now >= 8).sort((a, b) => b.conflict.now - a.conflict.now).slice(0, 120);
   const cells = [...cell.values()].filter((e) => e.n >= 2).map((e) => ({ lat: r1(e.la / e.n, 2), lon: r1(e.lo / e.n, 2), place: e.place, c: stat(e.r[0], e.b[0]), p: stat(e.r[1], e.b[1]) }))
