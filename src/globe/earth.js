@@ -172,7 +172,7 @@ void main() {
   if (uTac > .5) {
     // TÁTICA: the Earth as the city's tactical plate (src/sky.js corvoPlate) continued to the whole planet: an ink chart under
     // a fixed drafting light from the north-west (the same at noon and at night), relief as hillshade, the sea as a nautical
-    // chart (deeper is darker, isobaths every 1000 m and at the 200 m shelf), the shoreline as one line, clouds a faint veil.
+    // chart (deeper is darker), the shoreline as one line, clouds a faint veil.
     // The day/night line stays as information from orbit only; near the city the plate is time-free, like the city.
     vec3 Ld = normalize(east * -.46 + north * .49 + up * .74);
     vec3 nl = normalize(east * nt.x + north * nt.y + up * max(nt.z, .05));
@@ -180,11 +180,8 @@ void main() {
     vec3 pl = mix(vec3(.0040, .0056, .0080), vec3(.0116, .0168, .0225), smoothstep(.02, .3, aL));   // #0D1115 → #1C232A by the ground's value
     pl = mix(pl, vec3(.0065, .0137, .0091), green * .8);                                             // vegetation recedes (#132019)
     pl *= .62 + .62 * lam;
-    float dep = nm.r * nm.r * 8000., fwD = fwidth(dep) + 1e-3;
+    float dep = nm.r * nm.r * 8000.;   // (no isobath lines: João removed height/depth lines from TÁT, Dec 7)
     vec3 sea0 = mix(vec3(.0052, .0123, .0185), vec3(.0018, .0037, .0049), smoothstep(0., 4500., dep));   // #0F1D26 → #060B0F
-    float iso = (1. - smoothstep(.5 * fwD, 1.4 * fwD, abs(fract(dep / 1000. + .5) - .5) * 1000.)) * step(400., dep)
-              + (1. - smoothstep(.5 * fwD, 1.4 * fwD, abs(dep - 200.))) * .8;
-    sea0 = mix(sea0, vec3(.042, .082, .115), clamp(iso, 0., 1.) * .5 * (1. - smoothstep(60., 400., fwD)));
     pl = mix(pl, sea0, sea * (1. - uCap));
     pl = mix(pl, vec3(.020, .025, .030), uCap);        // the ice caps: a step above the land
     pl = mix(pl, vec3(.030, .038, .046), ca * .55);    // clouds: a faint veil (weather stays readable, the chart stays dark)
