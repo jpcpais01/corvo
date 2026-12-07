@@ -1866,4 +1866,14 @@ export default {
   "⚠ above target ({0}). Estimate from the road network, not dispatch data.": "⚠ acima da meta ({0}). Estimativa por rede viária, não dados de despacho.",
   "⚠ loitering for {0} in a small area, far from quays and marinas, without declaring anchorage": "⚠ a pairar há {0} numa área pequena, longe de cais e marinas, sem declarar fundeio",
   "⚠ unusual AIS silence: {0} (was doing {1} knots; longer than 99.5% of this feed's normal gaps)": "⚠ silêncio AIS invulgar: {0} (seguia a {1} nós; mais longo que 99,5% das pausas normais deste feed)",
+  // mobile console: the "more" sheet (src/corvo/shell.js)
+  "More controls": "Mais controlos",
+  "Controls": "Controlos",
+  "CONSOLE": "CONSOLA",
+  "Modes": "Modos",
+  "View": "Vista",
+  "Timeline": "Linha do tempo",
+  "Sources": "Fontes",
+  "Alert sound": "Som de alerta",
+  "Language": "Idioma"
 };

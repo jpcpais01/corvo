@@ -42,6 +42,9 @@ const CARDS = '.live-card, .lm-card, .map-card, .st-card, .ev-card, .cam-card, .
 export function createShell() {
   const root = document.documentElement;
   const phone = matchMedia('(max-width: 640px)');
+  // compact: a phone either way up (landscape is wide but short). The top bar keeps brand · state · clock · analyst · search;
+  // every other control moves into the "more" sheet (below), so no desktop control is ever without a route on a phone.
+  const compact = matchMedia('(max-width: 640px), (max-height: 520px) and (max-width: 1100px)');
   const top = document.createElement('header'); top.className = 'cx-top';
   top.innerHTML = $t`
     <div class="cx-brand"><span class="cx-markcell">${logo('cx-mark')}</span><b class="cx-word" data-slot="wordmark">CORVO</b></div>
@@ -67,7 +70,19 @@ export function createShell() {
   const edge = document.createElement('div'); edge.className = 'cx-edge'; edge.setAttribute('aria-hidden', 'true');
   const toasts = document.createElement('div'); toasts.className = 'cx-toasts';
   const legends = document.createElement('div'); legends.className = 'cx-legends';
-  document.body.append(frame, edge, top, rail, ws, bot, legends, toasts);
+  const moreB = document.createElement('button'); moreB.type = 'button'; moreB.className = 'cx-ic cx-more-b';
+  moreB.setAttribute('aria-label', $t('More controls')); moreB.title = $t('More controls'); moreB.setAttribute('aria-expanded', 'false'); moreB.innerHTML = svg(I.more);
+  top.appendChild(moreB);
+  const more = document.createElement('aside'); more.className = 'cx-more'; more.hidden = true; more.setAttribute('aria-label', $t('Controls'));
+  const mrow = (k, label, inner = '') => `<div class="cxm" data-m="${k}"><span class="k">${label}</span><div class="v">${inner}</div></div>`;
+  more.innerHTML = `<i class="cx-grab" aria-hidden="true"></i><header><span class="cx-cap">${$t('CONSOLE')}</span><h2>${$t('Controls')}</h2><button type="button" class="cx-ic x" aria-label="${$t('Close')}">${svg(I.close)}</button></header>
+    <div class="cx-more-body">${mrow('modes', $t('Modes'))}${mrow('vista', $t('View'))}${mrow('env', $t('Environment'))}${mrow('time', $t('Time'), `<button type="button" class="cx-btn">${$t('Timeline')}</button>`)}${mrow('feeds', $t('Sources'))}${mrow('mute', $t('Alert sound'))}${mrow('lang', $t('Language'))}${mrow('pos', $t('Position'))}</div>`;
+  const setMore = (o) => {
+    if (o === !more.hidden) return;
+    more.hidden = !o; moreB.setAttribute('aria-expanded', String(o)); root.classList.toggle('cx-moreopen', o);
+    if (o) { root.classList.remove('cx-timeopen'); dispatchEvent(new CustomEvent('corvo:more')); }
+  };
+  document.body.append(frame, edge, top, rail, ws, bot, legends, toasts, more);
   root.classList.add('cx');
 
   const slots = { env: top.querySelector('.cx-envslot'), time: bot.querySelector('.cx-timeslot') };
@@ -98,6 +113,7 @@ export function createShell() {
     const head = ws.querySelector('header'), body = ws.querySelector('.cx-ws-body');
     function open(id, opts = {}) {
       const s = STAGES.find((x) => x.id === id); if (!s) return;
+      setMore(false);
       if (current === id && opts.toggle) return close();
       current = id; ws.hidden = false; ws.dataset.s = id;
       head.querySelector('.cx-cap').textContent = `${s.n} · ${s.label.toUpperCase()}`;
@@ -119,7 +135,7 @@ export function createShell() {
     { let y0 = null; const g = ws.querySelector('.cx-grab');
       g.addEventListener('pointerdown', (e) => { y0 = e.clientY; });
       addEventListener('pointerup', (e) => { if (y0 != null && e.clientY - y0 > 40) close(); y0 = null; }); }
-    canvas.addEventListener('pointerdown', () => { if (phone.matches && current) close(); root.classList.remove('cx-timeopen'); });
+    canvas.addEventListener('pointerdown', () => { if (phone.matches && current) close(); root.classList.remove('cx-timeopen'); setMore(false); });
 
     // ── top bar ──
     const threat = top.querySelector('.cx-threat');
@@ -144,7 +160,7 @@ export function createShell() {
     // the analyst docks on the right: cards and the right edge make room for it
     const alfRoot = document.querySelector('.alf');
     if (alfRoot) {
-      const sync = () => { const o = alfRoot.classList.contains('open'); root.classList.toggle('cx-alfopen', o); ask.setAttribute('aria-pressed', String(o)); if (o && phone.matches) close(); };
+      const sync = () => { const o = alfRoot.classList.contains('open'); root.classList.toggle('cx-alfopen', o); ask.setAttribute('aria-pressed', String(o)); if (o && phone.matches) close(); if (o && compact.matches) setMore(false); };
       new MutationObserver(sync).observe(alfRoot, { attributes: true, attributeFilter: ['class'] }); sync();
     }
 
@@ -200,11 +216,12 @@ export function createShell() {
         <div class="acts"><button type="button" class="go">${svg(I.dossier)}Investigate</button><button type="button" class="ack">${svg(I.check)}Seen</button></div>`;
       t.querySelector('.go').onclick = () => { dossier.openAlert(a); t.remove(); };
       t.querySelector('.ack').onclick = () => { alerts.ack(a.id); t.remove(); };
+      t.querySelector('.hd').onclick = () => { if (phone.matches && root.matches('.cx-wsopen, .cx-moreopen')) { dossier.openAlert(a); t.remove(); } };   // folded strip (shell.css)
       toasts.prepend(t); while (toasts.children.length > 3) toasts.lastChild.remove();
     }
 
     // ── modes (photo, drive, …) on the rail ──
-    const modes = rail.querySelector('.cx-modes');
+    const modes = document.querySelector('.cx-modes');
     function paintModes() {
       for (const a of listActions()) {
         if (a.id === 'vista') continue;   // the look has its own switch in the top bar
@@ -320,14 +337,38 @@ export function createShell() {
       if (/^[1-5]$/.test(k)) { open(STAGES[+k - 1].id, { toggle: true }); e.preventDefault(); }
       else if (k === 'v') view.toggle();
       else if (k === '/') { e.preventDefault(); open('watch', { focus: 'search' }); }
+      else if (k === 'escape' && !more.hidden) setMore(false);
       else if (k === 'escape' && current) close();
     });
     addEventListener('keydown', (e) => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); palette.open(); } });
 
+    // ── compact screens: the "more" sheet holds the controls the top bar, rail and time bar drop ──
+    // The SAME elements move in (handlers, state and the layers' own hooks travel with them) and move back when the screen
+    // grows, so a control added on the desktop shows up here without any phone code.
+    const MOVES = [['vista', top.querySelector('.cx-vista:not(.cx-lang)')], ['lang', top.querySelector('.cx-lang')], ['mute', top.querySelector('.cx-mute')],
+      ['env', slots.env], ['feeds', top.querySelector('.cx-feeds')], ['modes', modes], ['pos', bot.querySelector('.cx-pos')]]
+      .filter(([, el]) => el).map(([k, el]) => ({ el, mark: el.parentNode.insertBefore(document.createComment(k), el), slot: more.querySelector(`[data-m="${k}"] .v`) }));
+    function relocate() {
+      const c = compact.matches;
+      for (const m of MOVES) { if (c && m.el.parentNode !== m.slot) m.slot.appendChild(m.el); else if (!c && m.el.parentNode === m.slot) m.mark.after(m.el); }
+      root.classList.toggle('cx-compact', c);
+      if (!c) setMore(false);
+    }
+    compact.addEventListener('change', relocate); relocate();
+    addEventListener('corvo:more', () => { if (phone.matches) close(); if (alf?.isOpen) alf.close(); });
+    moreB.onclick = () => setMore(more.hidden);
+    more.querySelector('.x').onclick = () => setMore(false);
+    more.querySelector('[data-m="time"] button').onclick = () => { setMore(false); root.classList.add('cx-timeopen'); };
+    // a mode (globe, photo…) takes the screen: the sheet steps aside
+    more.addEventListener('click', (e) => { if (e.target.closest('.cx-mode')) setMore(false); });
+    { let y0 = null; const g = more.querySelector('.cx-grab');
+      g.addEventListener('pointerdown', (e) => { y0 = e.clientY; });
+      addEventListener('pointerup', (e) => { if (y0 != null && e.clientY - y0 > 40) setMore(false); y0 = null; }); }
+
     paintModes(); paintLegends(); paintThreat(); paintRail();
     // desktop opens on the last stage used (Vigiar the first time); phones start on the map
     const last = read('corvo.stage');
-    if (!phone.matches) { if (last !== '') open(last || 'watch'); }
+    if (!compact.matches) { if (last !== '') open(last || 'watch'); }
     window.__ops = { poll: alerts.poll, get alerts() { return alerts.list; }, get level() { return alerts.level; }, openPalette: () => palette.open(), openList: () => open('alerts'), strike: (a) => (a ? strike(a) : alerts.test()), view, open, close, dossier, engine: alerts,
       minimise: (sel, on = true) => { const p = document.querySelector(sel); if (p) setMin(p, on); }, resetPanels: () => drag.reset() };
     return ctx;

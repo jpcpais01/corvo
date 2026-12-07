@@ -27,4 +27,5 @@ export const I = {
   layers: '<path d="M12 3.5 21 8l-9 4.5L3 8z"/><path d="m3.5 12 8.5 4.3 8.5-4.3"/><path d="m3.5 16 8.5 4.3 8.5-4.3"/>',
   info: '<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 7.6v.3"/>',
   chev: '<path d="m9 6 6 6-6 6"/>',
+  more: '<path d="M3.5 7.5h9M17.5 7.5h3M3.5 16.5h3M11.5 16.5h9"/><path d="M15 5.2v4.6M9 14.2v4.6"/>',
 };

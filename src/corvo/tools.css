@@ -82,6 +82,14 @@ html body .reach-ui { z-index: 6; }
   html body .inf-sim { left: 8px !important; right: 8px !important; width: auto !important; top: auto !important; bottom: calc(var(--cx-tabs) + var(--safe-b) + 8px) !important; max-height: 60dvh !important; }
   html body .dp-replay { left: 50% !important; width: calc(100vw - 16px) !important; bottom: calc(var(--cx-tabs) + var(--safe-b) + 54px) !important; }
   html body .smt-panel { left: 0 !important; right: 0 !important; top: auto !important; bottom: calc(var(--cx-tabs) + var(--safe-b) + var(--cx-minh, 0px)) !important; width: 100% !important; height: calc(72dvh - var(--cx-minh, 0px)) !important; }
+  /* the header in two rows: title + buttons, then the segments full width (one word a line before, the segments cut off) */
+  html body .smt-panel > header { flex-wrap: wrap !important; row-gap: 8px !important; gap: 8px !important; padding: 10px 8px 10px 14px !important; }
+  html body .smt-panel > header .smt-tag { display: none; }
+  html body .smt-panel > header b { flex: 1 1 0; min-width: 0; font-size: 12.5px !important; letter-spacing: 0.1em !important; line-height: 1.3 !important; }
+  html body .smt-panel > header > span:empty { display: none; }
+  html body .smt-panel > header .smt-seg { order: 5; flex: 1 0 100%; margin: 0 6px 0 0 !important; overflow-x: auto; scrollbar-width: none; }
+  html body .smt-panel > header .smt-seg button { flex: 1 0 auto; padding: 8px 10px !important; }
+  html body .smt-panel.cx-min > header .smt-seg { display: none; }
 }
 
 /* ═════════ legends: small plaques, bottom left of the map ═════════ */

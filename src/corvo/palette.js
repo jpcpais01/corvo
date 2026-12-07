@@ -6,6 +6,7 @@ import { logo } from './raven.js';
 import { kindCode } from './alerts.js';
 import { esc, fold } from './geo.js';
 import { $t } from '../i18n/index.js';
+import { svg, I } from './icons.js';
 
 export function createPalette(ctx) {
   let pal = null, places = null;
@@ -21,6 +22,9 @@ export function createPalette(ctx) {
     const inp = pal.querySelector('input'), res = pal.querySelector('.res');
     let items = [], sel = 0, seq = 0;
     const close = () => { pal?.remove(); pal = null; };
+    // touch screens have no Esc: a close button takes the key's place (shown on compact screens, shell.css)
+    const xb = document.createElement('button'); xb.type = 'button'; xb.className = 'cx-ic cx-pal-x'; xb.setAttribute('aria-label', $t('Close')); xb.innerHTML = svg(I.close);
+    xb.onclick = close; pal.querySelector('.in').appendChild(xb);
     async function search() {
       const my = ++seq, raw = inp.value.trim(), q = fold(raw), m = (s) => !q || fold(s).includes(q);
       const S = q ? STG.filter(([, , l]) => m(l)).map(([id, n, l]) => ({ g: $t('STAGES'), k: n, t: l, run: () => ctx.open(id) })) : [];

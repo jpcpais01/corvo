@@ -122,14 +122,14 @@
 
 /* ── phones: the panel is a bottom sheet that folds to its title ── */
 @media (max-width: 640px) {
-  .gx-panel { top: auto; left: 0; right: 0; width: auto; bottom: calc(var(--cx-bot, 40px) + var(--safe-b, 0px)); max-height: 52dvh; border-right: 0; border-top: 1px solid var(--line-2); }
+  .gx-panel { top: auto; left: 0; right: 0; width: auto; bottom: calc(var(--cx-tabs, 60px) + var(--safe-b, 0px)); max-height: 52dvh; border-right: 0; border-top: 1px solid var(--line-2); }
   .gx-panel header { padding: 10px 16px; }
   .gx-panel h2 { font-size: 16px; margin: 4px 0 0; }
   .gx-panel header p { display: none; }
   .gx-fold { display: block; }
   .gx-panel.folded .gx-body, .gx-panel.folded footer .gx-src { display: none; }
   .gx-panel footer { padding: 8px 16px 10px; }
-  .gx-card { top: auto; bottom: calc(var(--cx-bot, 40px) + var(--safe-b, 0px) + 120px); right: 8px; left: 8px; width: auto; max-height: 46dvh; }
+  .gx-card { top: auto; bottom: calc(var(--cx-tabs, 60px) + var(--safe-b, 0px) + 120px); right: 8px; left: 8px; width: auto; max-height: 46dvh; }
   .gx-read { bottom: auto; top: calc(var(--cx-top, 46px) + var(--safe-t, 0px) + 8px); }
   .gx-news span { display: none; }
 }
@@ -207,3 +207,6 @@
 .gw-roles span { font: 500 8.5px/1.2 var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
 .gw-empty { margin: 4px 0 8px; color: var(--faint); font-size: 11.5px; line-height: 1.45; }
 @media (max-width: 640px) { :root.cx-globe .gx-stages { display: flex; flex: 1; } .gx-stage { flex: 1; height: auto; border-bottom: 0; } }
+
+/* the panel and the card sit above the place labels (the labels layer comes later in the HUD and painted over the panel's text) */
+.gx-panel, .gx-card { z-index: 1; }
