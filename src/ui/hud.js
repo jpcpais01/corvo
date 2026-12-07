@@ -227,7 +227,7 @@ export function initHud({ onTime, onWeather = () => {}, mount = {} }) {
     line.title = words;
     // the expanded card
     const rows = [];
-    const when = P ? 'escolhido abaixo' : useNow ? 'agora' : hour > L.h ? `previsão às ${hhmm(Math.round(hour))}` : `às ${hhmm(Math.round(hour))}`;
+    const when = P ? 'escolhido abaixo' : useNow ? 'agora' : hour > L.h ? `previsão · hora simulada ${hhmm(Math.round(hour))}` : `hora simulada ${hhmm(Math.round(hour))}`;
     rows.push(`<p class="cond"><b>${words}</b><span>${when}</span></p>`);
     if (useNow && c.apparent_temperature != null) rows.push(`<p><span>Sensação</span><b>${Math.round(c.apparent_temperature)}°</b></p>`);
     const wind = useNow ? c.wind_speed_10m : x.wind;

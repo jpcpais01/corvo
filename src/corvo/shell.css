@@ -67,12 +67,15 @@
 :root.cx-sim .cx-clock::before { content: 'SIM'; color: var(--bg); background: var(--amb); font-weight: 700; font-size: 8.5px; letter-spacing: 0.16em; padding: 4px 5px; }
 .cx-envslot { padding: 0 !important; position: relative; }
 .cx-envbox { height: 100%; }
-.cx-env { height: 100%; display: flex; align-items: center; gap: 12px; padding: 0 16px !important; }
+.cx-env { height: 100%; display: flex; align-items: center; gap: 12px; padding: 0 16px !important; border: 0 !important; border-radius: 0 !important; background: none !important;
+  box-shadow: none !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
 .cx-env:hover, .cx-env[aria-expanded='true'] { background: var(--hover) !important; color: var(--ink) !important; }
 .cx-env .hud-day { color: var(--muted); letter-spacing: 0.14em; }
 .cx-env .hud-wx { display: flex; align-items: center; gap: 6px; }
-.cx-env .hud-wx svg { width: 17px; height: 17px; fill: none; stroke: var(--ink); stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
-.cx-env .hud-wx svg :is(.sun, .moon) { fill: none; stroke: var(--ink); } .cx-env .hud-wx svg .drop { stroke: var(--ink); } .cx-env .hud-wx svg .bolt { stroke: var(--amb); }
+.cx-env .hud-wx svg { width: 18px; height: 18px; margin: 0 !important; overflow: hidden !important; flex: none; fill: none; stroke: var(--ink); stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+.cx-env .hud-wx svg :is(.sun, .moon, .ray, .cloud) { fill: none; stroke: var(--ink); stroke-width: 1.4; } .cx-env .hud-wx svg .cloud { fill: var(--panel); }
+.cx-env .hud-wx svg .sun { transform: none !important; position: static; }   /* the page-wide .sun (time bar) translateX(-50%) was pushing the sun disc out of its rays */
+.cx-env .hud-wx svg .drop { stroke: var(--ink); } .cx-env .hud-wx svg .bolt { stroke: var(--amb); }
 .cx-env .hud-temp { color: var(--hi); font: 500 13px/1 var(--mono); letter-spacing: 0; }
 .cx-pop { position: absolute; top: calc(100% + 1px); right: 0; width: 280px; padding: 16px 18px !important; z-index: 13; animation: cx-rise 0.14s ease-out; font: 400 12px/1.4 var(--sans); letter-spacing: 0; white-space: normal; }
 .cx-pop .cx-cap { margin-bottom: 12px; }
