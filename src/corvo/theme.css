@@ -41,9 +41,14 @@ kbd { font: 500 9.5px/1 var(--mono); color: var(--muted); border: 1px solid var(
 #loading { background: var(--bg); color: var(--faint); font: 500 9.5px/1.4 var(--mono); letter-spacing: 0.34em; text-transform: uppercase; pointer-events: auto; gap: 0; }
 #loading.done { pointer-events: none; }
 #loading .cv-logo, #loading .raven { width: 132px; height: 136px; color: var(--hi); margin-bottom: 26px; }
-/* the animated entrance: a 1024 frame, the figure spans 102–922 × 91–933 in it, so it is drawn 165 px and shifted to sit where the 132×136 still logo sits */
-#loading .cv-intro { position: relative; display: block; }
-#loading .cv-intro svg { position: absolute; left: -16.5px; top: -14.6px; width: 165px; height: 165px; overflow: visible; }
+/* the loading loop: a 1024 frame video, the figure spans 102–922 × 91–933 in it, so it is drawn 165 px and shifted to sit where the
+   132×136 still logo sits. The still logo shows only if the video cannot play (or reduced motion). */
+#loading { z-index: 1000; will-change: opacity; }
+#loading .cv-loop { position: relative; display: block; }
+#loading .cv-loop img { display: none; width: 100%; height: 100%; }
+#loading .cv-loop video { position: absolute; left: -16.5px; top: -14.6px; width: 165px; height: 165px; display: block; background: var(--bg); }
+#loading.cv-still .cv-loop img { display: block; } #loading.cv-still .cv-loop video { display: none; }
+#loading.done { transition: opacity 0.9s ease; }
 #loading .cv-title { font: 600 26px/1 var(--serif); letter-spacing: 0.42em; color: var(--hi); margin: 0 0 22px 0.42em; }
 #loading .bar { width: 200px; height: 2px; background: var(--stone); border-radius: 0; margin-bottom: 14px; }
 #loading i { background: var(--hi); box-shadow: none; border-radius: 0; }

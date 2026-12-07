@@ -36,6 +36,7 @@ import { beaconUniforms } from './live/beacons.js';
 import './corvo/theme.css';
 import { createShell } from './corvo/shell.js';
 import { view } from './corvo/view.js';
+import { settle, reveal } from './corvo/boot.js';
 import { initDeep } from './intel/deep/index.js';
 import { deriveVaryings } from './perf/derive.js';
 import { createFaceTable, FACETAB } from './perf/facetab.js';
@@ -1476,8 +1477,9 @@ try {
     const hit = new THREE.Raycaster(controls.target.clone().setY(2000), new THREE.Vector3(0, -1, 0)).intersectObjects(terrain)[0];
     if (hit) { const dy = hit.point.y + (cam[5] || 0) - controls.target.y; controls.target.y += dy; camera.position.y += dy; }
   }
-  if (window.__cvIntro) await window.__cvIntro;   // let the logo entrance finish (index.html, ?intro=1)
-  document.getElementById('loading').classList.add('done');
+  // keep the curtain down until the city is calm, then fade at a calm point of the logo loop (src/corvo/boot.js)
+  window.__ready = true;   // the city is in (tests and ?bench key on this); the curtain may stay down a little longer
+  window.__settle = BENCH ? { bench: true } : await settle({ pending }); reveal();
 } catch (err) {
   console.error(err);
   document.querySelector('#loading span').textContent = 'Lisboa não carregou. Recarregue a página.';

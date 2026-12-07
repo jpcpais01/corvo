@@ -27,18 +27,17 @@
       <input id="time" type="range" min="0" max="24" step="0.0166667" value="16.5" aria-label="Hora do dia" />
       <span id="clock"></span>
     </div>
-    <div id="loading"><img class="cv-logo" src="/icons/logo.svg" width="132" height="136" alt="" /><b class="cv-title">CORVO</b><div class="bar"><i id="progress"></i></div><span>a ligar sensores · Lisboa</span></div>
+    <div id="loading"><span class="cv-logo cv-loop"><img src="/icons/logo.svg" alt="" /><video muted autoplay loop playsinline preload="auto" disablepictureinpicture disableremoteplayback aria-hidden="true"><source src="/icons/logo-loop.webm" type="video/webm" /><source src="/icons/logo-loop.mp4" type="video/mp4" /></video></span><b class="cv-title">CORVO</b><div class="bar"><i id="progress"></i></div><span>a ligar sensores · Lisboa</span></div>
     <script>
-      // the animated angel-and-raven entrance (4.2 s, CSS inside the SVG; swap the file public/icons/logo-entrance.svg to change it).
-      // On by default (João, Dec 7); ?intro=0 skips it. The loading screen stays up until the entrance has played.
+      // the angel-and-raven loop while CORVO loads: a pre-rendered 10 s video (entrance 4.2 s · hold with the eye pulse · fade),
+      // because a video is decoded and composited off the main thread and keeps running smoothly while the city loads.
+      // Source frames: tools/logo-loop/rec.cjs from public/icons/logo-entrance.svg. src/corvo/boot.js decides when to fade out.
       (function () {
-        if (new URLSearchParams(location.search).get('intro') === '0') return;
-        window.__cvIntro = fetch('/icons/logo-entrance.svg').then(function (r) { return r.ok ? r.text() : Promise.reject(); }).then(function (svg) {
-          var img = document.querySelector('#loading .cv-logo'); if (!img) return;
-          var box = document.createElement('span'); box.className = 'cv-logo cv-intro'; box.innerHTML = svg; img.replaceWith(box);
-          var el = box.querySelector('svg');
-          return new Promise(function (res) { setTimeout(function () { if (el) el.classList.add('idle'); res(); }, 4200); });
-        }).catch(function () {});
+        var v = document.querySelector('#loading video'); if (!v) return;
+        var still = function () { document.getElementById('loading').classList.add('cv-still'); try { v.pause(); } catch (e) {} };
+        if (matchMedia('(prefers-reduced-motion: reduce)').matches) return still();
+        v.addEventListener('error', still, true); v.querySelector('source:last-child').addEventListener('error', still);
+        var p = v.play(); if (p && p.catch) p.catch(still);
       })();
     </script>
     <div id="stats" hidden></div>
