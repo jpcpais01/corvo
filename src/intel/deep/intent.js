@@ -107,12 +107,17 @@ export function initIntent({ scene, camera, canvas, invalidate = () => {}, marks
       // 3. descending toward an airfield / departing
       if (!it) {
         let best = null;
-        if (vr < -300 && alt < 14000 && gs > 30) for (const [code, [nm, la, lo]] of Object.entries(AF)) {
+        // which fields this aircraft can use: airliners land at Humberto Delgado (Montijo/Sintra are air bases, Cascais and
+        // Alverca too short); a filed route ending elsewhere means it is not landing here at all
+        const destCode = r?.ap?.length >= 2 ? r.ap[r.ap.length - 1][1] : '';
+        const big = /A[345]/.test(p.cat || '') && !MIL.test(p.cs || '');
+        const ok = (code) => (destCode ? destCode === code : big ? code === 'LPPT' : true);
+        if (vr < -300 && alt < 14000 && gs > 30) for (const [code, [nm, la, lo]] of Object.entries(AF).filter(([c]) => ok(c))) {
           const d = kmBetween(f.lat, f.lon, la, lo) * 1000, toward = Math.abs(angDiff(f.trk ?? 0, bearing({ lat: f.lat, lon: f.lon }, { lat: la, lon: lo }))) < 70;
           const tDown = (alt / -vr) * 60, tGo = d / gs, k = tDown / Math.max(1, tGo);
           if (toward && k > 0.35 && k < 3 && (!best || Math.abs(Math.log(k)) < best.s)) best = { code, nm, s: Math.abs(Math.log(k)), tGo, d };
         }
-        if (best) it = { ...base, cls: 'descent', what: `A descer para ${best.nm}`, eta: now + best.tGo * 1.25, how: [`desce a ${Math.round(-vr)} ft/min de ${Math.round(alt)} ft, a ${(best.d / 1000).toFixed(0)} km e a apontar ao aeródromo`, `chegada estimada ~${hm(now + best.tGo * 1.25)}${routeTxt ? ` · rota declarada ${routeTxt}` : ''}`] };
+        if (best) it = { ...base, cls: 'descent', what: `A descer para ${best.nm}`, eta: now + best.tGo * 1.25, how: [`desce a ${Math.round(-vr)} ft/min de ${Math.round(alt)} ft, a ${(best.d / 1000).toFixed(0)} km e a apontar ao aeródromo${destCode ? ' · confirmado pela rota declarada' : big ? ' · avião de linha: só o Humberto Delgado serve' : ''}`, `chegada estimada ~${hm(now + best.tGo * 1.25)}${routeTxt ? ` · rota declarada ${routeTxt}` : ''}`] };
         else {
           const [ft0, la0, lo0, al0] = p.first, fromAF = Object.entries(AF).find(([, [, la, lo]]) => kmBetween(la0, lo0, la, lo) < 8);
           if (vr > 500 && fromAF && al0 < 3000) it = { ...base, cls: 'depart', what: `Partida de ${fromAF[1][0]}${routeTxt ? ` · ${routeTxt}` : ''}`, how: [`a subir a ${Math.round(vr)} ft/min, ${Math.round(alt)} ft, rumo ${Math.round(f.trk ?? 0)}°`, routeTxt ? 'rota: base de dados de indicativos (adsb.lol)' : 'destino desconhecido (indicativo sem rota pública)'] };
