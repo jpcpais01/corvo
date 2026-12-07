@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { buildRibbons, drape, ribbonMaterial } from './ribbons.js';
 import { lisbonNow } from './clock.js';
 import { getFlow } from './flow.js';
+import { $t } from '../i18n/index.js';
 
 const POLL = 180000;
 // Google-like palette
@@ -111,9 +112,9 @@ export function createTraffic(ctx) {
     },
     status() {
       if (!on) return '';
-      if (!source) return error ? 'sem dados' : 'a carregar…';
-      if (source === 'tomtom') return `ao vivo · TomTom · ${new Date(when).toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' })}`;
-      return 'típico para esta hora (estimado)';
+      if (!source) return error ? 'sem dados' : $t('loading…');
+      if (source === 'tomtom') return $t`live · TomTom · ${new Date(when).toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' })}`;
+      return $t('typical for this hour (estimated)');
     },
     get source() { return source; },
     pickables: () => [],

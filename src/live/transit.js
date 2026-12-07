@@ -11,11 +11,12 @@ import { buildRibbons, drape, ribbonMaterial } from './ribbons.js';
 import { lisbonNow } from './clock.js';
 import { loadNetwork, measure, along } from './network.js';
 import { cvClass, CV } from '../corvo/plate.js';
+import { $t } from '../i18n/index.js';
 
 const POLL = 15000, MAXV = 1500;
 const COL = { bus: 0xf2a900, cm: 0xffd21f, tram: 0xd8402e, lift: 0xd8402e };
 const BODY = { bus: 0xf3b81b, cm: 0xffdb1a, tram: 0xf3b51b, lift: 0xf3b51b };
-const NAME = { bus: 'Autocarro', cm: 'Autocarro', tram: 'Elétrico', lift: 'Ascensor' };
+const NAME = { bus: $t('Bus'), cm: $t('Bus'), tram: $t('Tram'), lift: $t('Funicular') };
 const OP = { bus: 'Carris', cm: 'Carris Metropolitana', tram: 'Carris', lift: 'Carris' };
 
 export function createTransit(ctx) {
@@ -258,13 +259,13 @@ export function createTransit(ctx) {
   function vInfo(v) {
     return {
       icon: v.kind === 'tram' || v.kind === 'lift' ? '🚋' : '🚌', title: `${NAME[v.kind]} ${v.line}`, sub: v.dest ? `→ ${v.dest}` : v.name || OP[v.kind],
-      lines: [v.speed >= 0 ? `${Math.round(v.speed * 3.6)} km/h` : null, `posição de há ${Math.max(0, Math.round(performance.now() / 1000 - v.fixAt))} s`].filter(Boolean),
-      src: `ao vivo · GPS ${OP[v.kind]}`, speedKnown: v.speed >= 0, pattern: v.pattern, dest: v.dest, setDest: (d) => { v.dest = d; },
+      lines: [v.speed >= 0 ? `${Math.round(v.speed * 3.6)} km/h` : null, $t`position from ${Math.max(0, Math.round(performance.now() / 1000 - v.fixAt))} s ago`].filter(Boolean),
+      src: $t`live · GPS ${OP[v.kind]}`, speedKnown: v.speed >= 0, pattern: v.pattern, dest: v.dest, setDest: (d) => { v.dest = d; },
     };
   }
   function mInfo(t) {
     const st = t.l.stops, dest = t.dir ? st[0].name : st[st.length - 1].name;
-    return { icon: 'Ⓜ', title: `Metro · ${t.l.name}`, sub: `sentido ${dest}`, lines: [t.pos.stop ? `parado em ${t.pos.stop.name}` : 'em circulação'], src: 'estimado · horário típico (o Metro não publica posições)', speedKnown: true };
+    return { icon: 'Ⓜ', title: `Metro · ${t.l.name}`, sub: `sentido ${dest}`, lines: [t.pos.stop ? $t`stopped at ${t.pos.stop.name}` : $t('in service')], src: $t('estimated · typical timetable (the Metro publishes no positions)'), speedKnown: true };
   }
 
   // ─── Metro stations and next trains, for the station cards (src/stations): same timetable model as the trains ───
@@ -310,9 +311,9 @@ export function createTransit(ctx) {
     update,
     status() {
       if (!on) return '';
-      if (error && !lastOk) return 'sem ligação · metro estimado';
+      if (error && !lastOk) return $t('no connection · Metro estimated');
       const b = (counts.bus || 0) + (counts.cm || 0), t = counts.tram || 0;
-      return `ao vivo · ${b} autocarros · ${t} elétricos · metro estimado`;
+      return $t`live · ${b} buses · ${t} trams · Metro estimated`;
     },
     pickables() {
       const out = [];

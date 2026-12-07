@@ -10,11 +10,12 @@ import { claimTap } from '../pick.js';
 import { getFlow } from '../live/flow.js';
 import { buildRibbons, drape, ribbonMaterial } from '../live/ribbons.js';
 import { call } from './client.js';
+import { $t } from '../i18n/index.js';
 
 const MODES = {
-  walk: { label: 'A pé', icon: '<circle cx="13" cy="4.5" r="1.8"/><path d="M10 21l2.2-6.5L10 11l1.5-4 3.5 3 3 1M9 11.5l-2 3.5M12.2 14.5L15 21"/>' },
-  transit: { label: 'Transportes', icon: '<rect x="5" y="3.5" width="14" height="13" rx="3"/><path d="M5 11h14M8.5 20l1.5-3.5M15.5 20L14 16.5"/><circle cx="8.8" cy="13.8" r=".6"/><circle cx="15.2" cy="13.8" r=".6"/>' },
-  car: { label: 'Carro', icon: '<path d="M4 15.5V12l2-5h12l2 5v3.5"/><rect x="3" y="12" width="18" height="5" rx="1.5"/><circle cx="7.5" cy="17.5" r="1.6"/><circle cx="16.5" cy="17.5" r="1.6"/>' },
+  walk: { label: $t('Walk'), icon: '<circle cx="13" cy="4.5" r="1.8"/><path d="M10 21l2.2-6.5L10 11l1.5-4 3.5 3 3 1M9 11.5l-2 3.5M12.2 14.5L15 21"/>' },
+  transit: { label: $t('Transit'), icon: '<rect x="5" y="3.5" width="14" height="13" rx="3"/><path d="M5 11h14M8.5 20l1.5-3.5M15.5 20L14 16.5"/><circle cx="8.8" cy="13.8" r=".6"/><circle cx="15.2" cy="13.8" r=".6"/>' },
+  car: { label: $t('Car'), icon: '<path d="M4 15.5V12l2-5h12l2 5v3.5"/><rect x="3" y="12" width="18" height="5" rx="1.5"/><circle cx="7.5" cy="17.5" r="1.6"/><circle cx="16.5" cy="17.5" r="1.6"/>' },
 };
 const ICON = '<circle cx="12" cy="12" r="2.2"/><circle cx="12" cy="12" r="5.6" stroke-dasharray="2.4 2"/><circle cx="12" cy="12" r="9" stroke-dasharray="2 2.6"/>';
 // bands, one colour each: close (green), mid (amber), far (coral); within a band the colour deepens with time
@@ -36,29 +37,29 @@ export function initReach({ scene, camera, canvas, ground, hud, mobile, invalida
   const ui = document.createElement('div'); ui.className = 'wx-legend reach-ui';
   ui.innerHTML = `<div class="seg">${Object.entries(MODES).map(([k, m]) => `<button type="button" data-m="${k}" title="${m.label}"><svg viewBox="0 0 24 24" aria-hidden="true">${m.icon}</svg><span>${m.label}</span></button>`).join('')}</div>`
     + `<div class="bands">${[15, 30, 45, 60].map((v, i) => `<button type="button" data-t="${v}" style="--c:${CSS[i]}">${v}</button>`).join('')}<em>min</em></div>`
-    + '<small class="st"></small><div class="acts"><button type="button" class="pick">Escolher partida</button><button type="button" class="gps" title="A minha localização">GPS</button></div>';
+    + $t('<small class="st"></small><div class="acts"><button type="button" class="pick">Choose start</button><button type="button" class="gps" title="My location">GPS</button></div>');
   const st = ui.querySelector('.st');
   ui.querySelectorAll('[data-m]').forEach((b) => (b.onclick = () => { mode = b.dataset.m; save('mode', mode); sync(); run(); }));
   ui.querySelectorAll('[data-t]').forEach((b) => (b.onclick = () => { maxMin = +b.dataset.t; save('max', maxMin); sync(); run(); }));
   ui.querySelector('.pick').onclick = () => { picking = true; sync(); };
   ui.querySelector('.gps').onclick = () => navigator.geolocation?.getCurrentPosition((p) => {
     const [x, y] = geo.toLocal(p.coords.latitude, p.coords.longitude);
-    if (!isFinite(x) || Math.abs(x) > 60000 || Math.abs(y) > 60000) { err = 'A tua localização está fora do mapa'; sync(); return; }
+    if (!isFinite(x) || Math.abs(x) > 60000 || Math.abs(y) > 60000) { err = $t('Your location is outside the map'); sync(); return; }
     setOrigin(x, y);
-  }, () => { err = 'Sem acesso à localização'; sync(); }, { enableHighAccuracy: true, timeout: 8000 });
+  }, () => { err = $t('No access to your location'); sync(); }, { enableHighAccuracy: true, timeout: 8000 });
   function sync() {
     ui.querySelectorAll('[data-m]').forEach((b) => b.classList.toggle('on', b.dataset.m === mode));
     ui.querySelectorAll('[data-t]').forEach((b) => { b.classList.toggle('on', +b.dataset.t <= maxMin); b.classList.toggle('cap', +b.dataset.t === maxMin); });
     ui.querySelector('.pick').classList.toggle('on', picking);
-    st.textContent = err || (busyCalc ? `a calcular: ${stage}…` : picking || !origin ? 'Toca no mapa para escolher a partida' : summary());
+    st.textContent = err || (busyCalc ? `a calcular: ${stage}…` : picking || !origin ? $t('Tap the map to choose the start') : summary());
     handle?.refresh();
   }
   function summary() {
     if (!grid) return '';
     const s = grid.stats, when = departLabel();
-    if (mode === 'walk') return `A pé ${when} · subidas contam · toca num sítio para ver o caminho`;
-    if (mode === 'car') return `Carro ${when} · ${s.live ? 'trânsito ao vivo (TomTom)' : 'trânsito típico desta hora'} · +2 min para estacionar`;
-    return `Transportes ${when} · ${s.stops} paragens ao alcance · Metro e comboios em horário típico`;
+    if (mode === 'walk') return $t`Walk ${when} · climbs count · tap a place to see the way`;
+    if (mode === 'car') return $t`Car ${when} · ${s.live ? $t('live traffic (TomTom)') : $t('typical traffic for this hour')} · +2 min to park`;
+    return $t`Transit ${when} · ${s.stops} stops in reach · Metro and trains on typical timetables`;
   }
   const lisbonParts = () => Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Lisbon', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' }).formatToParts(new Date()).map((p) => [p.type, p.value]));
   function depart() {
@@ -67,7 +68,7 @@ export function initReach({ scene, camera, canvas, ground, hud, mobile, invalida
     const sec = live ? +p.hour * 3600 + +p.minute * 60 + +p.second : Math.round(hud.hour() * 3600);
     return { day, sec, live };
   }
-  function departLabel() { const d = grid?.dep; if (!d) return ''; const h = Math.floor(d.sec / 3600) % 24, m = Math.floor((d.sec % 3600) / 60); return `${d.live ? 'agora' : 'às'} ${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`; }
+  function departLabel() { const d = grid?.dep; if (!d) return ''; const h = Math.floor(d.sec / 3600) % 24, m = Math.floor((d.sec % 3600) / 60); return `${d.live ? 'agora' : $t('at')} ${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`; }
 
   // ─── compute and paint ───
   let runId = 0;
@@ -84,7 +85,7 @@ export function initReach({ scene, camera, canvas, ground, hud, mobile, invalida
       const g = await call({ type: 'reach', mode, sources: [[origin.x, origin.y]], maxT: maxMin * 60, sec: dep.sec, day: dep.day, live: mode === 'car' && dep.live && flowT > 0, flow }, (s) => { if (my === runId) { stage = s; sync(); } });
       if (my !== runId) return;
       g.dep = dep; g.mode = mode; g.maxMin = maxMin; grid = g; paint(g); clearPath();
-    } catch (e) { if (my === runId) { err = /alcance|ruas/.test(e.message) ? 'Não há ruas perto deste ponto' : 'Erro a calcular'; console.warn('reach', e); } }
+    } catch (e) { if (my === runId) { err = /alcance|ruas/.test(e.message) ? $t('No streets near this point') : $t('Error while computing'); console.warn('reach', e); } }
     if (my === runId) { busyCalc = false; sync(); invalidate(); }
   }
   function paint(g) {
@@ -139,7 +140,7 @@ export function initReach({ scene, camera, canvas, ground, hud, mobile, invalida
     const p = await call({ type: 'explain', x, y }).catch(() => null);
     dest = { x, y };
     if (!p || p.total == null || p.total > grid.maxMin + 0.5) {
-      card.innerHTML = `<button type="button" class="x" aria-label="Fechar">×</button><b class="ti">Mais de ${grid.maxMin} min</b><small>${esc(MODES[grid.mode].label)} · ${esc(departLabel())}</small>`;
+      card.innerHTML = $t`<button type="button" class="x" aria-label="Close">×</button><b class="ti">More than ${grid.maxMin} min</b><small>${esc(MODES[grid.mode].label)} · ${esc(departLabel())}</small>`;
       card.hidden = false; card.querySelector('.x').onclick = () => clearPath(); if (ribbon) { scene.remove(ribbon); ribbon = null; }
       pinB.querySelector('b').textContent = `>${grid.maxMin}′`; return;
     }
@@ -147,17 +148,17 @@ export function initReach({ scene, camera, canvas, ground, hud, mobile, invalida
     pinB.querySelector('b').textContent = `${mins(p.total)}′`;
     const rows = (p.legs || []).filter((l) => l.min >= 0.5 || /bus|tram|lift|metro|train|lightrail|ferry|car/.test(l.kind)).map((l) => {
       let what = '';
-      if (l.kind === 'walk') what = `A pé${l.to && l.to !== 'destino' ? ` até ${esc(l.to)}` : ''}${l.up >= 8 ? ` <span class="up">↑ ${Math.round(l.up)} m</span>` : ''}`;
-      else if (l.kind === 'wait') what = 'Espera';
-      else if (l.kind === 'transfer') what = `Transbordo a pé até ${esc(l.to)}`;
-      else if (l.kind === 'car') what = `De carro · ${l.km.toFixed(1)} km${l.live ? ' · trânsito ao vivo' : ''}`;
-      else if (l.kind === 'park') what = 'Estacionar';
+      if (l.kind === 'walk') what = $t`Walk${l.to && l.to !== 'destino' ? $t` up to ${esc(l.to)}` : ''}${l.up >= 8 ? ` <span class="up">↑ ${Math.round(l.up)} m</span>` : ''}`;
+      else if (l.kind === 'wait') what = $t('Wait');
+      else if (l.kind === 'transfer') what = $t`Walk to transfer to ${esc(l.to)}`;
+      else if (l.kind === 'car') what = $t`By car · ${l.km.toFixed(1)} km${l.live ? $t(' · live traffic') : ''}`;
+      else if (l.kind === 'park') what = $t('Park');
       else what = `<span class="ln" style="background:${esc(l.colour || '#1b4c9c')}">${esc(l.line)}</span> ${esc(l.from)} → ${esc(l.to)}<br><small>${esc(l.dep)}–${esc(l.arr)} · ${l.stops} ${l.stops === 1 ? 'paragem' : 'paragens'} · dir. ${esc(l.head)}</small>`;
       return `<li><i>${LEG[l.kind] || '•'}</i><span>${what}</span><b>${mins(l.min)}′</b></li>`;
     }).join('');
-    card.innerHTML = `<button type="button" class="x" aria-label="Fechar">×</button><b class="ti">${mins(p.total)} min</b>`
+    card.innerHTML = $t`<button type="button" class="x" aria-label="Close">×</button><b class="ti">${mins(p.total)} min</b>`
       + `<small>${esc(MODES[grid.mode].label)} · ${p.depart ? `sai ${p.depart} · chega ${p.arrive}` : esc(departLabel())}</small><ol>${rows}</ol>`
-      + `<em>${grid.mode === 'transit' ? 'Horários GTFS Carris · Carris Metropolitana · TTSL; Metro, CP, Fertagus e MTS em horário típico' : grid.mode === 'car' ? (grid.stats.live ? 'Velocidades TomTom ao vivo · ruas OSM' : 'Trânsito típico da hora · ruas OSM') : 'Ruas e escadas OSM · declives LiDAR DGT 2024 · Tobler'}</em>`;
+      + `<em>${grid.mode === 'transit' ? $t('GTFS timetables Carris · Carris Metropolitana · TTSL; Metro, CP, Fertagus and MTS on typical timetables') : grid.mode === 'car' ? (grid.stats.live ? $t('TomTom live speeds · OSM streets') : $t('Typical traffic for the hour · OSM streets')) : $t('OSM streets and stairs · DGT LiDAR 2024 slopes · Tobler')}</em>`;
     card.hidden = false; card.querySelector('.x').onclick = () => clearPath();
     invalidate();
   }
@@ -191,7 +192,7 @@ export function initReach({ scene, camera, canvas, ground, hud, mobile, invalida
   });
 
   handle = registerLayer({
-    id: 'alcance', label: 'Alcance', group: 'analysis', icon: ICON, legend: ui, exclusive: 'tap-tool',   // one tap tool at a time (Medir · Alcance · Linha de vista)
+    id: 'alcance', label: $t('Reach'), group: 'analysis', icon: ICON, legend: ui, exclusive: 'tap-tool',   // one tap tool at a time (Medir · Alcance · Linha de vista)
     set(v) {
       on = v; pinA.hidden = pinB.hidden = true;
       if (v) { if (grid && ov) { ov.show(owner, { k: 0.78, lev: grid.maxMin / 15, mode: 3 }); reveal = 1; } else if (!origin) picking = true; sync(); }

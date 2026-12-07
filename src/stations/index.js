@@ -13,6 +13,7 @@ import { registerLayer } from '../layers/registry.js';
 import { claimTap, tapClaimed, setProbe } from '../pick.js';
 import { createEta, prepRoute } from '../../shared/eta.js';
 import { cvClass, CV } from '../corvo/plate.js';
+import { $t } from '../i18n/index.js';
 
 const R_MODEL = 650, R_PIN = 1500, R_METRO = 4200;   // m from the camera
 const MAXM = 1500;
@@ -171,7 +172,7 @@ export function initStations({ scene, camera, canvas, live, mobile = false, inva
     return (feedP ||= fetch('/api/transit').then((r) => (r.ok ? r.json() : Promise.reject(new Error(r.status)))).then((d) => {
       feed = d.v.map((a) => ({ kind: a[0], op: a[0] === 'cm' ? 'm' : 'c', id: a[1], line: a[2], x: a[3], y: a[4], bearing: a[5], ts: d.t - a[7], trip: a[10] || '', pattern: (a[9] || '').replace(/^\[[^\]]+\](?=\[)/, ''), stop: a[11] || '', status: a[12], route: a[13] || '', dir: a[14] >= 0 ? a[14] : null }));
       feed.t = d.t; feedAt = Date.now(); return feed;
-    }).catch((e) => { cardErr = 'sem ligação aos dados ao vivo'; return feed || []; }).finally(() => { feedP = null; }));
+    }).catch((e) => { cardErr = $t('no connection to the live data'); return feed || []; }).finally(() => { feedP = null; }));
   }
 
   async function refresh(g) {
@@ -219,17 +220,17 @@ export function initStations({ scene, camera, canvas, live, mobile = false, inva
     const now = Date.now() / 1000;
     let head, body, foot;
     if (g.lines) {   // Metro
-      head = `<b class="ic m">M</b><div><b class="ti">${esc(g.name)}</b><small>Metro de Lisboa · ${g.lines.map((l) => `<i class="dot" style="background:${l.colour}"></i>${esc(LINE_SHORT(l.name))}`).join(' ')}</small></div>`;
+      head = $t`<b class="ic m">M</b><div><b class="ti">${esc(g.name)}</b><small>Lisbon Metro · ${g.lines.map((l) => `<i class="dot" style="background:${l.colour}"></i>${esc(LINE_SHORT(l.name))}`).join(' ')}</small></div>`;
       const by = new Map();
       for (const r of metroRows || []) { const k = r.line + '|' + r.dest; (by.get(k) || by.set(k, []).get(k)).push(r); }
       body = by.size ? [...by.values()].map((a) => `<li><span class="bd" style="background:${a[0].colour};color:${contrast(a[0].colour)}">${esc(LINE_SHORT(a[0].line))}</span><span class="hd">${esc(a[0].dest)}</span><span class="et est">≈ ${when(a[0].inS - (now - mNow), now + a[0].inS)}</span><span class="nx">${a.slice(1, 3).map((x) => '≈ ' + when(x.inS - (now - mNow), now + x.inS)).join(' · ')}</span></li>`).join('')
-        : `<li class="none">${metroRows ? 'Sem comboios agora (o Metro circula das 6h30 à 1h).' : 'a calcular…'}</li>`;
-      foot = '<span class="est">≈ estimado</span> pelo horário típico: o Metro não publica a posição dos comboios';
+        : `<li class="none">${metroRows ? $t('No trains now (the Metro runs from 6:30 to 1:00).') : 'a calcular…'}</li>`;
+      foot = $t('<span class="est">≈ estimated</span> from the typical timetable: the Metro doesn\'t publish train positions');
     } else {
       const ops = [...new Set(g.m.map((m) => OPNAME[m.op]))].join(' · ');
       const ids = g.m.map((m) => m.id).join(' / ');
-      head = `<b class="ic">${busIcon}</b><div><b class="ti">${esc(g.name)}</b><small>${esc(ops)} · paragem ${esc(ids)}${g.shelter ? ' · abrigo' : ''}</small></div>`;
-      if (!rows) body = '<li class="none">a carregar horários…</li>';
+      head = $t`<b class="ic">${busIcon}</b><div><b class="ti">${esc(g.name)}</b><small>${esc(ops)} · stop ${esc(ids)}${g.shelter ? ' · abrigo' : ''}</small></div>`;
+      if (!rows) body = $t('<li class="none">loading timetables…</li>');
       else {
         const by = new Map();
         for (const r of rows) { const k = `${r.op}|${r.line}|${r.head}`; (by.get(k) || by.set(k, []).get(k)).push(r); }
@@ -237,14 +238,14 @@ export function initStations({ scene, camera, canvas, live, mobile = false, inva
         body = grp.length ? grp.map((a) => {
           const r = a[0], inS = r.t - now, col = r.color || (r.op === 'm' ? '#ffd800' : '#f6c21c');
           const late = r.live && Math.abs(r.delay) >= 90 ? `<em class="dl ${r.delay > 0 ? 'late' : 'early'}">${r.delay > 0 ? '+' : '−'}${Math.round(Math.abs(r.delay) / 60)}</em>` : '';
-          const tip = r.live ? `ao vivo: autocarro a ${Math.round(r.away)} m, posição de há ${Math.round(r.age + (now - (feed?.t || now)))} s, ${r.delay >= 0 ? Math.round(r.delay / 60) + ' min atrasado' : Math.round(-r.delay / 60) + ' min adiantado'} face ao horário (${clock(r.sched)})` : `horário: ${clock(r.sched)}, sem autocarro localizado`;
+          const tip = r.live ? $t`live: bus ${Math.round(r.away)} m away, position from ${Math.round(r.age + (now - (feed?.t || now)))} s ago, ${r.delay >= 0 ? Math.round(r.delay / 60) + ' min atrasado' : Math.round(-r.delay / 60) + ' min adiantado'} against the timetable (${clock(r.sched)})` : $t`timetable: ${clock(r.sched)}, no bus located`;
           const nx = a.slice(1, 3).map((x) => `<span class="${x.live ? 'lv' : ''}">${when(x.t - now, x.t, x.live)}</span>`).join(' · ');
           return `<li title="${esc(tip)}"><span class="bd" style="background:${col};color:${r.text || contrast(col)}">${esc(r.line)}</span><span class="hd">${esc(r.head)}</span><span class="et ${r.live ? 'live' : 'sch'}">${r.live ? '<i></i>' : ''}${when(inS, r.t, r.live)}${late}</span><span class="nx">${nx}</span></li>`;
-        }).join('') : `<li class="none">${data?.routes && Object.keys(data.routes).length ? 'Sem passagens na próxima hora e meia.' : 'Horários ainda não disponíveis.'}</li>`;
+        }).join('') : `<li class="none">${data?.routes && Object.keys(data.routes).length ? $t('No departures in the next hour and a half.') : $t('Timetables not available yet.')}</li>`;
       }
-      foot = `<span class="live"><i></i>ao vivo</span> GPS do autocarro, corrigido pelo atraso medido e pela idade do dado · <span class="sch">horário</span> GTFS ${esc(data?.built || '')}${cardErr ? ` · ${esc(cardErr)}` : ''}`;
+      foot = $t`<span class="live"><i></i>live</span> bus GPS, corrected for the measured delay and the data's age · <span class="sch">timetable</span> GTFS ${esc(data?.built || '')}${cardErr ? ` · ${esc(cardErr)}` : ''}`;
     }
-    card.innerHTML = `<header>${head}</header><button type="button" class="x" aria-label="Fechar">×</button><ol class="arr">${body}</ol><p class="src">${foot}</p>`;
+    card.innerHTML = $t`<header>${head}</header><button type="button" class="x" aria-label="Close">×</button><ol class="arr">${body}</ol><p class="src">${foot}</p>`;
     card.querySelector('.x').onclick = close;
   }
   let mNow = Date.now() / 1000;   // metro rows are "in seconds" from when they were computed
@@ -253,10 +254,10 @@ export function initStations({ scene, camera, canvas, live, mobile = false, inva
 
   // ─── layer ───
   const handle = registerLayer({
-    id: 'stops', label: 'Paragens', group: 'live', on: true,
+    id: 'stops', label: $t('Stops'), group: 'live', on: true,
     about: 'Every bus/tram stop (Carris, Carris Metropolitana) and Metro station as a 3D marker; tap one for its next arrivals',
     icon: '<path d="M8 21V4"/><rect x="8" y="3.5" width="9" height="7" rx="1.5"/><path d="M5 21h6"/>',
-    status: () => (!on ? '' : !data ? 'a carregar…' : `${data.groups.length} paragens · ${stations?.length || 0} estações de Metro`),
+    status: () => (!on ? '' : !data ? $t('loading…') : $t`${data.groups.length} stops · ${stations?.length || 0} Metro stations`),
     set: (v) => { on = v; group.visible = v; if (v) load().then(() => { place(); invalidate(); }); else { if (selected) close(); hover = null; } },
   });
 

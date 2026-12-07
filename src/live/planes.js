@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { planeGeometry } from './models.js';
 import { createBeacons } from './beacons.js';
 import { cvClass, CV } from '../corvo/plate.js';
+import { $t } from '../i18n/index.js';
 
 const POLL = 8000, TRAIL = 48, MAX = 160;
 
@@ -122,9 +123,9 @@ export function createPlanes(ctx) {
     update,
     status() {
       if (!on || !markers) return '';
-      if (error && !lastOk) return 'sem ligação ao ADS-B';
+      if (error && !lastOk) return $t('no connection to ADS-B');
       const air = [...planes.values()].filter((p) => !p.onGround).length;
-      return `ao vivo · ${air} no ar${planes.size - air ? ` · ${planes.size - air} em terra` : ''}`;
+      return $t`live · ${air} airborne${planes.size - air ? $t` · ${planes.size - air} on the ground` : ''}`;
     },
     // tap-to-inspect: candidates with a scene position
     pickables() { return [...planes.values()].map((p) => ({ id: p.hex, pos: [p.x, p.z + 2.2, -p.y], info: () => info(p) })); },
@@ -140,8 +141,8 @@ export function createPlanes(ctx) {
     return {
       icon: '✈', title: p.call || p.reg || p.hex.toUpperCase(),
       sub: [p.type, p.reg].filter(Boolean).join(' · '),
-      lines: p.onGround ? ['Em terra · aeroporto'] : [`${Math.round(p.z).toLocaleString('pt-PT')} m (${ft.toLocaleString('pt-PT')} ft)`, `${Math.round(p.gs * 3.6)} km/h (${kt} kt)${p.vr > 2 ? ' · a subir' : p.vr < -2 ? ' · a descer' : ''}`],
-      src: 'ao vivo · ADS-B (adsb.lol)',
+      lines: p.onGround ? [$t('On the ground · airport')] : [`${Math.round(p.z).toLocaleString('pt-PT')} m (${ft.toLocaleString('pt-PT')} ft)`, `${Math.round(p.gs * 3.6)} km/h (${kt} kt)${p.vr > 2 ? ' · a subir' : p.vr < -2 ? ' · a descer' : ''}`],
+      src: $t('live · ADS-B (adsb.lol)'),
     };
   }
 }

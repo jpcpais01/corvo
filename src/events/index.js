@@ -10,21 +10,22 @@ import { createBeacons } from '../live/beacons.js';
 import { registerLayer, geo } from '../layers/registry.js';
 import { claimTap, tapClaimed, setProbe } from '../pick.js';
 import { lisbonDate, lisbonEpoch } from '../../shared/events.js';
+import { $t } from '../i18n/index.js';
 
 const KINDS = {
-  match: { label: 'Futebol', col: 0x2e7d32, grp: 'sport', ic: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5l3.6 2.6-1.4 4.2H9.8l-1.4-4.2z"/>' },
-  concert: { label: 'Concerto', col: 0x8e3fb4, grp: 'music', ic: '<path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/>' },
-  show: { label: 'Espetáculo / feira', col: 0xb04a8a, grp: 'music', ic: '<path d="M4 20V9l8-5 8 5v11"/><path d="M9 20v-6h6v6"/>' },
-  culture: { label: 'Cultura', col: 0x6d5a99, grp: 'culture', ic: '<path d="M4 9h16M5 9v9M19 9v9M9 9v9M15 9v9M3 20h18M12 3l9 5H3z"/>' },
-  street: { label: 'Evento de rua', col: 0xd9822b, grp: 'street', ic: '<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>' },
-  demo: { label: 'Manifestação', col: 0xc0392b, grp: 'street', ic: '<path d="M4 10v4l12 5V5L4 10z"/><path d="M16 9a3 3 0 0 1 0 6"/>' },
-  film: { label: 'Filmagem', col: 0x5d6d7e, grp: 'street', ic: '<rect x="3" y="7" width="13" height="10" rx="2"/><path d="M16 11l5-3v8l-5-3"/>' },
-  works: { label: 'Obras', col: 0xe0a100, grp: 'roads', ic: '<path d="M3 20h18M6 20l4-12h4l4 12M8.5 14h7"/>' },
-  closure: { label: 'Corte de estrada', col: 0xd32f2f, grp: 'roads', ic: '<circle cx="12" cy="12" r="8.5"/><path d="M7.5 12h9"/>' },
-  incident: { label: 'Ocorrência', col: 0xef6c00, grp: 'roads', ic: '<path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17v.5"/>' },
+  match: { label: $t('Football'), col: 0x2e7d32, grp: 'sport', ic: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5l3.6 2.6-1.4 4.2H9.8l-1.4-4.2z"/>' },
+  concert: { label: $t('Concert'), col: 0x8e3fb4, grp: 'music', ic: '<path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/>' },
+  show: { label: $t('Show / fair'), col: 0xb04a8a, grp: 'music', ic: '<path d="M4 20V9l8-5 8 5v11"/><path d="M9 20v-6h6v6"/>' },
+  culture: { label: $t('Culture'), col: 0x6d5a99, grp: 'culture', ic: '<path d="M4 9h16M5 9v9M19 9v9M9 9v9M15 9v9M3 20h18M12 3l9 5H3z"/>' },
+  street: { label: $t('Street event'), col: 0xd9822b, grp: 'street', ic: '<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>' },
+  demo: { label: $t('Demonstration'), col: 0xc0392b, grp: 'street', ic: '<path d="M4 10v4l12 5V5L4 10z"/><path d="M16 9a3 3 0 0 1 0 6"/>' },
+  film: { label: $t('Filming'), col: 0x5d6d7e, grp: 'street', ic: '<rect x="3" y="7" width="13" height="10" rx="2"/><path d="M16 11l5-3v8l-5-3"/>' },
+  works: { label: $t('Roadworks'), col: 0xe0a100, grp: 'roads', ic: '<path d="M3 20h18M6 20l4-12h4l4 12M8.5 14h7"/>' },
+  closure: { label: $t('Road closure'), col: 0xd32f2f, grp: 'roads', ic: '<circle cx="12" cy="12" r="8.5"/><path d="M7.5 12h9"/>' },
+  incident: { label: $t('Incident'), col: 0xef6c00, grp: 'roads', ic: '<path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17v.5"/>' },
 };
-const GROUPS = { sport: 'Desporto', music: 'Concertos', culture: 'Cultura', street: 'Rua', roads: 'Obras e cortes' };
-const RANGES = { now: 'Agora', today: 'Hoje', week: '7 dias' };
+const GROUPS = { sport: $t('Sport'), music: $t('Concerts'), culture: $t('Culture'), street: $t('Street'), roads: $t('Works and closures') };
+const RANGES = { now: $t('Now'), today: $t('Today'), week: '7 dias' };
 const LVL = ['', 'ligeiro', 'forte', 'muito forte'];
 const LVLC = ['#888', '#e0a100', '#ef6c00', '#c62828'];
 const KEY = 'ilisboa.events';
@@ -60,7 +61,7 @@ export function initEvents({ scene, camera, canvas, live, marks, hud, mobile = f
       if (selected) selected = d.ev.find((e) => e.id === selected.id) || null;
       dirty = true; handle.refresh(); paintLegend(); invalidate();
       return d;
-    }).catch((e) => { err = 'sem ligação aos dados'; handle.refresh(); paintLegend(); return data; }).finally(() => { loading = null; }));
+    }).catch((e) => { err = $t('no connection to the data'); handle.refresh(); paintLegend(); return data; }).finally(() => { loading = null; }));
   }
 
   // ─── time: real now, or the HUD slider's hour today ───
@@ -196,15 +197,15 @@ export function initEvents({ scene, camera, canvas, live, marks, hud, mobile = f
 
   function when(e, t) {
     const today = lisbonDate(t), tomorrow = lisbonDate(t + 86400);
-    const dayName = (d) => (d === today ? 'hoje' : d === tomorrow ? 'amanhã' : dshort(lisbonEpoch(d, '12:00')));
-    if (e.k === 'closure' || e.k === 'incident') return e.b - e.a < 3 * 86400 ? `desde ${dayName(lisbonDate(e.a))} ${hm(e.a)}${e.b ? ` · previsto até ${dayName(lisbonDate(e.b))} ${hm(e.b)}` : ''}` : `${dshort(e.a)} → ${dshort(e.b)}`;
+    const dayName = (d) => (d === today ? 'hoje' : d === tomorrow ? $t('tomorrow') : dshort(lisbonEpoch(d, '12:00')));
+    if (e.k === 'closure' || e.k === 'incident') return e.b - e.a < 3 * 86400 ? $t`since ${dayName(lisbonDate(e.a))} ${hm(e.a)}${e.b ? $t` · expected until ${dayName(lisbonDate(e.b))} ${hm(e.b)}` : ''}` : `${dshort(e.a)} → ${dshort(e.b)}`;
     if (e.when) {   // Agenda Cultural: its own phrasing, plus the next date
       const d = e.days?.find((x) => x >= today);
       return `${d ? dayName(d) : ''}${e.day ? '' : ` · ${hm(e.a)}`} · ${e.when}`;
     }
     if (e.day) {
       const da = lisbonDate(e.a), db = lisbonDate(e.b);
-      return da === db ? dayName(da) : `${dshort(e.a)} → ${dshort(e.b)}${e.lic ? ' (licença, inclui montagem)' : ''}`;
+      return da === db ? dayName(da) : `${dshort(e.a)} → ${dshort(e.b)}${e.lic ? $t(' (licence, includes set-up)') : ''}`;
     }
     const d = lisbonDate(e.a);
     return `${dayName(d)} · ${hm(e.a)}${e.doors ? ` (portas ${e.doors})` : ''}${e.b - e.a < 12 * 3600 ? ` → ${hm(e.b)}` : ''}`;
@@ -223,34 +224,34 @@ export function initEvents({ scene, camera, canvas, live, marks, hud, mobile = f
     if (listOpen || !selected) {
       const items = (data?.ev || []).filter((e) => inRange(e, t)).sort((a, b) => score(a, t) - score(b, t));
       const top = items.filter((e) => e.k !== 'works' && e.k !== 'film').slice(0, 40), works = items.filter((e) => e.k === 'works' || e.k === 'film');
-      const row = (e) => `<li data-id="${esc(e.id)}">${icon(e.k)}<span class="hd"><b>${esc(e.t)}</b><small>${esc(when(e, t))}${e.s ? ` · ${esc(e.s)}` : ''}</small></span>${e.n ? `<span class="et">${e.n >= 1000 ? `${Math.round(e.n / 1000)} mil` : nf(e.n)}</span>` : activeAt(e, t) ? '<span class="et now">agora</span>' : '<span class="et"></span>'}</li>`;
-      card.innerHTML = `<header><b class="ic ev-ic" style="background:#26323c"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg></b><div><b class="ti">Eventos · ${esc(RANGES[range].toLowerCase())}</b><small>${items.length ? `${items.length - works.length} eventos e cortes · ${works.length} obras e filmagens` : data ? 'nada nesta janela' : 'a carregar…'}</small></div></header>`
-        + `<button type="button" class="x" aria-label="Fechar">×</button>`
-        + `<ol class="ev-list">${top.map(row).join('') || '<li class="none">Sem eventos nesta janela.</li>'}${works.length ? `<li class="sep">Obras e filmagens</li>${works.slice(0, 30).map(row).join('')}` : ''}</ol>`
+      const row = (e) => `<li data-id="${esc(e.id)}">${icon(e.k)}<span class="hd"><b>${esc(e.t)}</b><small>${esc(when(e, t))}${e.s ? ` · ${esc(e.s)}` : ''}</small></span>${e.n ? `<span class="et">${e.n >= 1000 ? `${Math.round(e.n / 1000)} mil` : nf(e.n)}</span>` : activeAt(e, t) ? $t('<span class="et now">now</span>') : '<span class="et"></span>'}</li>`;
+      card.innerHTML = $t`<header><b class="ic ev-ic" style="background:#26323c"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg></b><div><b class="ti">Events · ${esc(RANGES[range].toLowerCase())}</b><small>${items.length ? `${items.length - works.length} eventos e cortes · ${works.length} obras e filmagens` : data ? 'nada nesta janela' : $t('loading…')}</small></div></header>`
+        + $t`<button type="button" class="x" aria-label="Close">×</button>`
+        + `<ol class="ev-list">${top.map(row).join('') || $t('<li class="none">No events in this window.</li>')}${works.length ? $t`<li class="sep">Works and filming</li>${works.slice(0, 30).map(row).join('')}` : ''}</ol>`
         + `<p class="src">${srcLine()}</p>`;
       card.querySelectorAll('li[data-id]').forEach((li) => { li.onclick = () => { const e = data.ev.find((x) => x.id === li.dataset.id); if (e) open(e, true); }; });
     } else {
       const e = selected, act = activeAt(e, t), M = nearestMetro(e);
       const rows = [];
-      rows.push(['Quando', esc(when(e, t)) + (act ? ' <i class="ev-now">a decorrer</i>' : '') + (e.live && e.live !== 'ao vivo' ? ` <i class="ev-now">${esc(e.live)}${e.score ? ` · ${esc(e.score)}` : ''}</i>` : '')]);
-      if (e.n) rows.push(['Público', `≈ ${nf(e.n)} pessoas<small>${esc(e.nk || 'estimado')}</small>`]);
+      rows.push([$t('When'), esc(when(e, t)) + (act ? ' <i class="ev-now">a decorrer</i>' : '') + (e.live && e.live !== 'ao vivo' ? ` <i class="ev-now">${esc(e.live)}${e.score ? ` · ${esc(e.score)}` : ''}</i>` : '')]);
+      if (e.n) rows.push([$t('Crowd'), $t`≈ ${nf(e.n)} people<small>${esc(e.nk || 'estimado')}</small>`]);
       if (e.imp && (e.imp.r || e.k === 'closure' || e.k === 'incident')) {
         const span = e.imp.b - e.imp.a < 20 * 3600 ? ` · ${hm(e.imp.a)}–${hm(e.imp.b)}` : '';
-        rows.push(['Trânsito', `<b style="color:${LVLC[e.imp.lvl]}">${LVL[e.imp.lvl]}</b>${e.imp.r ? ` num raio de ${e.imp.r >= 1000 ? (e.imp.r / 1000).toLocaleString('pt-PT', { maximumFractionDigits: 1 }) + ' km' : e.imp.r + ' m'}` : ''}${span}${e.delay ? ` · atraso +${Math.max(1, Math.round(e.delay / 60))} min` : ''}${e.len ? ` · ${e.len >= 1000 ? (e.len / 1000).toFixed(1) + ' km' : e.len + ' m'}` : ''}`
-          + `<small>${e.k === 'closure' || e.k === 'incident' ? 'TomTom, em tempo real' : e.k === 'works' ? 'obra na faixa de rodagem: conte com estreitamentos' : e.lic ? 'raio pelo público estimado · a data é a da licença camarária' : 'raio pelo público estimado; chegadas ~2 h antes, saída ~1 h depois'}</small>`]);
+        rows.push([$t('Traffic'), `<b style="color:${LVLC[e.imp.lvl]}">${LVL[e.imp.lvl]}</b>${e.imp.r ? $t` within ${e.imp.r >= 1000 ? (e.imp.r / 1000).toLocaleString('pt-PT', { maximumFractionDigits: 1 }) + ' km' : e.imp.r + ' m'}` : ''}${span}${e.delay ? ` · atraso +${Math.max(1, Math.round(e.delay / 60))} min` : ''}${e.len ? ` · ${e.len >= 1000 ? (e.len / 1000).toFixed(1) + ' km' : e.len + ' m'}` : ''}`
+          + `<small>${e.k === 'closure' || e.k === 'incident' ? $t('TomTom, real time') : e.k === 'works' ? $t('works in the carriageway: expect narrowing') : e.lic ? $t('radius from the estimated crowd · the date is the council licence\'s') : $t('radius from the estimated crowd; arrivals ~2 h before, egress ~1 h after')}</small>`]);
       }
-      if (M && (e.n >= 1500 || e.k === 'match' || e.k === 'concert')) rows.push(['Metro', `${esc(M.s.name)} <span class="mlines">${M.s.lines.map((l) => `<i class="dot" style="background:${l.colour}"></i>`).join('')}</span> · ${Math.round(M.d / 10) * 10} m${e.n >= 5000 ? '<small>espere carruagens cheias antes e depois</small>' : ''}`]);
-      if (e.m2) rows.push(['Área', `${nf(e.m2)} m²`]);
-      if (e.more) rows.push(['Detalhe', esc(e.more)]);
-      const btns = [`<button type="button" data-a="fly">Ver no mapa</button>`];
-      if (e.q && marks?.select) btns.push(`<button type="button" data-a="lm">O edifício</button>`);
-      if (e.url) btns.push(`<a href="${esc(e.url)}" target="_blank" rel="noopener">Mais info ↗</a>`);
-      btns.push(`<button type="button" data-a="list" class="ghost">Lista</button>`);
+      if (M && (e.n >= 1500 || e.k === 'match' || e.k === 'concert')) rows.push(['Metro', `${esc(M.s.name)} <span class="mlines">${M.s.lines.map((l) => `<i class="dot" style="background:${l.colour}"></i>`).join('')}</span> · ${Math.round(M.d / 10) * 10} m${e.n >= 5000 ? $t('<small>expect full carriages before and after</small>') : ''}`]);
+      if (e.m2) rows.push([$t('Area'), `${nf(e.m2)} m²`]);
+      if (e.more) rows.push([$t('Detail'), esc(e.more)]);
+      const btns = [$t`<button type="button" data-a="fly">View on map</button>`];
+      if (e.q && marks?.select) btns.push($t`<button type="button" data-a="lm">The building</button>`);
+      if (e.url) btns.push($t`<a href="${esc(e.url)}" target="_blank" rel="noopener">More info ↗</a>`);
+      btns.push($t`<button type="button" data-a="list" class="ghost">List</button>`);
       card.innerHTML = `<header>${icon(e.k)}<div><b class="ti">${esc(e.t)}</b><small>${esc([KINDS[e.k]?.label, e.tag && e.tag !== KINDS[e.k]?.label ? e.tag : '', e.s].filter(Boolean).join(' · '))}</small></div></header>`
-        + `<button type="button" class="x" aria-label="Fechar">×</button>`
+        + $t`<button type="button" class="x" aria-label="Close">×</button>`
         + `<dl class="ev-dl">${rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>`
         + `<div class="ev-btns">${btns.join('')}</div>`
-        + `<p class="src">Fonte: ${esc(e.src)}${e.n ? ' · público e trânsito <b>estimados</b>' : ''}${data?.t ? ` · atualizado ${hm(data.t)}` : ''}</p>`;
+        + $t`<p class="src">Source: ${esc(e.src)}${e.n ? $t(' · crowd and traffic <b>estimated</b>') : ''}${data?.t ? ` · atualizado ${hm(data.t)}` : ''}</p>`;
       card.querySelector('[data-a="fly"]').onclick = () => marks?.flyTo?.(e.x, e.y, e.imp?.r ? Math.max(700, e.imp.r * 2.6) : 500);
       const lm = card.querySelector('[data-a="lm"]'); if (lm) lm.onclick = () => { marks.select(e.q); };
       card.querySelector('[data-a="list"]').onclick = openList;
@@ -258,16 +259,16 @@ export function initEvents({ scene, camera, canvas, live, marks, hud, mobile = f
     card.querySelector('.x').onclick = close;
   }
   function srcLine() {
-    if (!data) return err || 'a carregar…';
-    const S = data.sources || {}, N = { ocupacoes: 'CML ocupações', obras: 'CML obras', agenda: 'Agenda Cultural', arena: 'MEO Arena', futebol: 'futebol (ESPN)', transito: 'TomTom cortes ao vivo' };
-    return Object.entries(N).map(([k, v]) => `<span class="${S[k]?.ok ? 'ok' : 'off'}" title="${esc(S[k]?.err || '')}">${v}</span>`).join(' · ') + ` · atualizado ${hm(data.t)} · público e trânsito são estimativas`;
+    if (!data) return err || $t('loading…');
+    const S = data.sources || {}, N = { ocupacoes: $t('CML occupations'), obras: $t('CML works'), agenda: 'Agenda Cultural', arena: 'MEO Arena', futebol: 'futebol (ESPN)', transito: $t('TomTom live closures') };
+    return Object.entries(N).map(([k, v]) => `<span class="${S[k]?.ok ? 'ok' : 'off'}" title="${esc(S[k]?.err || '')}">${v}</span>`).join(' · ') + $t` · updated ${hm(data.t)} · crowd and traffic are estimates`;
   }
 
   // ─── legend: time window + what to show + the list ───
   const legend = document.createElement('div');
   legend.className = 'ev-legend';
   function paintLegend() {
-    legend.innerHTML = `<div class="ev-row">${Object.entries(RANGES).map(([k, v]) => `<button type="button" data-r="${k}" class="${k === range ? 'on' : ''}">${v}</button>`).join('')}<button type="button" data-l="1" class="ev-lst">Lista</button></div>`
+    legend.innerHTML = $t`<div class="ev-row">${Object.entries(RANGES).map(([k, v]) => `<button type="button" data-r="${k}" class="${k === range ? 'on' : ''}">${v}</button>`).join('')}<button type="button" data-l="1" class="ev-lst">List</button></div>`
       + `<div class="ev-row ev-kinds">${Object.entries(GROUPS).map(([k, v]) => { const c = Object.values(KINDS).find((x) => x.grp === k).col.toString(16).padStart(6, '0'); return `<button type="button" data-g="${k}" class="${hidden.has(k) ? 'off' : ''}"><i style="background:#${c}"></i>${v}</button>`; }).join('')}</div>`;
     legend.querySelectorAll('[data-r]').forEach((b) => { b.onclick = (ev) => { ev.stopPropagation(); range = b.dataset.r; save(); dirty = true; paintLegend(); handle.refresh(); if (listOpen) render(); invalidate(); }; });
     legend.querySelectorAll('[data-g]').forEach((b) => { b.onclick = (ev) => { ev.stopPropagation(); const g = b.dataset.g; hidden.has(g) ? hidden.delete(g) : hidden.add(g); save(); dirty = true; paintLegend(); handle.refresh(); if (listOpen) render(); invalidate(); }; });
@@ -278,7 +279,7 @@ export function initEvents({ scene, camera, canvas, live, marks, hud, mobile = f
   // ─── layer ───
   let poll = 0;
   const handle = registerLayer({
-    id: 'events', label: 'Eventos', group: 'city', on: true, legend,
+    id: 'events', label: $t('Events'), group: 'city', on: true, legend,
     about: 'City events and closures pinned on the map: football at the Lisbon stadiums (ESPN fixtures), MEO Arena shows, Agenda Cultural de Lisboa (concerts, theatre…), CML licensed street events (races, parades, fairs, demonstrations, filming), CML public works and urgent utility works, and live TomTom road closures/incidents. Crowd and traffic impact are estimates (capacity × typical fill, typical race/parade sizes).',
     ask: [{
       name: 'events_search', label: ['a ver a agenda da cidade', 'checking the city agenda'],
@@ -320,9 +321,9 @@ export function initEvents({ scene, camera, canvas, live, marks, hud, mobile = f
     icon: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/><circle cx="12" cy="15" r="1.6"/>',
     status: () => {
       if (!on) return '';
-      if (!data) return err || 'a carregar…';
+      if (!data) return err || $t('loading…');
       const t = nowT(), n = shown.length || data.ev.filter((e) => inRange(e, t)).length, a = data.ev.filter((e) => activeAt(e, t) && !hidden.has(KINDS[e.k]?.grp)).length;
-      return `${n} ${range === 'now' ? 'agora' : range === 'today' ? 'hoje' : 'em 7 dias'}${range !== 'now' ? ` · ${a} a decorrer` : ''}`;
+      return `${n} ${range === 'now' ? 'agora' : range === 'today' ? 'hoje' : $t('in 7 days')}${range !== 'now' ? ` · ${a} a decorrer` : ''}`;
     },
     set: (v) => {
       on = v; group.visible = v;

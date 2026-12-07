@@ -19,6 +19,7 @@ import { lisbonNow } from './clock.js';
 import { HOT, pressure } from './traffic.js';
 import { carPalette } from '../cars.js';
 import { cvClass, CV } from '../corvo/plate.js';
+import { $t } from '../i18n/index.js';
 
 // per road class: 0 motorway, 1 trunk, 2 primary, 3 secondary, 4 tertiary, 5 residential, 6 service/living
 const FREE = [92, 70, 50, 45, 40, 30, 20].map((k) => k / 3.6);   // free-flow speed, m/s
@@ -483,9 +484,9 @@ export function createCars(ctx) {
           out.push({ pos: [x, ground.at(x, y) + 1, -y], info: () => {
             const I = info[l.e], r = I.r[l.dir], street = names?.[net.edges[l.e].name] || '';
             return {
-              icon: '🚗', title: c.kind ? 'Carrinha' : 'Carro', sub: street,
-              lines: [`${Math.round(c.v * 3.6)} km/h`, Number.isFinite(r) ? `trânsito nesta rua: ${Math.round(r * 100)}% da velocidade livre` : `rua sem medição: estimado para esta hora${source === 'tomtom' ? ', ajustado ao trânsito ao vivo' : ''}`],
-              src: Number.isFinite(r) ? 'densidade e velocidade ao vivo · TomTom' : 'densidade estimada',
+              icon: '🚗', title: c.kind ? $t('Van') : $t('Car'), sub: street,
+              lines: [`${Math.round(c.v * 3.6)} km/h`, Number.isFinite(r) ? $t`traffic on this street: ${Math.round(r * 100)}% of free-flow speed` : $t`street not measured: estimate for this hour${source === 'tomtom' ? $t(', adjusted to live traffic') : ''}`],
+              src: Number.isFinite(r) ? $t('live density and speed · TomTom') : 'densidade estimada',
             };
           } });
         }

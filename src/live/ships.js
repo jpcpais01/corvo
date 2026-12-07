@@ -18,10 +18,11 @@ import * as THREE from 'three';
 import { BOAT_KINDS, boatMaterial } from './boats.js';
 import { riverAt, riverReady, onLand, eta, wind } from '../water.js';
 import { waterUniforms, NWAKE, cityUniforms } from '../materials.js';
+import { $t } from '../i18n/index.js';
 
 const POLL = 30000, DR_MAX = 600;   // s: the longest a moving ship is sailed on by dead reckoning
 const MAXK = { ferry: 40, container: 24, cruise: 12, tanker: 24, bulk: 24, cargo: 40, tug: 30, sail: 160, moored: 1500, motor: 500, launch: 120, fishing: 60 };
-const NAME = { ferry: 'Ferry', container: 'Porta-contentores', cruise: 'Navio de cruzeiro', tanker: 'Navio-tanque', bulk: 'Graneleiro', cargo: 'Navio de carga', tug: 'Rebocador', sail: 'Veleiro', moored: 'Veleiro', motor: 'Barco a motor', launch: 'Lancha', fishing: 'Barco de pesca' };
+const NAME = { ferry: 'Ferry', container: 'Porta-contentores', cruise: $t('Cruise ship'), tanker: 'Navio-tanque', bulk: $t('Bulk carrier'), cargo: $t('Cargo ship'), tug: $t('Tug'), sail: $t('Sailing boat'), moored: $t('Sailing boat'), motor: $t('Motor boat'), launch: $t('Launch'), fishing: $t('Fishing boat') };
 const ICON = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l2 3h14l2-3H3zM6 17V11h12v6M9 11V7h6v4M12 7V3"/></svg>';
 const SHIPS_SHADOW = new Set(['container', 'cruise', 'tanker', 'bulk', 'cargo']);
 const Q = new URLSearchParams(location.search);
@@ -397,31 +398,31 @@ export function createShips(ctx) {
 
   function info(v) {
     const kn = v.sog / 0.5144, lines = [];
-    const sp = v.sog > 0.3 ? `${(v.sog * 3.6).toFixed(0)} km/h (${kn.toFixed(1)} nós)` : v.moored || v.at ? 'atracado' : 'parado';
+    const sp = v.sog > 0.3 ? $t`${(v.sog * 3.6).toFixed(0)} km/h (${kn.toFixed(1)} knots)` : v.moored || v.at ? 'atracado' : 'parado';
     if (v.src === 'horário') {
       lines.push(v.at ? `no cais · ${v.at}` : sp, `partida ${hhmm(v.dep)} · chegada ${hhmm(v.arr)}`);
-      return { icon: ICON, title: `${v.route.code} · ${v.from} → ${v.to}`, sub: `Transtejo Soflusa · ${v.route.name}`, lines, src: 'horário TTSL (GTFS) · posição estimada pelo horário', speedKnown: true };
+      return { icon: ICON, title: `${v.route.code} · ${v.from} → ${v.to}`, sub: `Transtejo Soflusa · ${v.route.name}`, lines, src: $t('TTSL timetable (GTFS) · position estimated from the timetable'), speedKnown: true };
     }
     if (v.ais) {
       showTrail(v);
       const dur = (sec) => { const m = Math.round(sec / 60); return m < 60 ? `${m} min` : m < 2880 ? `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}` : `${Math.round(m / 1440)} dias`; };
       const nowS = Date.now() / 1000;
-      if (v.stopSince) lines.push(`${v.stopPlace === 'fundeado' ? 'fundeado' : v.stopPlace ? 'atracado' : 'parado'} há ${dur(nowS - v.stopSince)}${v.stopPlace && v.stopPlace !== 'fundeado' ? ` · ${v.stopPlace}` : ''}`);
-      else lines.push(v.sog <= 0.3 && v.sogR > 0.4 && !v.lost ? `seguia a ${(v.sogR * 3.6).toFixed(0)} km/h (${(v.sogR / 0.5144).toFixed(1)} nós) no último sinal` : sp);
+      if (v.stopSince) lines.push($t`${v.stopPlace === 'fundeado' ? 'fundeado' : v.stopPlace ? 'atracado' : 'parado'} ${dur(nowS - v.stopSince)} ago${v.stopPlace && v.stopPlace !== 'fundeado' ? ` · ${v.stopPlace}` : ''}`);
+      else lines.push(v.sog <= 0.3 && v.sogR > 0.4 && !v.lost ? $t`was doing ${(v.sogR * 3.6).toFixed(0)} km/h (${(v.sogR / 0.5144).toFixed(1)} knots) at the last signal` : sp);
       const ago = nowS - (v.fixAt || nowS);
-      if (ago > 90) lines.push(v.sogR > 0.4 && !v.stopSince ? `última posição AIS há ${dur(ago)} · posição estimada pelo rumo e velocidade${v.sog > 0 ? '' : ' (parada na margem ou no limite de 10 min)'}` : `última posição AIS há ${dur(ago)}`);
+      if (ago > 90) lines.push(v.sogR > 0.4 && !v.stopSince ? $t`last AIS position ${dur(ago)} ago · position estimated from heading and speed${v.sog > 0 ? '' : $t(' (moored at the bank or at the 10 min limit)')}` : $t`last AIS position ${dur(ago)} ago`);
       if (v.dest) lines.push(`destino: ${v.dest}`);
       for (const f of (v.flags || '').split(' ').filter(Boolean)) {
         const [k, sec] = f.split(':');
-        if (k === 'gap') lines.push(`⚠ silêncio AIS invulgar: ${dur(+sec)} (seguia a ${(v.sogR / 0.5144).toFixed(0)} nós; mais longo que 99,5% das pausas normais deste feed)`);
-        if (k === 'loiter') lines.push(`⚠ a pairar há ${dur(+sec)} numa área pequena, longe de cais e marinas, sem declarar fundeio`);
+        if (k === 'gap') lines.push($t`⚠ unusual AIS silence: ${dur(+sec)} (was doing ${(v.sogR / 0.5144).toFixed(0)} knots; longer than 99.5% of this feed's normal gaps)`);
+        if (k === 'loiter') lines.push($t`⚠ loitering for ${dur(+sec)} in a small area, far from quays and marinas, without declaring anchorage`);
       }
-      if (trail.v === v && trail.n > 1) lines.push(`rasto: últimas ${dur(nowS - trail.t0)} (linha no rio)`);
-      lines.push(v.guess ? 'tipo e dimensões ainda por receber (o AIS envia-os a cada ~6 min)' : `${Math.round(v.L)} × ${Math.round(v.B)} m`);
-      return { icon: ICON, title: v.name || `MMSI ${v.mmsi}`, sub: [NAME[v.kind], v.call].filter(Boolean).join(' · '), lines, src: ais.src === 'collector' ? 'ao vivo · AIS (aisstream.io, coletor contínuo)' : 'ao vivo · AIS (aisstream.io)', speedKnown: true };
+      if (trail.v === v && trail.n > 1) lines.push($t`track: last ${dur(nowS - trail.t0)} (line on the river)`);
+      lines.push(v.guess ? $t('type and dimensions not received yet (AIS sends them every ~6 min)') : `${Math.round(v.L)} × ${Math.round(v.B)} m`);
+      return { icon: ICON, title: v.name || `MMSI ${v.mmsi}`, sub: [NAME[v.kind], v.call].filter(Boolean).join(' · '), lines, src: ais.src === 'collector' ? $t('live · AIS (aisstream.io, continuous collector)') : $t('live · AIS (aisstream.io)'), speedKnown: true };
     }
     lines.push(v.place ? `${sp} · ${v.place}` : sp, `${Math.round(v.L)} m`);
-    return { icon: ICON, title: NAME[v.kind], sub: v.home ? `saiu de ${v.home}` : '', lines, src: 'ilustrativo · não é um barco real (sem dados AIS para ele)', speedKnown: true };
+    return { icon: ICON, title: NAME[v.kind], sub: v.home ? $t`left ${v.home}` : '', lines, src: $t('illustrative · not a real boat (no AIS data for it)'), speedKnown: true };
   }
 
   return {
@@ -437,9 +438,9 @@ export function createShips(ctx) {
       const n = { live: 0, sched: 0, ill: 0 };
       for (const v of vessels.values()) { if (v.hidden) continue; if (v.ais) n.live++; else if (v.src === 'horário') n.sched++; else if (!v.moored || !v.id.startsWith('m:')) n.ill++; }
       const parts = [];
-      if (ais.state === 'live') parts.push(`ao vivo · ${n.live} navios AIS`);
-      if (n.sched) parts.push(`${n.sched} ferries pelo horário`);
-      if (ais.state !== 'live') parts.push(ais.state === 'nokey' ? 'sem AIS (falta chave) · resto ilustrativo' : 'sem AIS · resto ilustrativo');
+      if (ais.state === 'live') parts.push($t`live · ${n.live} AIS ships`);
+      if (n.sched) parts.push($t`${n.sched} ferries from the timetable`);
+      if (ais.state !== 'live') parts.push(ais.state === 'nokey' ? $t('no AIS (missing key) · the rest illustrative') : $t('no AIS · the rest illustrative'));
       return parts.join(' · ');
     },
     pickables() {
