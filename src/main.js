@@ -1239,7 +1239,10 @@ if (camOnGround) {
   camera.position.fromArray(fromHash, 0); controls.target.fromArray(fromHash, 3); introT = 1;
   if (fromHash[6] >= 10 && fromHash[6] <= 90) { camera.fov = fromHash[6]; camera.updateProjectionMatrix(); }
 } else {
-  camera.position.copy(startPos); controls.target.copy(focus);
+  // João's starting view (Dec 7): over the Baixa looking N, 38.712975 −9.137778, 3190 m, heading 8°, tilt 58°, 32° lens
+  const HOME = [-525.0, 3188.5, 4947.7, 171.5, 72.4, 86.0, 32];
+  camera.position.fromArray(HOME, 0); controls.target.fromArray(HOME, 3); introT = 1;
+  camera.fov = HOME[6]; camera.updateProjectionMatrix();
 }
 controls.addEventListener('end', () => {
   const v = [...camera.position.toArray(), ...controls.target.toArray()].map((n) => Math.round(n));
