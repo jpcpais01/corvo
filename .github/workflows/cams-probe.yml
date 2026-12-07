@@ -2,7 +2,7 @@ name: cams-probe
 on:
   push:
     branches: [claude/project-thread-0cabke]
-    paths: [tools/cams/probe.py, tools/cams/probe.txt, .github/workflows/cams-probe.yml]
+    paths: [tools/cams/apitest/**, tools/cams/probe.py, tools/cams/probe.txt, .github/workflows/cams-probe.yml]
 permissions:
   contents: write
 jobs:
