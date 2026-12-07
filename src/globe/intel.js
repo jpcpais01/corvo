@@ -80,7 +80,6 @@ export function createIntel({ frame, gcam, scene, hud, mobile, invalidate, enter
     apply(); paintLayers(); invalidate();
   });
   function apply() {
-    uniforms.uCloudK.value = L.clouds.on ? 1 : 0;
     airPts.visible = L.air.on; seaPts.visible = L.sea.on; borders.visible = L.borders.on;
     if (sel && !L[sel.layer]?.on) select(null);
   }

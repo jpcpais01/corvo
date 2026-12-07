@@ -66,7 +66,7 @@ export function createEarth({ frame, mobile, invalidate, sun }) {
   const ice = new THREE.DataTexture(new Uint8Array([214, 222, 228, 255]), 1, 1); ice.colorSpace = THREE.SRGBColorSpace; ice.needsUpdate = true;
   const shared = {
     uTrans: { value: trans }, uSun: { value: new THREE.Vector3(0, 1, 0) }, uSunI: { value: 22 }, uCamP: { value: new THREE.Vector3() },
-    uAxis: { value: frame.axis.clone() }, uExposure: { value: 1 }, uGrade: { value: 1 }, uCloudK: { value: 1 }, uLightK: { value: 1 }, uTime: { value: 0 },
+    uAxis: { value: frame.axis.clone() }, uExposure: { value: 1 }, uGrade: { value: 1 }, uCloudK: { value: 1 }, uLightK: { value: 1 }, uTime: { value: 0 }, uTac: { value: 0 }, uCoastK: { value: 0 },
   };
 
   // The air between the camera and the ground is solved per vertex (33×33 a tile, ~25k vertices for the whole globe instead
@@ -90,7 +90,7 @@ void main() {
   const frag = /* glsl */ `
 uniform sampler2D uTrans, uMap, uNrm, uLit, uCld;
 uniform vec4 uNrmBox, uLitBox, uCldBox;
-uniform vec3 uSun, uCamP, uAxis; uniform float uSunI, uExposure, uGrade, uCloudK, uLightK, uCap;
+uniform vec3 uSun, uCamP, uAxis; uniform float uSunI, uExposure, uGrade, uCloudK, uLightK, uCap, uTac, uCoastK;
 varying vec3 vP, vIns, vT; varying vec2 vUv;
 ${ATMOS_GLSL}
 vec3 lin(vec3 c) { return pow(c, vec3(2.2)); }
@@ -120,24 +120,35 @@ void main() {
     float F = .02 + .98 * pow(1. - max(dot(h, v), 0.), 5.), G = .5 / (nl * sqrt(nv * nv * (1. - a2) + a2) + nv * sqrt(nl * nl * (1. - a2) + a2) + 1e-4);
     col += sea * sunL * D * F * G * nl * .6;
   }
-  // clouds: bright, grey pixels of yesterday's pass, minus what the cloudless picture already has white (snow, ice, salt)
+  // clouds, unmixed from yesterday's pass: observed = a·cloud + (1−a)·ground, with the ground known (the cloudless picture,
+  // coarse) and a cloud ~0.85 bright. That gives a soft, translucent cover with the pass's own structure instead of a white
+  // paint where anything bright was. Colourful or snow-bright ground is left alone. (Faded out close up, where the 2 km
+  // pixels would show: src/globe/index.js.)
   vec3 cc = texture2D(uCld, uCldBox.xy + vUv * uCldBox.zw).rgb;
-  float lo = min(cc.r, min(cc.g, cc.b)), hi = max(cc.r, max(cc.g, cc.b));
-  vec3 base = textureLod(uMap, vUv, 3.).rgb; float blo = min(base.r, min(base.g, base.b));
-  float ca = uCloudK * smoothstep(.2, .62, lo) * (1. - smoothstep(.06, .2, hi - lo)) * (1. - .85 * smoothstep(.32, .6, blo));
-  vec3 cloud = vec3(.92) / 3.14159 * (sunL * (max(mus, 0.) * .85 + .15 * smoothstep(-.1, .2, mus)) + sky * 1.6);
+  float lo = min(cc.r, min(cc.g, cc.b)), hi = max(cc.r, max(cc.g, cc.b)), Lo = dot(cc, vec3(.3, .55, .15));
+  vec3 base = textureLod(uMap, vUv, 3.).rgb; float Lb = dot(base, vec3(.3, .55, .15));
+  float ca = clamp((Lo - Lb - .06) / max(.82 - Lb, .12), 0., 1.) * (1. - smoothstep(.07, .2, hi - lo)) * (1. - smoothstep(.45, .7, Lb)) * step(.02, lo);
+  ca = uCloudK * smoothstep(0., 1., ca);
+  vec3 cloud = mix(vec3(.9), lin(cc) * 1.15, .35) / 3.14159 * (sunL * (max(mus, 0.) * .85 + .15 * smoothstep(-.1, .2, mus)) + sky * 1.6);
   col = mix(col, cloud, ca);
-  // city lights on the night side (dimmed through cloud)
+  // city lights on the night side (dimmed through cloud): kept apart, so the tactical look greys the Earth but not them
   vec3 li = texture2D(uLit, uLitBox.xy + vUv * uLitBox.zw).rgb;
   float night = 1. - smoothstep(-.14, .04, mus);
-  col += lin(max(li - .06, 0.)) * vec3(1., .78, .52) * 2.4 * uLightK * night * (1. - .8 * ca) + lin(li) * .004 * night;
+  vec3 lights = lin(max(li - .06, 0.)) * vec3(1., .78, .52) * 2.4 * uLightK * night * (1. - .8 * ca);
+  col += lin(li) * .004 * night * uLightK;
 #ifdef ATM_PX
   vec3 T = vec3(1.), ins = vec3(0.); { float t1 = length(p - uCamP); vec2 ta = aSphere(uCamP, d, RT); float t0 = max(ta.x, 0.); if (t0 < t1) ins = aScatter(uCamP, d, t0, t1, 8, T); }
-  col = col * T + ins;
+  col = col * T + ins; lights *= T;
 #else
-  col = col * vT + vIns;
+  col = col * vT + vIns; lights *= vT;
 #endif
-  gl_FragColor = vec4(aTone(col * uExposure), 1.);
+  vec3 c0 = aTone(col * uExposure), c = aTone((col + lights) * uExposure);
+  if (uTac > .5) c = cvTac(c0) + (c - c0);
+  // instruments, drawn on the ground itself: the coast as a hairline (the land mask's edge) and the graticule every 15°
+  float land = nm.a, fl = fwidth(land);
+  float coast = (1. - smoothstep(.0, 1.2, abs(land - .5) / max(fl, 1e-4))) * step(.02, fl) * (1. - uCap);
+  c = mix(c, vec3(.957, .957, .922), coast * uCoastK);
+  gl_FragColor = vec4(c, 1.);
 }`;
   const ATM_PX = /[?&]gatm=px\b/.test(location.search);   // (?gatm=px: the air per pixel, for A/B checks)
   const mat = (map, nrm, nBox, lit, lBox, cld, cBox, tileP, cap = 0) => new THREE.ShaderMaterial({
@@ -380,7 +391,7 @@ export function createSky({ frame, earthUniforms }) {
 varying vec3 vW;
 void main() { vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
     fragmentShader: /* glsl */ `
-uniform sampler2D uTrans; uniform vec3 uSun, uCamP; uniform float uSunI, uExposure;
+uniform sampler2D uTrans; uniform vec3 uSun, uCamP; uniform float uSunI, uExposure, uTac;
 uniform vec3 uCenter;
 varying vec3 vW;
 ${ATMOS_GLSL}
@@ -395,6 +406,7 @@ void main() {
   // the sun's disc, seen through the air
   float cs = dot(d, uSun); L += T * uSunI * 60. * smoothstep(.99996, .99999, cs);
   vec3 c = aTone(L * uExposure);
+  if (uTac > .5) c = cvTac(c);
   float a = 1. - dot(T, vec3(.3333));
   gl_FragColor = vec4(c, max(a, max(c.r, max(c.g, c.b))));
 }`,

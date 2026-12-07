@@ -82,6 +82,12 @@ vec3 aScatter(vec3 o, vec3 d, float t0, float t1, const int N, out vec3 T) {
   // (+ a small isotropic share: second-order light that keeps the twilight rim from going dead)
   return uSunI * (sR * BR * (aPhaseR(cs) + .012) + sM * BM * (aPhaseM(cs) + .006));
 }
+// CORVO's tactical look (the city's corvoTactical in src/sky.js, on display colours): dark cool steel, luminance kept
+vec3 cvTac(vec3 s) {
+  vec3 c = pow(s, vec3(2.2)); float L = dot(c, vec3(.2126, .7152, .0722));
+  vec3 t = pow(.5 * L / (1. + .6 * L), 1.1) * vec3(.68, .87, 1.) + (c - L) * .035 + vec3(.00075, .00175, .0025);
+  return pow(max(t, 0.), vec3(1. / 2.2));
+}
 vec3 aTone(vec3 c) {   // ACES fit (Narkowicz), then sRGB
   c = clamp((c * (2.51 * c + .03)) / (c * (2.43 * c + .59) + .14), 0., 1.);
   return pow(c, vec3(1. / 2.2));
