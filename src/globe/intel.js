@@ -34,17 +34,17 @@ export function createIntel({ frame, gcam, scene, hud, mobile, invalidate, enter
   const store = (k, v) => { try { localStorage.setItem(k, v); } catch { /* private */ } };
   const read = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
   const L = {
-    air: { label: 'Voos notáveis', src: 'ADS-B · adsb.lol', fresh: 'live' },
-    sea: { label: 'Navios', src: 'AIS terrestre · aisstream.io', fresh: 'live' },
-    mkt: { label: 'Mercados', src: 'Yahoo Finance', fresh: 'delay' },
-    news: { label: 'Notícias', src: 'GDELT 2.0', fresh: '15m' },
-    cities: { label: 'Cidades', src: 'Natural Earth', fresh: 'static' },
-    borders: { label: 'Fronteiras', src: 'Natural Earth', fresh: 'static' },
-    clouds: { label: 'Nuvens', src: 'NASA GIBS · NOAA-20', fresh: 'day' },
-    lights: { label: 'Luzes noturnas', src: 'NASA Black Marble', fresh: 'static' },
+    air: { label: 'Voos notáveis', src: 'ADS-B · adsb.lol', fresh: 'live', def: false },
+    sea: { label: 'Navios', src: 'AIS terrestre · aisstream.io', fresh: 'live', def: false },
+    mkt: { label: 'Mercados', src: 'Yahoo Finance', fresh: 'delay', def: true },
+    news: { label: 'Notícias', src: 'GDELT 2.0', fresh: '15m', def: true },
+    cities: { label: 'Cidades', src: 'Natural Earth', fresh: 'static', def: true },
+    borders: { label: 'Fronteiras', src: 'Natural Earth', fresh: 'static', def: true },
+    clouds: { label: 'Nuvens', src: 'NASA GIBS · NOAA-20', fresh: 'day', def: false },
+    lights: { label: 'Luzes noturnas', src: 'NASA Black Marble', fresh: 'static', def: true },
   };
   const saved = JSON.parse(read('corvo.globe.layers') || '{}');
-  for (const [k, l] of Object.entries(L)) { l.on = saved[k] ?? true; l.st = { state: 'wait', n: 0, t: 0, note: '' }; }
+  for (const [k, l] of Object.entries(L)) { l.on = saved[k] ?? l.def; l.st = { state: 'wait', n: 0, t: 0, note: '' }; }
 
   // ─── HUD skeleton ───
   hud.innerHTML = `

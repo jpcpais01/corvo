@@ -22,6 +22,9 @@ export const IMG = (z, x, y) => `https://tiles.maps.eox.at/wmts/1.0.0/s2cloudles
 const DEM = (z, x, y) => `https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${z}/${x}/${y}.png`;
 const LIT = (z, x, y) => `https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/VIIRS_Black_Marble/default/2016-01-01/GoogleMapsCompatible_Level8/${z}/${y}/${x}.png`;
 const CLD = (d, z, x, y) => `https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/VIIRS_NOAA20_CorrectedReflectance_TrueColor/default/${d}/GoogleMapsCompatible_Level9/${z}/${y}/${x}.jpg`;
+// the night pass's cloud mask (VIIRS clear-sky confidence, infrared: it sees clouds in the dark), and its palette
+const CSK = (d, z, x, y) => `https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/VIIRS_NOAA20_Clear_Sky_Confidence_Night/default/${d}/GoogleMapsCompatible_Level7/${z}/${y}/${x}.png`;
+const CSK_MAP = 'https://gibs.earthdata.nasa.gov/colormaps/v1.3/VIIRS_Clear_Sky_Confidence.xml';
 export const EARTH_ATTRIB = 'Sentinel-2 cloudless 2024 © EOX (Copernicus data); relief: AWS Terrain Tiles; luzes: NASA Black Marble; nuvens: NASA GIBS VIIRS NOAA-20';
 const N = 32, ZMAX_IMG = 14, ZMAX_DEM = 9, ZMAX_LIT = 8, ZMAX_CLD = 6, Z0 = 2, MERC = 85.0511;
 
@@ -67,6 +70,8 @@ export function createEarth({ frame, mobile, invalidate, sun }) {
   const shared = {
     uTrans: { value: trans }, uSun: { value: new THREE.Vector3(0, 1, 0) }, uSunI: { value: 22 }, uCamP: { value: new THREE.Vector3() },
     uAxis: { value: frame.axis.clone() }, uExposure: { value: 1 }, uGrade: { value: 1 }, uCloudK: { value: 1 }, uLightK: { value: 1 }, uTime: { value: 0 }, uTac: { value: 0 }, uCoastK: { value: 0 },
+    // the colour match with the city's frame (src/globe/index.js match()): gains for land and water, around a point, by height
+    uMatchL: { value: new THREE.Vector3(1, 1, 1) }, uMatchW: { value: new THREE.Vector3(1, 1, 1) }, uMatchC: { value: new THREE.Vector3() }, uMatchR: { value: new THREE.Vector2(25, 150) }, uMatchK: { value: 0 }, uProbe: { value: 0 },
   };
 
   // The air between the camera and the ground is solved per vertex (33×33 a tile, ~25k vertices for the whole globe instead
@@ -90,7 +95,7 @@ void main() {
   const frag = /* glsl */ `
 uniform sampler2D uTrans, uMap, uNrm, uLit, uCld;
 uniform vec4 uNrmBox, uLitBox, uCldBox;
-uniform vec3 uSun, uCamP, uAxis; uniform float uSunI, uExposure, uGrade, uCloudK, uLightK, uCap, uTac, uCoastK;
+uniform vec3 uSun, uCamP, uAxis, uMatchL, uMatchW, uMatchC; uniform vec2 uMatchR; uniform float uSunI, uExposure, uGrade, uCloudK, uLightK, uCap, uTac, uCoastK, uMatchK, uProbe;
 varying vec3 vP, vIns, vT; varying vec2 vUv;
 ${ATMOS_GLSL}
 vec3 lin(vec3 c) { return pow(c, vec3(2.2)); }
@@ -124,12 +129,19 @@ void main() {
   // coarse) and a cloud ~0.85 bright. That gives a soft, translucent cover with the pass's own structure instead of a white
   // paint where anything bright was. Colourful or snow-bright ground is left alone. (Faded out close up, where the 2 km
   // pixels would show: src/globe/index.js.)
-  vec3 cc = texture2D(uCld, uCldBox.xy + vUv * uCldBox.zw).rgb;
+  // Where the day pass saw nothing (the polar night, in winter the whole Arctic) the night pass's infrared cloud mask stands in
+  // (alpha: 1 − clear-sky confidence; 0 = no data).
+  vec4 c4 = texture2D(uCld, uCldBox.xy + vUv * uCldBox.zw);
+  vec3 cc = c4.rgb;
   float lo = min(cc.r, min(cc.g, cc.b)), hi = max(cc.r, max(cc.g, cc.b)), Lo = dot(cc, vec3(.3, .55, .15));
   vec3 base = textureLod(uMap, vUv, 3.).rgb; float Lb = dot(base, vec3(.3, .55, .15));
-  float ca = clamp((Lo - Lb - .06) / max(.82 - Lb, .12), 0., 1.) * (1. - smoothstep(.07, .2, hi - lo)) * (1. - smoothstep(.45, .7, Lb)) * step(.02, lo);
-  ca = uCloudK * smoothstep(0., 1., ca);
-  vec3 cloud = mix(vec3(.9), lin(cc) * 1.15, .35) / 3.14159 * (sunL * (max(mus, 0.) * .85 + .15 * smoothstep(-.1, .2, mus)) + sky * 1.6);
+  float seen = smoothstep(.008, .02, lo);   // (the day pass has data here)
+  float ca = clamp((Lo - Lb - .06) / max(.82 - Lb, .12), 0., 1.) * (1. - smoothstep(.07, .2, hi - lo)) * (1. - smoothstep(.45, .7, Lb)) * seen;
+  ca = max(smoothstep(0., 1., ca), (1. - seen) * smoothstep(.55, .95, c4.a) * .8);
+  ca *= uCloudK;
+  cc = mix(vec3(.82), cc, seen);
+  // (lit by the sun; on the night side a faint moonlit grey, so the cover stays readable all round the planet)
+  vec3 cloud = mix(vec3(.9), lin(cc) * 1.15, .35) / 3.14159 * (sunL * (max(mus, 0.) * .85 + .15 * smoothstep(-.1, .2, mus)) + sky * 1.6 + uSunI * vec3(.0035, .0045, .0065));
   col = mix(col, cloud, ca);
   // city lights on the night side (dimmed through cloud): kept apart, so the tactical look greys the Earth but not them
   // (Black Marble is ~600 m a pixel: read through a cubic B-spline (4 bilinear taps) so a close view shows soft pools of
@@ -182,6 +194,10 @@ void main() {
     c = pow(max(pl, 0.), vec3(1. / 2.2)) + (aTone(lights * uExposure)) * .9;
     c = mix(c, vec3(.616, .698, .749), coast * uCoastK);   // shoreline #9DB2BF
   } else c = mix(c, vec3(.957, .957, .922), coast * uCoastK);
+  if (uProbe > .5) { gl_FragColor = vec4(sea * (1. - uCap), 0., 0., 1.); return; }   // (the colour match's water mask)
+  // matched to the city's frame around the city (measured per flight: src/globe/index.js match()); none from orbit
+  float mk = uMatchK * (1. - smoothstep(uMatchR.x, uMatchR.y, length(p - uMatchC)));
+  if (mk > 0.) c = pow(pow(max(c, 0.), vec3(2.2)) * mix(vec3(1.), mix(uMatchL, uMatchW, sea * (1. - uCap)), mk), vec3(1. / 2.2));
   gl_FragColor = vec4(c, 1.);
 }`;
   const ATM_PX = /[?&]gatm=px\b/.test(location.search);   // (?gatm=px: the air per pixel, for A/B checks)
@@ -210,14 +226,37 @@ void main() {
         let bmp;
         if (kind === 'cld') {
           try { bmp = await getImage(CLD(cloudDay(cloudBack), z, x, y)); } catch (e) { if (cloudBack === 1) { cloudBack = 2; bmp = await getImage(CLD(cloudDay(2), z, x, y)); } else throw e; }
+          tex = await withMask(bmp, z, x, y);
         } else bmp = await getImage(kind === 'img' ? IMG(z, x, y) : LIT(z, x, y));
-        tex = new THREE.Texture(bmp); tex.flipY = false; tex.colorSpace = THREE.NoColorSpace;   // (decoded by hand in the shader)
+        if (!tex) tex = new THREE.Texture(bmp);
+        tex.flipY = false; tex.colorSpace = THREE.NoColorSpace;   // (decoded by hand in the shader)
         tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping; tex.anisotropy = kind === 'img' ? 4 : 1;
         tex.minFilter = THREE.LinearMipmapLinearFilter; tex.generateMipmaps = true; tex.needsUpdate = true;
       }
       return { tex, users: 0, k };
     })().catch((e) => { cache.delete(k); throw e; }));
     return cache.get(k);
+  }
+  // yesterday's day-pass picture (RGB) + the night pass's cloud mask in alpha (1 − clear-sky confidence; 0 where it has no data)
+  let cskLut = null;
+  const cskTable = () => (cskLut ||= fetch(CSK_MAP).then((r) => r.text()).then((t) => {
+    const m = new Map();
+    for (const e of t.matchAll(/rgb="(\d+),(\d+),(\d+)"[^>]*?value="\[([\d.]+),([\d.]+)\)"/g)) m.set((+e[1] << 16) | (+e[2] << 8) | +e[3], 1 - (+e[4] + +e[5]) / 2);
+    return m;
+  }).catch(() => new Map()));
+  async function withMask(bmp, z, x, y) {
+    cx.clearRect(0, 0, 256, 256); cx.drawImage(bmp, 0, 0, 256, 256); bmp.close?.();
+    const im = cx.getImageData(0, 0, 256, 256), d = im.data;
+    for (let i = 3; i < d.length; i += 4) d[i] = 0;
+    try {
+      const [mb, lut] = await Promise.all([getImage(CSK(cloudDay(cloudBack), z, x, y)), cskTable()]);
+      const c2 = new OffscreenCanvas(256, 256).getContext('2d'); c2.imageSmoothingEnabled = false; c2.drawImage(mb, 0, 0, 256, 256); mb.close?.();
+      const md = c2.getImageData(0, 0, 256, 256).data;
+      for (let i = 0; i < d.length; i += 4) if (md[i + 3] > 127) { const v = lut.get((md[i] << 16) | (md[i + 1] << 8) | md[i + 2]); if (v != null) d[i + 3] = Math.round(v * 255); }
+    } catch { /* no night mask: the day pass alone */ }
+    const tex = new THREE.DataTexture(new Uint8Array(d.buffer.slice(0)), 256, 256, THREE.RGBAFormat);
+    tex.magFilter = THREE.LinearFilter;
+    return tex;
   }
   // Terrarium heights → normals (east, north, up) + land mask in alpha. The relief is exaggerated where a pixel is coarse.
   const heights = new Map();

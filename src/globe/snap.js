@@ -45,7 +45,7 @@ void main() {
   float f = dot(a, a) + dot(b, b), d = abs(a.x * b.y - a.y * b.x), smin = sqrt(max(0., (f - sqrt(max(0., f * f - 4. * d * d))) * .5));
   // the frame's own border fades into the globe, except where it still lies on the screen's border (the first frames)
   vec2 e = min(vUv, 1. - vUv) * uSize, sc = min(gl_FragCoord.xy, uScreen - gl_FragCoord.xy);
-  float me = min(e.x, e.y), wd = clamp((min(sc.x, sc.y) - me) * 4., 0., 48.), edge = wd < 1. ? 1. : smoothstep(0., wd, me);   // (wider as it leaves the screen's edge)
+  float me = min(e.x, e.y), wd = clamp((min(sc.x, sc.y) - me) * 4., 0., 140.), edge = wd < 1. ? 1. : smoothstep(0., wd, me);   // (wider as it leaves the screen's edge)
   float k = uA * smoothstep(.3, .65, smin) * edge * mix(1., uSkyA, vSky);
   if (k < .004) discard;
   gl_FragColor = vec4(c.rgb, k);   // (already the screen's colours)
@@ -99,8 +99,36 @@ void main() {
     renderer.clearDepth(); renderer.render(scene, cam);
     renderer.autoClear = ac;
   }
+  // the frame shrunk to w×h cells (for the globe's colour match): the mean colour of each cell's ground (sRGB bytes, averaged
+  // in linear) and the share of it that is ground (alpha; the sky is left out)
+  let small = null; const redMat = new THREE.ShaderMaterial({
+    uniforms: { tColor: { value: null }, tDepth: { value: null }, uN: { value: new THREE.Vector2() } },
+    vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }',
+    fragmentShader: /* glsl */ `
+uniform sampler2D tColor, tDepth; uniform vec2 uN; varying vec2 vUv;
+void main() {
+  vec3 s = vec3(0.); float n = 0.;
+  for (int j = 0; j < 6; j++) for (int i = 0; i < 6; i++) {
+    vec2 uv = vUv + (vec2(float(i), float(j)) - 2.5) / 6. / uN;
+    float g = step(textureLod(tDepth, uv, 0.).x, .9999995);
+    s += pow(textureLod(tColor, uv, 0.).rgb, vec3(2.2)) * g; n += g;
+  }
+  gl_FragColor = vec4(pow(s / max(n, 1.), vec3(1. / 2.2)), n / 36.);
+}`,
+    depthTest: false, depthWrite: false, toneMapped: false,
+  });
+  const redQuad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), redMat); redQuad.frustumCulled = false;
+  const redScene = new THREE.Scene(); redScene.add(redQuad);
+  function reduce(w, h, out) {
+    if (!ok) return null;
+    if (!small || small.width !== w || small.height !== h) { small?.dispose(); small = new THREE.WebGLRenderTarget(w, h, { depthBuffer: false }); }
+    redMat.uniforms.tColor.value = rt.texture; redMat.uniforms.tDepth.value = rt.depthTexture; redMat.uniforms.uN.value.set(w, h);
+    const prev = renderer.getRenderTarget(); renderer.setRenderTarget(small); renderer.render(redScene, cam); renderer.setRenderTarget(prev);
+    renderer.readRenderTargetPixels(small, 0, 0, w, h, out);
+    return out;
+  }
   // allocate and bind the target once while idle (its first use otherwise costs the flight's first frame)
   function prime() { const prev = renderer.getRenderTarget(); renderer.setRenderTarget(rt); renderer.clear(); renderer.setRenderTarget(prev); }
   const dispose = () => { rt?.dispose(); rt = null; ok = false; };
-  return { target, captured, draw, dispose, prime, get ok() { return ok; }, scene, cam, mat };
+  return { target, captured, draw, dispose, prime, reduce, get ok() { return ok; }, scene, cam, mat };
 }
