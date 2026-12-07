@@ -36,7 +36,7 @@ import { beaconUniforms } from './live/beacons.js';
 import './corvo/theme.css';
 import { createShell } from './corvo/shell.js';
 import { view } from './corvo/view.js';
-import { settle, reveal } from './corvo/boot.js';
+import { settle, reveal, hold as bootHold } from './corvo/boot.js';
 import { initDeep } from './intel/deep/index.js';
 import { deriveVaryings } from './perf/derive.js';
 import { tacticalSkip } from './perf/tactskip.js';
@@ -1381,6 +1381,7 @@ renderer.setAnimationLoop((now) => {
   }
   if (rainK > 0) { _rainLight.copy(haze.color).multiplyScalar(1.6); rain.update(skyS, camera, live.ground.at(camera.position.x, -camera.position.z) || 0, _rainLight); }
   if (++nf % (chase.active ? 4 : 12) === 0 || !ready) { stream(!ready); relevel(); }   // a followed plane crosses a tile in seconds
+  if (bootHold()) return;   // loading: the GPU is left to the logo except in its still part (src/corvo/boot.js)
   pumpUploads();   // (textures and far meshes the workers sent, a few per frame)
   faceTab?.flush();
   if (subParts.length) subDraw();
