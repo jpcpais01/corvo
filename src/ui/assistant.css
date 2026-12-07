@@ -1,0 +1,284 @@
+/* ─── Alfacinha: the swallow in the corner and its chat (src/ui/assistant.js) ─── */
+.alf { --kb: 0px; --alf-w: 344px; }
+.alf-nest {
+  position: fixed; z-index: 6; right: max(16px, env(safe-area-inset-right)); bottom: calc(max(16px, env(safe-area-inset-bottom)) + 44px);
+  width: 64px; height: 64px; border-radius: 50%; padding: 0; cursor: pointer;
+  background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--glaze) 92%, white), var(--glaze) 70%);
+  border: 1.5px solid color-mix(in srgb, var(--azul) 55%, transparent);
+  box-shadow: 0 6px 20px rgba(30, 40, 70, 0.22), inset 0 0 0 4px color-mix(in srgb, var(--glaze) 70%, transparent), inset 0 0 0 5px color-mix(in srgb, var(--azul) 22%, transparent);
+  transition: transform 0.25s cubic-bezier(.2, .8, .2, 1), opacity 0.3s;
+}
+.alf-nest:hover { transform: translateY(-2px) scale(1.04); }
+.alf-nest:active { transform: scale(0.96); }
+.alf-slot { position: absolute; left: 50%; top: 52%; width: 1px; height: 1px; }
+.alf.open .alf-nest { opacity: 0; transform: scale(0.6); pointer-events: none; }
+
+/* the bird itself: always on top, sits in the nest, flies to the perch */
+.alf-bird {
+  position: fixed; z-index: 8; left: -100px; top: -100px; width: 56px; height: 50px; transform: translate(-50%, -50%);
+  cursor: pointer; filter: drop-shadow(0 3px 4px rgba(20, 28, 60, 0.28)); -webkit-tap-highlight-color: transparent;
+}
+.alf-svg { width: 100%; height: 100%; overflow: visible; animation: alf-bob 3.6s ease-in-out infinite; transform-origin: 50% 80%; }
+.alf-svg .eye-w { fill: #fbf8f1; }
+.alf-svg .eye { fill: #121733; }
+.alf-svg .glint { fill: #fff; }
+.alf-svg .blush { fill: #f08f86; opacity: 0.55; }
+.alf-svg .feather { fill: none; stroke: #3b4a85; stroke-width: 1.2; stroke-linecap: round; }
+.alf-svg .shine { fill: none; stroke: rgba(255, 255, 255, 0.55); stroke-width: 1.6; stroke-linecap: round; }
+.alf-svg .shine.s2 { stroke: rgba(255, 255, 255, 0.28); stroke-width: 1.3; }
+.alf-svg .foot { stroke: #c98d52; stroke-width: 1.6; stroke-linecap: round; }
+/* Lisboa: the swallow — glazed navy back, white belly, terracotta throat, amber beak */
+.m-lisboa .body, .m-lisboa .wing-b path { fill: #1f2a52; }
+.m-lisboa .wing path:first-child { fill: #18224a; }
+.m-lisboa .tail { fill: #1a2349; }
+.m-lisboa .belly { fill: #fbf8f1; }
+.m-lisboa .throat { fill: #c4603f; }
+.m-lisboa .beak { fill: #e8a23c; }
+/* Sintra: the Pena dragon — palace red, ochre-yellow belly and spikes, cream horns */
+.m-sintra .d-body { fill: #b9403a; }
+.m-sintra .d-tail { fill: none; stroke: #b9403a; stroke-width: 5.4; stroke-linecap: round; }
+.m-sintra .d-tip, .m-sintra .d-spike { fill: #eab443; }
+.m-sintra .d-belly { fill: #f3cf6a; }
+.m-sintra .d-band { fill: none; stroke: #d39a36; stroke-width: 1.1; stroke-linecap: round; }
+.m-sintra .d-horn { fill: #f6e2ad; stroke: #d39a36; stroke-width: 0.8; stroke-linejoin: round; }
+.m-sintra .d-snout { fill: #cc5a48; }
+.m-sintra .d-nostril { fill: #6e1f1d; }
+.m-sintra .d-mouth { fill: none; stroke: #6e1f1d; stroke-width: 1.2; stroke-linecap: round; }
+.m-sintra .wing path:first-child { fill: #e3a63c; }
+.m-sintra .wing-b path { fill: #c48a2c; }
+.m-sintra .feather { stroke: #b06c22; }
+.m-sintra .foot { stroke: #8e2e2a; stroke-width: 2.6; }
+.m-sintra .wing { transform-origin: 35px 32px; }
+.m-sintra .wing-b { transform-origin: 38px 27px; }
+/* Cascais: sailor gull — white glaze, dove-grey wings with navy tips, yellow beak with the red spot, sailor's cap */
+.m-cascais .g-body { fill: #fbf8f1; stroke: #cdd3dc; stroke-width: 0.8; }
+.m-cascais .g-tail, .m-cascais .wing path:first-child, .m-cascais .wing-b path:first-child { fill: #a3aec0; }
+.m-cascais .g-tip, .m-cascais .g-tipw, .m-cascais .g-tipb { fill: #1f2a52; }
+.m-cascais .g-beak { fill: #f0b53a; }
+.m-cascais .g-spot { fill: #d2473a; }
+.m-cascais .g-crown { fill: #ffffff; stroke: #aab4c3; stroke-width: 1; }
+.m-cascais .g-band, .m-cascais .g-ribbon { fill: #1f2a52; }
+.m-cascais .g-anchor { fill: none; stroke: #e8b443; stroke-width: 1.2; stroke-linecap: round; }
+.m-cascais .feather { stroke: #7d8aa0; }
+.m-cascais .shine { stroke: rgba(255, 255, 255, 0.9); }
+.m-cascais .foot { stroke: #e8903c; }
+/* Setúbal: Sado dolphin — blue-grey glaze, pale belly, a cobalt splash */
+.m-setubal .p-body { fill: #6c88a6; }
+.m-setubal .p-fin, .m-setubal .p-fluke, .m-setubal .wing path { fill: #4f6787; }
+.m-setubal .p-belly { fill: #eef2f3; }
+.m-setubal .p-mouth { fill: none; stroke: #33415c; stroke-width: 1.1; stroke-linecap: round; }
+.m-setubal .p-wave { fill: none; stroke: #1b4c9c; stroke-width: 2.2; stroke-linecap: round; }
+.m-setubal .p-drop { fill: #1b4c9c; stroke: none; }
+.m-setubal .wing { transform-origin: 30px 38px; }
+/* Barreiro: little steam engine — railway green boiler, terracotta cab, brass dome, top-hat chimney */
+.m-barreiro .t-boiler { fill: #2f6150; }
+.m-barreiro .t-hoop { fill: none; stroke: #d6a446; stroke-width: 1.3; }
+.m-barreiro .t-cab { fill: #b9473a; }
+.m-barreiro .t-roof, .m-barreiro .t-hat, .m-barreiro .t-brim { fill: #1d2236; }
+.m-barreiro .t-hatband { fill: #b9473a; }
+.m-barreiro .t-window { fill: #f4ecdc; }
+.m-barreiro .t-dome { fill: #d9a441; }
+.m-barreiro .t-front { fill: #3a4256; }
+.m-barreiro .t-face { fill: #f4ecdc; }
+.m-barreiro .t-beam { fill: #b9473a; }
+.m-barreiro .t-mouth { fill: none; stroke: #3a2a2a; stroke-width: 1.2; stroke-linecap: round; }
+.m-barreiro .t-steam { fill: #fbf8f1; stroke: #cfd5de; stroke-width: 0.8; }
+.m-barreiro .t-wheel { fill: #1d2236; stroke: none; }
+.m-barreiro .t-hub { fill: #b9473a; stroke: none; }
+.m-barreiro .t-rod { stroke: #c9ccd4; stroke-width: 1.6; }
+.m-barreiro .wing { transform-origin: 26px 12px; animation: alf-puff 2.6s ease-in-out infinite; }
+/* Ericeira: surfing sea urchin — violet glaze, a cream board with cobalt stripes, an Atlantic wave */
+.m-ericeira .u-spine { fill: #3b2652; stroke: #3b2652; stroke-width: 0.8; stroke-linejoin: round; }
+.m-ericeira .u-body { fill: #5b3a7a; }
+.m-ericeira .u-dots { stroke: #c3a6de; stroke-width: 1.8; stroke-linecap: round; }
+.m-ericeira .u-board { fill: #f6efe0; stroke: #d8cdb6; stroke-width: 0.8; }
+.m-ericeira .u-stripe { fill: none; stroke: #1b4c9c; stroke-width: 1.6; stroke-linecap: round; }
+.m-ericeira .u-stripe2 { fill: none; stroke: #c4603f; stroke-width: 1; stroke-linecap: round; }
+.m-ericeira .u-wave { fill: #1b4c9c; }
+.m-ericeira .u-foam { fill: #fbf8f1; }
+.m-ericeira .u-mouth { fill: none; stroke: #241631; stroke-width: 1.2; stroke-linecap: round; }
+.m-ericeira .u-spray { stroke: #1b4c9c; stroke-width: 1.3; }
+.m-ericeira .wing { transform-origin: 60px 48px; animation: alf-swell 3.2s ease-in-out infinite; }
+.m-ericeira.alf-svg { animation-name: alf-surf; }
+/* Loures: saloio donkey — warm grey coat, cream muzzle, black felt hat, red striped alforge */
+.m-loures .b-body, .m-loures .b-ear, .m-loures .b-ear2 { fill: #8f8580; }
+.m-loures .b-leg { fill: none; stroke: #8f8580; stroke-width: 4; stroke-linecap: round; }
+.m-loures .b-hoof { fill: #3a302c; stroke: none; }
+.m-loures .b-tail { fill: none; stroke: #8f8580; stroke-width: 2; stroke-linecap: round; }
+.m-loures .b-tuft, .m-loures .b-mane { fill: #3f3532; }
+.m-loures .b-muzzle { fill: #eee4d4; }
+.m-loures .b-inner { fill: #e9b2a6; }
+.m-loures .b-nostril { fill: #5a4842; }
+.m-loures .b-mouth { fill: none; stroke: #5a4842; stroke-width: 1.1; stroke-linecap: round; }
+.m-loures .b-blanket { fill: #b9473a; }
+.m-loures .b-stripe { fill: none; stroke: #1b4c9c; stroke-width: 1.8; }
+.m-loures .b-fringe { stroke: #e8b443; stroke-width: 1.2; stroke-linecap: round; }
+.m-loures .b-brim, .m-loures .b-crown { fill: #1d1d24; }
+.m-loures .b-band { fill: #b9473a; }
+.m-loures .wing { transform-origin: 19px 18px; animation: alf-ear 6s ease-in-out infinite; }
+:where(.alf-svg) .wing { transform-origin: 30px 30px; animation: alf-preen 7s ease-in-out infinite; }
+:where(.alf-svg) .wing-b { transform-origin: 36px 31px; } .alf-svg .wing-b { opacity: 0; }
+.alf-svg .eye, .alf-svg .glint { transform-box: fill-box; transform-origin: center; animation: alf-blink 5.2s infinite; }
+.alf-bird.fly .alf-svg { animation: none; }
+.alf-bird.fly .wing { animation: alf-flap 0.2s ease-in-out infinite alternate; }
+.alf-bird.fly .wing-b { opacity: 1; animation: alf-flap-b 0.2s ease-in-out infinite alternate; }
+.alf-bird.fly .foot { opacity: 0; }
+.alf-bird.fly .m-barreiro .wing, .alf-bird.fly .m-ericeira .wing { animation: alf-puff 0.35s ease-in-out infinite; }
+.alf-bird.east .alf-svg { transform: scaleX(-1); }
+.alf.busy .alf-bird .alf-svg { animation: alf-hop 0.9s ease-in-out infinite; }
+@keyframes alf-bob { 0%, 100% { transform: translateY(0) rotate(0deg); } 50% { transform: translateY(-2.5px) rotate(-2deg); } }
+@keyframes alf-hop { 0%, 100% { transform: translateY(0) rotate(0); } 30% { transform: translateY(-5px) rotate(-6deg); } 60% { transform: translateY(0) rotate(3deg); } }
+@keyframes alf-preen { 0%, 86%, 100% { transform: rotate(0); } 90% { transform: rotate(-16deg); } 94% { transform: rotate(-4deg); } }
+@keyframes alf-flap { from { transform: rotate(8deg) scaleY(0.9); } to { transform: rotate(-38deg) scaleY(1.06); } }
+@keyframes alf-flap-b { from { transform: rotate(18deg); } to { transform: rotate(-24deg); } }
+@keyframes alf-puff { 0%, 100% { transform: translate(0, 0) scale(1); opacity: 1; } 50% { transform: translate(1.5px, -2px) scale(1.12); opacity: 0.8; } }
+@keyframes alf-swell { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(-5deg) scaleY(1.06); } }
+@keyframes alf-surf { 0%, 100% { transform: translateY(0) rotate(0deg); } 50% { transform: translateY(-2px) rotate(3deg); } }
+@keyframes alf-ear { 0%, 82%, 100% { transform: rotate(0); } 86% { transform: rotate(-14deg); } 90% { transform: rotate(4deg); } 94% { transform: rotate(-6deg); } }
+@keyframes alf-blink { 0%, 95%, 100% { transform: scaleY(1); } 97% { transform: scaleY(0.1); } }
+
+/* the chat: glazed panel with an azulejo frieze along the top */
+.alf-panel {
+  position: fixed; z-index: 7; bottom: calc(max(16px, env(safe-area-inset-bottom)) + 44px); right: clamp(16px, calc(50vw - 560px), 26vw);
+  width: var(--alf-w); height: min(620px, calc(100vh - 150px)); display: flex; flex-direction: column; overflow: hidden;
+  border-radius: 22px; border: 1px solid var(--line); color: var(--ink);
+  background: color-mix(in srgb, var(--glaze) 86%, transparent);
+  backdrop-filter: blur(22px) saturate(1.3); -webkit-backdrop-filter: blur(22px) saturate(1.3);
+  box-shadow: 0 18px 54px rgba(30, 30, 50, 0.24), 0 2px 8px rgba(30, 30, 50, 0.08);
+  opacity: 0; transform: translate(6px, 10px) scale(0.42); transform-origin: calc(100% - 32px) calc(100% - 20px);   /* pops out of the nest */
+  transition: opacity 0.22s ease, transform 0.46s cubic-bezier(.2, .9, .25, 1.12);
+  -webkit-user-select: text; user-select: text;
+}
+body.night .alf-panel { background: rgba(26, 31, 46, 0.86); }
+.alf-panel.in { opacity: 1; transform: none; }
+.alf-panel[hidden] { display: none; }
+.alf-head {
+  position: relative; flex: none; display: flex; align-items: center; gap: 6px; padding: 21px 8px 7px 14px;
+  border-bottom: 1px solid var(--line);
+}
+.alf-head::before {   /* azulejo frieze: cobalt quarter-flowers on glaze, a hand-painted band */
+  content: ''; position: absolute; inset: 0 0 auto; height: 12px; opacity: 0.9;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='14' viewBox='0 0 28 14'%3E%3Crect width='28' height='14' fill='%23f7f3ea'/%3E%3Cg fill='%231b4c9c'%3E%3Cpath d='M14 1.6c1.9 1.9 1.9 4 0 5.9-1.9-1.9-1.9-4 0-5.9zM14 12.4c1.9-1.9 1.9-4 0-5.9-1.9 1.9-1.9 4 0 5.9zM8.1 7c1.9-1.9 4-1.9 5.9 0-1.9 1.9-4 1.9-5.9 0zM19.9 7c-1.9-1.9-4-1.9-5.9 0 1.9 1.9 4 1.9 5.9 0z'/%3E%3Cpath d='M0 0h3.2A3.2 3.2 0 0 1 0 3.2zM28 0h-3.2A3.2 3.2 0 0 0 28 3.2zM0 14h3.2A3.2 3.2 0 0 0 0 10.8zM28 14h-3.2a3.2 3.2 0 0 1 3.2-3.2z'/%3E%3C/g%3E%3Cpath d='M0 13.5h28' stroke='%231b4c9c' stroke-width='1'/%3E%3C/svg%3E") repeat-x 0 0 / 24px 12px;
+}
+body.night .alf-head::before { opacity: 0.55; }
+.alf-perch { position: absolute; left: 50px; top: -16px; width: 1px; height: 1px; }   /* the swallow sits on the panel's top rim */
+.alf-bird.perched { width: 58px; height: 52px; }
+.alf-bird { transition: width 0.3s ease, height 0.3s ease, opacity 0.25s ease; }
+/* wide screens: docked bottom right, where the swallow lives (the layer dock folds while the chat is open) */
+@media (min-width: 641px) {
+  .alf-panel { right: max(12px, env(safe-area-inset-right)); top: auto; bottom: max(16px, env(safe-area-inset-bottom)); height: min(540px, calc(100vh - 140px)); border-radius: 18px; width: min(var(--alf-w), calc(100vw - 24px)); }
+}
+/* … and above the time slider where the two would meet (slider is 440 px wide, centred) */
+@media (min-width: 641px) and (max-width: 1290px) { .alf-panel { bottom: calc(max(16px, env(safe-area-inset-bottom)) + 62px); } }
+.alf-name { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.1; }
+.alf-name b { font: italic 650 19px/1.05 'Lisboa Display', 'Fraunces', Georgia, serif; color: var(--azul); letter-spacing: -0.01em; }
+.alf-name small { color: var(--muted); font-size: 11px; margin-top: 1px; }
+.alf-head button {
+  flex: none; width: 34px; height: 34px; border-radius: 50%; border: 0; background: transparent; color: var(--muted); cursor: pointer;
+  display: grid; place-items: center; transition: background 0.2s, color 0.2s;
+}
+.alf-head button:hover { background: var(--line); color: var(--ink); }
+.alf-head svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+.alf-body { position: relative; flex: 1; min-height: 0; display: flex; }
+.alf-log { scrollbar-width: none; -ms-overflow-style: none; }
+.alf-log::-webkit-scrollbar { display: none; }
+.alf-rail { position: absolute; top: 10px; bottom: 10px; right: 3px; width: 9px; cursor: pointer; opacity: 0; transition: opacity 0.35s ease; touch-action: none; }
+.alf-rail::before {   /* the rail: a dotted cobalt line, like the frieze's border */
+  content: ''; position: absolute; top: 2px; bottom: 2px; left: 4px; width: 1px;
+  background: radial-gradient(circle, color-mix(in srgb, var(--azul) 45%, transparent) 0.7px, transparent 1px) 0 0 / 1px 5px repeat-y;
+}
+.alf-rail i {   /* the thumb: a little glazed cobalt pill with a highlight down its side */
+  position: absolute; left: 1.5px; top: 0; width: 6px; border-radius: 4px; cursor: grab;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--azul) 82%, white) 0 30%, var(--azul) 30% 100%);
+  box-shadow: 0 1px 2px rgba(20, 30, 70, 0.25), inset 0 0 0 0.5px rgba(255, 255, 255, 0.35);
+  transition: width 0.15s ease, left 0.15s ease;
+}
+.alf-body:hover .alf-rail, .alf-rail.on, .alf-rail.drag { opacity: 1; }
+.alf-rail:hover i, .alf-rail.drag i { width: 8px; left: 0.5px; }
+.alf-rail.drag i { cursor: grabbing; }
+.alf-rail.off { display: none; }
+@media (hover: none) { .alf-rail i { pointer-events: none; } .alf-rail { pointer-events: none; } }
+.alf-log { flex: 1; min-height: 0; overflow-y: auto; padding: 10px 16px 6px 11px; display: flex; flex-direction: column; gap: 8px; overscroll-behavior: contain; }
+.alf-m { max-width: 90%; font-size: 13px; line-height: 1.45; animation: alf-in 0.32s cubic-bezier(.2, .8, .2, 1); overflow-wrap: anywhere; }
+.alf-m p { margin: 0 0 6px; } .alf-m p:last-child { margin-bottom: 0; }
+.alf-m ul, .alf-m ol { margin: 3px 0 5px; padding-left: 17px; } .alf-m li { margin: 1px 0; }
+.alf-m b { font-weight: 650; }
+.alf-m code { font-size: 0.92em; background: var(--line); border-radius: 4px; padding: 0 4px; }
+.alf-m a { color: var(--azul); }
+.alf-m.a { align-self: flex-start; padding: 7px 11px; border-radius: 4px 15px 15px 15px; background: color-mix(in srgb, white 55%, transparent); border: 1px solid var(--line); }
+body.night .alf-m.a { background: rgba(255, 255, 255, 0.06); }
+.alf-m.u { align-self: flex-end; padding: 6px 11px; border-radius: 15px 15px 4px 15px; background: var(--azul-deep); color: #fff; }
+body.night .alf-m.u { background: #2e4f96; }
+.alf-m.hello { font-size: 13px; color: var(--ink); }
+.alf-m.err { border-color: color-mix(in srgb, var(--terracotta) 40%, transparent); }
+.alf-retry { margin-top: 6px; border: 0; border-radius: 999px; padding: 6px 12px; background: var(--terracotta); color: #fff; font: inherit; font-size: 13px; font-weight: 650; cursor: pointer; }
+@keyframes alf-in { from { opacity: 0; transform: translateY(6px); } }
+.alf-status { display: flex; align-items: center; gap: 4px; color: var(--muted); font-size: 11.5px; margin-top: 2px; }
+.alf-status i { width: 5px; height: 5px; border-radius: 50%; background: var(--azul); opacity: 0.35; animation: alf-dot 1.2s infinite; }
+.alf-status i:nth-child(2) { animation-delay: 0.15s; } .alf-status i:nth-child(3) { animation-delay: 0.3s; }
+.alf-status span { margin-left: 5px; font-style: italic; }
+@keyframes alf-dot { 0%, 60%, 100% { opacity: 0.25; transform: none; } 30% { opacity: 1; transform: translateY(-2px); } }
+.alf-src { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin-top: 7px; font-size: 11.5px; }
+.alf-src span { color: var(--muted); margin-right: 2px; }
+.alf-src a { padding: 2px 8px; border-radius: 999px; background: var(--line); color: var(--ink); text-decoration: none; }
+.alf-tips { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 2px; animation: alf-in 0.4s 0.1s both; }
+.alf-tips button {
+  border: 1px solid color-mix(in srgb, var(--azul) 30%, transparent); background: color-mix(in srgb, var(--glaze) 60%, transparent); color: var(--azul);
+  border-radius: 999px; padding: 5px 10px; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; transition: background 0.2s;
+}
+.alf-tips button:hover { background: color-mix(in srgb, var(--azul) 10%, transparent); }
+
+.alf-form { flex: none; display: flex; align-items: flex-end; gap: 7px; padding: 8px 8px 9px 11px; border-top: 1px solid var(--line); }
+.alf-form textarea {
+  flex: 1; min-width: 0; resize: none; border: 1px solid var(--line); border-radius: 16px; padding: 7px 12px; max-height: 96px;
+  font: inherit; font-size: 13.5px; line-height: 1.35; color: var(--ink); background: color-mix(in srgb, white 70%, transparent); outline: none;
+}
+body.night .alf-form textarea { background: rgba(255, 255, 255, 0.07); }
+.alf-form textarea:focus { border-color: color-mix(in srgb, var(--azul) 50%, transparent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--azul) 12%, transparent); }
+.alf-send { flex: none; width: 34px; height: 34px; border-radius: 50%; border: 0; background: var(--terracotta); color: #fff; cursor: pointer; display: grid; place-items: center; transition: transform 0.15s, opacity 0.2s; }
+.alf-send:active { transform: scale(0.92); }
+.alf.busy .alf-send { opacity: 0.45; pointer-events: none; }
+.alf-send svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 2.3; stroke-linecap: round; stroke-linejoin: round; }
+
+/* phones: a sheet over the bottom of the screen; folds to a peek when the map shows something */
+.alf-peek {
+  position: fixed; z-index: 7; left: 10px; right: 10px; bottom: calc(max(10px, env(safe-area-inset-bottom)) + 52px); padding: 10px 14px 10px 66px;
+  border-radius: 18px; border: 1px solid var(--line); background: var(--glass); color: var(--ink); text-align: left; font: inherit; cursor: pointer;
+  backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); box-shadow: 0 8px 30px rgba(30, 30, 50, 0.18); animation: alf-in 0.3s;
+  display: flex; flex-direction: column; gap: 2px;
+}
+.alf-peek[hidden] { display: none; }
+.alf-peek span { font-size: 13.5px; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.alf-peek small { font-size: 11.5px; color: var(--azul); font-weight: 600; }
+@media (max-width: 640px) {
+  .alf-nest { width: 56px; height: 56px; right: max(12px, env(safe-area-inset-right)); bottom: calc(max(16px, env(safe-area-inset-bottom)) + 52px); }
+  .alf-bird { width: 50px; height: 45px; }
+  .alf-panel {
+    left: 8px; right: 8px; width: auto; bottom: calc(max(8px, env(safe-area-inset-bottom)) + var(--kb));
+    height: calc(min(76vh, 640px) - var(--kb) * 0.35); max-height: calc(100dvh - var(--kb) - 70px); border-radius: 24px; transform-origin: calc(100% - 40px) 100%;
+  }
+  .alf.peeking .alf-bird { pointer-events: none; }
+  .alf-form textarea { font-size: 16px; }   /* below 16 px iOS zooms into the field */
+  .alf-m { font-size: 14px; }
+}
+body.driving .alf, body.driving .alf-bird { display: none !important; }
+@media (prefers-reduced-motion: reduce) { .alf-svg, .alf-svg *, .alf-panel { animation: none !important; transition: none !important; } }
+
+/* pins the assistant drops for a set of places (mark_places): a cobalt tile with its number, a small caption */
+.maplabel.alf-pin { flex-direction: row; gap: 5px; padding: 3px 9px 3px 3px; border-radius: 999px; background: var(--glass); border: 1px solid color-mix(in srgb, var(--azul) 35%, transparent);
+  box-shadow: 0 3px 10px rgba(20, 30, 70, 0.22); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); animation: alf-pin-in 0.35s ease both; }
+.maplabel.alf-pin::after { content: ''; position: absolute; left: 50%; bottom: -6px; width: 2px; height: 6px; margin-left: -1px; background: var(--azul); border-radius: 1px; }
+.maplabel.alf-pin b { display: grid; place-items: center; width: 20px; height: 20px; border-radius: 6px; background: var(--azul); color: #fff; font-size: 11.5px; font-weight: 750;
+  box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.35); }
+.maplabel.alf-pin span { font-size: 11.5px; font-weight: 600; color: var(--ink); }
+@keyframes alf-pin-in { from { opacity: 0; } }   /* opacity only: the label layer owns transform */
+.maplabel.alf-pin b { animation: alf-pin-pop 0.45s cubic-bezier(.2, .9, .3, 1.3) both; }
+@keyframes alf-pin-pop { from { transform: scale(0.4); } }
+
+/* the guide's look follows the region in view (src/ui/mascots.js): the swap pops through a ring of glaze */
+.alf-who { width: 100%; height: 100%; transform-origin: 50% 70%; }
+.alf-poof {
+  position: absolute; left: 50%; top: 55%; width: 70px; height: 70px; border-radius: 50%; pointer-events: none; opacity: 0;
+  border: 2.5px dotted color-mix(in srgb, var(--azul, #1b4c9c) 80%, white); box-shadow: 0 0 0 4px color-mix(in srgb, var(--glaze, #f7f3ea) 60%, transparent) inset;
+}
