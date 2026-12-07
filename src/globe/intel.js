@@ -322,7 +322,10 @@ void main() {
   // ─── picking ───
   function pickAt(x, y) {
     // labels first (their whole plate), then aircraft, then ships
-    for (let i = placed.length - 1; i >= 0; i--) { const p = placed[i]; if (x >= p.x - 4 && x <= p.x + p.w + 4 && y >= p.y - 4 && y <= p.y + p.h + 4) return p; }
+    for (let i = placed.length - 1; i >= 0; i--) {
+      const p = placed[i], m = p.layer === 'lisboa' ? 0 : 4;   // (Lisbon takes you down to the city: only a click on its own plate)
+      if (x >= p.x - m && x <= p.x + p.w + m && y >= p.y - m && y <= p.y + p.h + m) return p;
+    }
     let best = null, bd = 13 * 13;
     const scan = (rows, layer, h) => { for (const r of rows) { const s = screen(r.lat, r.lon, h(r), _sp); if (!s) continue; const d = (s.x - x) ** 2 + (s.y - y) ** 2; if (d < bd) { bd = d; best = { layer, d: r }; } } };
     if (L.air.on) scan(D.air, 'air', (r) => Math.max(1500, (r.alt > 0 ? r.alt : 0) * 0.3048));

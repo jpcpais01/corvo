@@ -43,7 +43,7 @@ export function initGlobe({ renderer, camera, controls, canvas, origin, sunDir, 
   const layer = document.createElement('div'); layer.className = 'gx-input'; layer.hidden = true;
   const hud = document.createElement('div'); hud.className = 'gx-hud'; hud.hidden = true;
   document.body.append(layer, hud);
-  const intel = createIntel({ frame, gcam, scene, hud, mobile, invalidate: touch, uniforms: earth.uniforms, enterCity: () => toCity(), flyTo: (lat, lon, range) => flyTo(lat, lon, range), attrib: EARTH_ATTRIB });
+  const intel = createIntel({ frame, gcam, scene, hud, mobile, invalidate: touch, uniforms: earth.uniforms, enterCity: () => { if (calm()) toCity(); }, flyTo: (lat, lon, range) => flyTo(lat, lon, range), attrib: EARTH_ATTRIB });
 
   // ─── poses ───
   const pose = { lat: origin.lat, lon: origin.lon, range: 20e6, head: 0, tilt: 0, h: 0 };
@@ -130,7 +130,7 @@ export function initGlobe({ renderer, camera, controls, canvas, origin, sunDir, 
     layer.hidden = false; controls.enabled = false;
   }
   function settle(m) {
-    mode = m; fl = null;
+    mode = m; fl = null; settledAt = performance.now(); zoomedIn = false; zoomTo = null; vel = { lat: 0, lon: 0 };
     const g = m === 'globe';
     root.classList.toggle('cx-globe', g); hud.hidden = !g; layer.hidden = !g;
     controls.enabled = !g;
@@ -168,6 +168,7 @@ export function initGlobe({ renderer, camera, controls, canvas, origin, sunDir, 
   }
 
   // ─── input (globe) ───
+  let zoomedIn = false;
   const ptrs = new Map(); let drag = null, vel = { lat: 0, lon: 0 }, zoomTo = null, downAt = null;
   const kpx = () => (pose.range / focal()) / frame.R / D2R * renderer.getPixelRatio();   // degrees of arc per CSS pixel at the target
   layer.addEventListener('pointerdown', (e) => {
@@ -185,7 +186,7 @@ export function initGlobe({ renderer, camera, controls, canvas, origin, sunDir, 
     if (mode !== 'globe' || !drag) return;
     if (drag.pinch != null && ptrs.size >= 2) {
       const [a, b] = [...ptrs.values()], d = Math.hypot(a.x - b.x, a.y - b.y), ang = Math.atan2(b.y - a.y, b.x - a.x), my = (a.y + b.y) / 2;
-      setRange(pose.range * (drag.pinch / Math.max(1, d)));
+      if (calm()) { setRange(pose.range * (drag.pinch / Math.max(1, d))); zoomedIn = d > drag.pinch; }
       pose.head = wrap(pose.head - (ang - drag.ang));
       pose.tilt = clampTilt(pose.tilt - (my - drag.my) * 0.005);
       drag.pinch = d; drag.ang = ang; drag.my = my; touch(); return;
@@ -214,7 +215,8 @@ export function initGlobe({ renderer, camera, controls, canvas, origin, sunDir, 
     e.preventDefault(); if (mode !== 'globe') return;
     if (fl?.kind === 'glide') fl = null;
     const k = Math.exp(THREE.MathUtils.clamp(e.deltaY * (e.deltaMode === 1 ? 33 : 1), -240, 240) * 0.0016);
-    zoomTo = Math.max(MINR, Math.min(MAXR, (zoomTo ?? pose.range) * k));
+    if (!calm()) return;   // (wheel ticks still arriving from the zoom-out)
+    zoomTo = Math.max(MINR, Math.min(MAXR, (zoomTo ?? pose.range) * k)); zoomedIn = k < 1;
   }, { passive: false });
   const MINR = 60000, MAXR = 4.5e7;
   const setRange = (r) => { pose.range = Math.max(MINR, Math.min(MAXR, r)); zoomTo = null; };
@@ -231,13 +233,20 @@ export function initGlobe({ renderer, camera, controls, canvas, origin, sunDir, 
   const drivingNow = () => document.body.classList.contains('driving');
   addEventListener('keydown', (e) => {
     if (/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName) || document.activeElement?.isContentEditable || e.metaKey || e.ctrlKey || e.altKey) return;
-    if (mode === 'globe' && (e.key === 'Escape')) { if (intel.selected) intel.select(null); else toCity(); }
+    if ((e.key === 'g' || e.key === 'G') && !e.repeat) { toggle(); return; }
+    if (mode === 'globe' && e.key === 'Escape' && !e.repeat) { if (intel.selected) intel.select(null); else if (calm()) toCity(); }
     if (mode === 'globe' && (e.key === 'n' || e.key === 'N')) { pose.head = 0; pose.tilt = 0; touch(); }
   });
 
+  // ─── explicit actions only ───
+  // The way back is never implied: a toggle mid-flight (a double click on the button, a held key) is ignored, and nothing
+  // returns to the city in the first moments after the globe settles (a click or wheel tick left over from the climb).
+  let settledAt = 0;
+  const calm = () => mode === 'globe' && performance.now() - settledAt > 900;
+  function toggle() { if (mode === 'city') toGlobe(); else if (calm()) toCity(); }
   // ─── the rail button ───
-  const act = registerAction?.({ id: 'globo', label: 'Globo', key: 'G', icon: '<circle cx="12" cy="12" r="8.6"/><path d="M3.4 12h17.2M12 3.4c2.6 2.4 3.9 5.3 3.9 8.6s-1.3 6.2-3.9 8.6M12 3.4C9.4 5.8 8.1 8.7 8.1 12s1.3 6.2 3.9 8.6"/>', run: () => (mode === 'city' ? toGlobe() : toCity()) });
-  hud.addEventListener('click', (e) => { if (e.target.closest('[data-gx="city"]')) toCity(); if (e.target.closest('[data-gx="north"]')) { pose.head = 0; pose.tilt = 0; touch(); } });
+  const act = registerAction?.({ id: 'globo', label: 'Globo', key: 'G', icon: '<circle cx="12" cy="12" r="8.6"/><path d="M3.4 12h17.2M12 3.4c2.6 2.4 3.9 5.3 3.9 8.6s-1.3 6.2-3.9 8.6M12 3.4C9.4 5.8 8.1 8.7 8.1 12s1.3 6.2 3.9 8.6"/>', run: () => toggle() });
+  hud.addEventListener('click', (e) => { if (e.target.closest('[data-gx="city"]') && calm()) toCity(); if (e.target.closest('[data-gx="north"]')) { pose.head = 0; pose.tilt = 0; touch(); } });
 
   // ─── the crossfade: the globe into a target, laid over the city ───
   let rt = null;
@@ -292,7 +301,7 @@ export function initGlobe({ renderer, camera, controls, canvas, origin, sunDir, 
       if (!drag && (Math.abs(vel.lat) + Math.abs(vel.lon) > 1e-3)) { move(vel.lat * dt, vel.lon * dt); const k = Math.exp(-dt * 4.5); vel.lat *= k; vel.lon *= k; }
       if (zoomTo != null) { const l = LOG(pose.range), lt = LOG(zoomTo), nl = l + (lt - l) * Math.min(1, dt * 9); pose.range = Math.exp(nl); pose.tilt = clampTilt(pose.tilt); touch(); if (Math.abs(lt - nl) < 1e-3) { pose.range = zoomTo; zoomTo = null; } }
       // zoomed into Lisbon: carry on down into the city
-      if (pose.range < 100000 && arcBetween(pose, origin) < 160000) toCity(saved ? { ...saved } : undefined);
+      if (zoomedIn && calm() && pose.range < 100000 && arcBetween(pose, origin) < 160000) toCity(saved ? { ...saved } : undefined);
     }
     mix = sstep(LOG(H0), LOG(H1), LOG(pose.range));
     if (fl) touch();
