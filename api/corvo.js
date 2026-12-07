@@ -7,6 +7,9 @@
 //   ?k=rel&repo=iLisboa&tag=pattern-live[&a=asset] — list a public release's assets, or proxy one (GitHub has no CORS)
 //   ?k=tle     — orbital elements (CelesTrak OMM JSON) of every imaging, radar, weather and military satellite we model, merged
 //                and CDN-cached 4 h so CelesTrak sees one request per group per 4 h, not one per viewer
+//   ?k=camhash — integrity of the public road cameras: for each, a SHA-1 of the current picture's bytes, its size and the
+//                server's Last-Modified. The deception engine watches the sequence: identical bytes long past the camera's
+//                refresh period = frozen; a picture that comes back after others = looped feed.
 //   ?k=ping
 const UA = { 'user-agent': 'CORVO (open-data intel console)' };
 const REPOS = new Set(['iLisboa', 'corvo']);
@@ -59,6 +62,23 @@ async function tle(res) {
   return { t: Date.now() / 1000, ok, of: urls.length, sats: [...by.values()] };
 }
 
+async function camhash(res) {
+  const { createHash } = await import('node:crypto');
+  const list = await getJson('https://i-lisboa.vercel.app/api/cameras', 8000);
+  const cams = (list.cams || []).filter((c) => c.img && /^https:\/\//.test(c.img) && c.src !== 'windy');
+  const out = {};
+  await Promise.all(cams.map(async (c) => {
+    try {
+      const r = await fetch(c.img + (c.img.includes('?') ? '&' : '?') + '_=' + Date.now(), { headers: UA, signal: AbortSignal.timeout(7000), redirect: 'follow' });
+      if (!r.ok) { out[c.id] = { err: r.status }; return; }
+      const b = Buffer.from(await r.arrayBuffer());
+      out[c.id] = { h: createHash('sha1').update(b).digest('hex').slice(0, 12), n: b.length, lm: r.headers.get('last-modified') || '', every: c.every || 60, name: c.name, lat: c.lat, lon: c.lon };
+    } catch (e) { out[c.id] = { err: String(e.name || e.message) }; }
+  }));
+  res.setHeader('Cache-Control', 'public, s-maxage=45, stale-while-revalidate=30');
+  return { t: Date.now() / 1000, cams: out };
+}
+
 async function rel(req, res) {
   const repo = String(req.query.repo || 'iLisboa'), tag = String(req.query.tag || '');
   if (!REPOS.has(repo) || !/^[\w.-]{1,60}$/.test(tag)) throw new Error('bad release');
@@ -81,7 +101,7 @@ async function rel(req, res) {
 export default async function handler(req, res) {
   try {
     const k = req.query?.k;
-    const out = k === 'planes' ? await planes(res) : k === 'routes' ? await routes(req, res) : k === 'tle' ? await tle(res) : k === 'rel' ? await rel(req, res)
+    const out = k === 'planes' ? await planes(res) : k === 'routes' ? await routes(req, res) : k === 'tle' ? await tle(res) : k === 'camhash' ? await camhash(res) : k === 'rel' ? await rel(req, res)
       : k === 'ping' ? { ok: true, t: Date.now() / 1000 } : (() => { throw new Error('unknown k'); })();
     if (out) { res.setHeader('Content-Type', 'application/json'); res.status(200).send(JSON.stringify(out)); }
   } catch (e) {

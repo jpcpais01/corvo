@@ -22,7 +22,7 @@ const STATE = ['NORMAL', 'VIGIA', 'ALERTA'];
 const KIND = { ANOMALIA: 'Anomalias', GNSS: 'GNSS', SISMO: 'Sismos', MULTIDÃO: 'Multidões' };
 const SHORT = { ANOMALIA: 'ANOM', GNSS: 'GNSS', SISMO: 'SISM', MULTIDÃO: 'MULT' };
 // deep-intel engines (src/intel/deep, via the bus): a segment appears only while that engine has something to report
-const DEEP = { ÓRBITA: ['Órbitas', 'ORB'], ENGANO: ['Engano', 'ENG'], INTENÇÃO: ['Intenção', 'INT'], PREVISÃO: ['Previsão', 'PREV'], ATIVIDADE: ['Atividade', 'ATV'], APAGÃO: ['Apagões', 'APG'], SOLO: ['Solo', 'SOLO'] };
+const DEEP = { EMERGÊNCIA: ['Emergência', 'SOS'], ÓRBITA: ['Órbitas', 'ORB'], ENGANO: ['Engano', 'ENG'], INTENÇÃO: ['Intenção', 'INT'], PREVISÃO: ['Previsão', 'PREV'], ATIVIDADE: ['Atividade', 'ATV'], APAGÃO: ['Apagões', 'APG'], SOLO: ['Solo', 'SOLO'] };
 const typing = () => /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName) || document.activeElement?.isContentEditable;
 const store = (k, v) => { try { localStorage.setItem(k, v); } catch { /* private mode */ } };
 

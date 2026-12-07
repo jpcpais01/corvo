@@ -24,3 +24,10 @@
 .smt-panel.dp .dp-tabs button { background: none; border: 1px solid rgba(127, 231, 255, .18); color: #8fb0bb; font: inherit; font-size: 10px; padding: 3px 8px; border-radius: 3px; cursor: pointer; }
 .smt-panel.dp .dp-tabs button.on { color: #7FE7FF; border-color: #7FE7FF; }
 @media (max-width: 760px) { .smt-panel.dp aside { width: auto; } }
+.maplabel.dec-pin, .maplabel.int-pin { display: flex; align-items: center; gap: 6px; padding: 2px 7px 2px 5px; border: 1px solid rgba(255, 176, 32, .55); border-radius: 3px; background: rgba(5, 7, 10, .86); color: #eaf6fa; font: 500 10px/1.2 var(--mono, monospace); white-space: nowrap; cursor: pointer; }
+.maplabel.dec-pin i { width: 7px; height: 7px; transform: rotate(45deg); background: #ffb020; }
+.maplabel.dec-pin.s2 { border-color: #ff3b3b; } .maplabel.dec-pin.s2 i { background: #ff3b3b; animation: cv-pulse 1.25s ease-out infinite; }
+.maplabel.dec-pin.s0 { border-color: rgba(127, 231, 255, .35); } .maplabel.dec-pin.s0 i { background: #7FE7FF; }
+.maplabel.dec-pin span, .maplabel.int-pin span { color: #7f9aa4; } .maplabel.dec-pin.sel, .maplabel.int-pin.sel { border-color: #7FE7FF; }
+.maplabel.int-pin { border-color: rgba(127, 231, 255, .35); } .maplabel.int-pin i { width: 7px; height: 7px; border-radius: 50%; background: #7FE7FF; }
+.maplabel.int-pin.s1 { border-color: rgba(255, 176, 32, .55); } .maplabel.int-pin.s1 i { background: #ffb020; }
