@@ -39,6 +39,7 @@ import { view } from './corvo/view.js';
 import { initDeep } from './intel/deep/index.js';
 import { deriveVaryings } from './perf/derive.js';
 import { createFaceTable, FACETAB } from './perf/facetab.js';
+import { createVisBuf, VISBUF } from './perf/visbuf.js';
 import './corvo/tools.css';   // last: the tools' panels in the console's language (after every layer's own sheet)
 
 const isMobile = matchMedia('(pointer: coarse)').matches || Math.min(screen.width, screen.height) < 700;
@@ -133,6 +134,7 @@ oceanP.then((m) => { country.bend(m); invalidate(); });   // (on the Earth's cur
 const faceTab = FACETAB ? createFaceTable(renderer) : null; window.__faceTab = faceTab;   // building constants from one table (src/perf/facetab.js; ?facetab=0: off)
 const matBuildings = buildingMaterial(faceTab?.uniform);
 let matBuildingsPlain = null;
+const visBuf = VISBUF && DERIVE && faceTab ? createVisBuf({ renderer, scene, camera, makeMaterial: () => buildingMaterial(faceTab.uniform) }) : null; window.__visBuf = visBuf;   // shade each building pixel once (src/perf/visbuf.js; opt-in ?vb=1)
 const matDetail = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
 matDetail.onBeforeCompile = (s) => { Object.assign(s.uniforms, overlayUniforms); };   // façade relief takes the map overlays too (line of sight, temperature…)
 const maxAniso = renderer.capabilities.getMaxAnisotropy();
@@ -582,6 +584,7 @@ function adopt(tile, gltf, mode) {
       o.castShadow = o.receiveShadow = true; bigCaster(o);
       restyle(o);   // landmarks the generic rules drew as houses: palatial window grid, known colours (src/lmdetail.js)
       if (faceTab && !faceTab.attach(o)) o.material = matBuildingsPlain || (matBuildingsPlain = buildingMaterial());   // (a tile format the table doesn't decode: per-vertex constants)
+      else visBuf?.add(o);
     } else if (o.name.startsWith('terrain')) {
       const map = o.material.map;
       map.anisotropy = maxAniso; map.wrapS = map.wrapT = THREE.ClampToEdgeWrapping; map.needsUpdate = true;   // glTF defaults to REPEAT: tile edges bled the opposite edge in
@@ -602,7 +605,7 @@ function dispose(tile) {
     o.traverse((m) => {
       if (m.isInstancedMesh) { m.dispose(); return; }
       if (!m.isMesh) return;
-      if (m.userData.faceRange) faceTab?.detach(m);
+      if (m.userData.faceRange) { faceTab?.detach(m); visBuf?.remove(m); }
       m.geometry.dispose();
       freeMat(m.material);
     });
@@ -1390,7 +1393,7 @@ renderer.setAnimationLoop((now) => {
   deep.update(dt, now);
   layers.update(dt, now); analysis.update(now);
   if (shotDraw) { const d = shotDraw; shotDraw = null; d(); wasActive = false; last = performance.now(); needRender = 2; return; }   // (a photo frame is slow by design: not timed)
-  renderer.render(scene, camera);
+  visBuf?.begin(); renderer.render(scene, camera); visBuf?.end();
   if (gs === 'mix') globe.composite();   // (the crossfade frames only)
 
   // adaptive resolution: hold 60 fps on phones (timed on consecutive moving frames only)
