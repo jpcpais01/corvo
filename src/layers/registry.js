@@ -39,10 +39,11 @@ const CORVO = {
   padroes: { group: 'intel', rank: 1, label: 'Padrões' }, engano: { group: 'intel', rank: 2 }, gnss: { group: 'intel', rank: 3, label: 'Jamming GPS' },
   intencao: { group: 'intel', rank: 4 }, horizonte: { group: 'intel', rank: 5 }, atividade: { group: 'intel', rank: 6, label: 'Atividade' },
   pessoas: { group: 'intel', rank: 7, label: 'Multidões' }, orbitas: { group: 'intel', rank: 8 }, apagoes: { group: 'intel', rank: 9, label: 'Apagões' },
-  events: { group: 'intel', rank: 10, on: false },
+  events: { group: 'intel', rank: 10, on: false }, cascata: { group: 'intel', rank: 11 },
   // analysis: tools the analyst points at a place or a time
   'linha-vista': { group: 'analise', rank: 1 }, alcance: { group: 'analise', rank: 2 }, replay: { group: 'analise', rank: 3 }, infra: { group: 'analise', rank: 4 },
   emergencia: { group: 'analise', rank: 5 }, mudanca: { group: 'analise', rank: 6 }, cenario: { group: 'analise', rank: 7, label: 'Simular sismo' }, medir: { group: 'analise', rank: 8 },
+  resiliencia: { group: 'analise', rank: 9 },
   temperatura: { group: 'ambiente', rank: 1 }, vento: { group: 'ambiente', rank: 2 }, chuva: { group: 'ambiente', rank: 3 }, ar: { group: 'ambiente', rank: 4 },
   humidade: { group: 'ambiente', rank: 5 }, calor: { group: 'ambiente', rank: 6 }, vegetacao: { group: 'ambiente', rank: 7 }, ndvi: { group: 'ambiente', rank: 8 },
   nomes: { group: 'mapa', rank: 1 }, freguesias: { group: 'mapa', rank: 2 }, densidade: { group: 'mapa', rank: 3 }, stops: { group: 'mapa', rank: 4, on: false }, rapido: { group: 'mapa', rank: 9 },
@@ -62,7 +63,9 @@ export function registerLayer(def) {
   if (!def?.id || typeof def.set !== 'function') throw new Error('registerLayer needs { id, set }');
   const o = CORVO[def.id] || {};
   if (o.hide) return { id: def.id, hidden: true, setOn() {}, refresh() {}, get on() { return false; } };   // built, never offered
-  def = { ...def, ...o, group: o.group || FROM[def.group] || def.group || 'mapa', rank: o.rank ?? 50 };
+  // tiles are three across: a label's parenthetical ("Cascata (2.ª ordem)") goes to the tooltip, not the tile
+  const full = def.label || def.id, label = o.label || full.replace(/\s*\([^)]*\)\s*$/, '');
+  def = { ...def, ...o, label, about: label !== full && !def.about ? full : def.about, group: o.group || FROM[def.group] || def.group || 'mapa', rank: o.rank ?? 50 };
   const l = { icon: '', status: () => '', ...def, on: false };
   layers.set(l.id, l);
   for (const t of def.ask || []) registerAskTool({ ...t, layer: l.id });

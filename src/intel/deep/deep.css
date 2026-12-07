@@ -54,3 +54,4 @@
 .res-plan .dp-card small { display: block; opacity: .6; }
 .res-copy { margin-top: 10px; width: 100%; padding: 8px; background: transparent; color: #7FE7FF; border: 1px solid rgba(127,231,255,.4); font: inherit; cursor: pointer; }
 .res-copy:hover { background: rgba(127,231,255,.08); }
+.solo-ts { width: 100%; height: 60px; display: block; margin-top: 6px; }

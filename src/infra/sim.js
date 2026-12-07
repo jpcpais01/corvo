@@ -334,6 +334,7 @@ export function createSim(api) {
   function close() { if (open) foldDock(false); open = false; picking = false; el.hidden = true; document.body.classList.remove('inf-sim-on'); fails = []; res = null; api.setImpact(null); clearRoads(); setCars(null); renderFails(); api.invalidate(); }
 
   return {
+    loadStructures, get structures() { return structures; },
     get picking() { return open && picking; }, get busy() { return busy || playing; },
     open() { api.ensureOn(); api.load().then(() => { if (!open) foldDock(true); open = true; el.hidden = false; document.body.classList.add('inf-sim-on'); loadStructures(); api.invalidate(); }).catch(() => {}); },
     close,

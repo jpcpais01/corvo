@@ -3,7 +3,7 @@
 //     (anomalies, GNSS, quakes, crowds). Grey while quiet; amber is "watch"; red only for a real alert.
 //   · alerts panel (tap the bar): every item with why, where and how old; tap one to fly there with its layer on.
 //   · feeds strip (bottom left): each sensor feed with its health, so nothing on screen pretends to be live when it is not.
-//   · frame: hairline corner brackets and a centre reticle.
+//   · frame: hairline corner brackets (no centre reticle: João removed it, Dec 7).
 //   · a NEW red alert hits hard: the screen edge flashes red twice and a two-tone chime sounds (after the first tap,
 //     browsers allow sound; mute in the alerts panel, remembered).
 //   · command palette (⌘K / Ctrl+K, or the ⌘K key on the bar): layers, modes, places, alerts, ask the analyst.
@@ -27,9 +27,9 @@ const typing = () => /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagNam
 const store = (k, v) => { try { localStorage.setItem(k, v); } catch { /* private mode */ } };
 
 export function initOps({ marks, alf }) {
-  // ── frame: corner brackets + reticle (pure CSS, pointer-transparent) ──
+  // ── frame: corner brackets (pure CSS, pointer-transparent) ──
   const frame = document.createElement('div'); frame.className = 'cv-frame'; frame.setAttribute('aria-hidden', 'true');
-  frame.innerHTML = '<i class="tl"></i><i class="tr"></i><i class="bl"></i><i class="br"></i><b class="cv-ret"></b>';
+  frame.innerHTML = '<i class="tl"></i><i class="tr"></i><i class="bl"></i><i class="br"></i>';
   const edge = document.createElement('div'); edge.className = 'cv-edge'; edge.setAttribute('aria-hidden', 'true');
 
   // ── ops bar ──

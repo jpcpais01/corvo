@@ -8,6 +8,7 @@ import { initActivity } from './activity.js';
 import { initReplay } from './replay.js';
 import { initBlackout } from './blackout.js';
 import { initCascade, initResilience } from './cascade.js';
+import { initGround } from './ground.js';
 
 export function initDeep(ctx) {
   const parts = [], engines = {};
@@ -22,5 +23,6 @@ export function initDeep(ctx) {
   add('blackout', initBlackout);
   add('cascade', initCascade);
   add('resilience', initResilience);
+  add('ground', initGround);
   return { engines, update(dt, now) { for (const p of parts) try { p.update?.(dt, now); } catch (e) { console.error(e); } } };
 }
