@@ -958,8 +958,10 @@ float ln3(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f)
              mix(mix(lh(i + vec3(0,0,1)), lh(i + vec3(1,0,1)), f.x), mix(lh(i + vec3(0,1,1)), lh(i + vec3(1,1,1)), f.x), f.y), f.z); }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
 { float fw = length(fwidth(vLeafW)); float k = 1.0 - smoothstep(0.25, 1.1, fw);
-  float c = ln3(vLeafW * 1.6) * 0.65 + ln3(vLeafW * 3.7) * 0.35;
-  diffuseColor.rgb *= mix(1.0, 0.5 + 0.85 * c, k * 0.9); }`);
+  if (k > 0.0) {   // (faded out — every tree past a few hundred metres — the factor is exactly 1: skip the 16 hashes)
+    float c = ln3(vLeafW * 1.6) * 0.65 + ln3(vLeafW * 3.7) * 0.35;
+    diffuseColor.rgb *= mix(1.0, 0.5 + 0.85 * c, k * 0.9);
+  } }`);
   };
   mat.customProgramCacheKey = () => `leafy-v2-${sel}-${noise}`;
 }
