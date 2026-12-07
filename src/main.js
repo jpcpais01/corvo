@@ -1301,6 +1301,10 @@ initPhoto({ renderer, camera, canvas, controls, mobile: isMobile, hooks: {
   },
 } });
 window.__scene = scene; if (SHOW_STATS) window.__dbg = { renderer, scene, camera, controls, sun, sunFar, THREE };
+if (Q.has('perfkit')) {   // frames asked for before the kit loads are handed to it (a hidden tab never runs them: the loop stopped for good)
+  const R0 = window.requestAnimationFrame.bind(window), pend = (window.__rafQ = []);
+  window.requestAnimationFrame = (f) => { pend.push(f); return R0((t) => { const i = pend.indexOf(f); if (i >= 0) { pend.splice(i, 1); f(t); } }); };
+}
 if (Q.has('perfkit')) import('./perf/kit.js').then((m) => { window.P = m.kit({ renderer, scene, camera }); window.__mats = { buildingMaterial, matBuildings, faceTab }; });   // engine measuring tools (src/perf/kit.js) window.__view = (arr) => { camera.position.fromArray(arr, 0); controls.target.fromArray(arr, 3); introT = 1; };
 
 // ─── loop ───────────────────────────────────────────────────────────────

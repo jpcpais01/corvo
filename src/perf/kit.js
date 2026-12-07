@@ -15,6 +15,7 @@ export function kit({ renderer, scene, camera }) {
   const sleep = async (ms) => { const t = performance.now(); while (performance.now() - t < ms) await yieldNow(); };
   let q = []; const R0 = window.requestAnimationFrame.bind(window);
   window.requestAnimationFrame = (f) => { q.push(f); return q.length; };
+  if (window.__rafQ) { q.push(...window.__rafQ); window.__rafQ.length = 0; }   // (the app's loop, already waiting on a frame)
   const gl = renderer.getContext(), ext = gl.getExtension('EXT_disjoint_timer_query_webgl2');
   const r0 = renderer.render.bind(renderer); let rT = 0;
   renderer.render = (s, c) => { const t = performance.now(); r0(s, c); rT += performance.now() - t; };
