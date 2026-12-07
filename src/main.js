@@ -38,6 +38,7 @@ import './corvo/theme.css';
 import { initOps } from './corvo/ops.js';
 import { view } from './corvo/view.js';
 import { initDeep } from './intel/deep/index.js';
+import { deriveVaryings } from './perf/derive.js';
 
 const isMobile = matchMedia('(pointer: coarse)').matches || Math.min(screen.width, screen.height) < 700;
 const BENCH = new URLSearchParams(location.search).has('bench');   // ?bench: fixed-view benchmark (src/bench.js); pins dpr + detail
@@ -63,6 +64,7 @@ const camera = new THREE.PerspectiveCamera(32, innerWidth / innerHeight, 4, 1500
 // Sky, sun, ambient light and haze all come from one physical atmosphere (src/sky.js), re-solved when the clock moves.
 const Q = new URLSearchParams(location.search);
 const sky = createSky(renderer, scene, { mobile: isMobile });
+const DERIVE = deriveVaryings();   // lit shaders rebuild shadow/view/haze coordinates per pixel from the world position (src/perf/derive.js; ?derive=0: off)
 if (Q.has('clouds')) sky.clouds = +Q.get('clouds');
 renderer.toneMapping = THREE.CustomToneMapping;   // the grade in src/sky.js
 if (Q.get('tm')) renderer.toneMapping = { neutral: THREE.NeutralToneMapping, agx: THREE.AgXToneMapping, aces: THREE.ACESFilmicToneMapping, custom: THREE.CustomToneMapping }[Q.get('tm')];
