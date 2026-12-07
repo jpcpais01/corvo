@@ -207,7 +207,8 @@ export function initCameras({ renderer, scene, camera, controls, canvas, live, m
     const n = s.dets ? Object.entries(s.dets) : null;
     const PT = { car: 'carros', van: 'carrinhas', truck: 'camiões', bus: 'autocarros', motorcycle: 'motas', bicycle: 'bicicletas', person: 'pessoas' };
     const det = s.error ? `<span class="cam-st down">detetor</span> ${esc(s.error)}` : n == null ? 'a detetar veículos e pessoas…' : n.length ? n.map(([k, v]) => `<b class="num">${v}</b> ${PT[k] || k}`).join(' · ') : 'sem veículos nem pessoas visíveis';
-    return `${s.preset ? `vista <b>${esc(s.preset)}</b> · ` : ''}pose ${esc(s.fit)}<br>${det}${s.dets ? ' <small>(modelos 3D estimados: tipo, cor e rumo; posição pelo chão LiDAR)</small>' : ''}`;
+    const src = s.source === 'relay' ? '<span class="cam-st live"><i></i>vídeo</span> relé local · ' : '';
+    return `${src}${s.preset ? `vista <b>${esc(s.preset)}</b> · ` : ''}pose ${esc(s.fit)}<br>${det}${s.dets ? ' <small>(modelos 3D estimados: tipo, cor e rumo; posição pelo chão LiDAR)</small>' : ''}`;
   }
   // reload the picture in place (no flash): fetch into a fresh Image, swap when it has arrived
   function reload() {

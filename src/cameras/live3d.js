@@ -56,16 +56,33 @@ export function createLive3D({ renderer, scene, camera, controls, ground, mobile
   }
 
   let saved = null, cam = null, cal = null, timer = 0, lastKey = '', fade = 0, want = 0, fadeT = 0, gen = 0;
-  const st = { state: 'off', preset: null, score: 0, fit: '', at: 0, dets: null, ms: 0, error: '' };
+  const st = { source: '', state: 'off', preset: null, score: 0, fit: '', at: 0, dets: null, ms: 0, error: '' };
   const presets = (c) => Object.entries(c.presets || { fixed: c }).map(([k, p]) => ({ k, ...p, s: p.sig ? decode(p.sig) : null }));
   let onChange = () => {};
+
+  // a CORVO relay running on this PC (tools/relay) turns live video into ~2 frames/s: used when present, else the proxy
+  const RELAY = 'http://127.0.0.1:8787';
+  let relay = false, relayCheck = 0, lastDets = [], detBusy = false;
+  async function probeRelay(id) {
+    relayCheck = Date.now();
+    try {
+      const r = await fetch(`${RELAY}/status`, { signal: AbortSignal.timeout(4000), cache: 'no-store' });
+      const j = await r.json();
+      return !!j.cams?.some((c) => c.id === id && c.state === 'ao vivo' && c.age != null && c.age < 10);
+    } catch { return false; }
+  }
 
   async function poll() {
     const g = gen, c = cam; if (!c) return;
     try {
-      const r = await fetch(`/api/cameras?frame=${encodeURIComponent(c.id)}`);
+      if (!relay && Date.now() - relayCheck > 20e3) relay = await probeRelay(c.id);
+      if (g !== gen) return;
+      let r;
+      if (relay) { try { r = await fetch(`${RELAY}/frame/${encodeURIComponent(c.id)}`, { cache: 'no-store', signal: AbortSignal.timeout(6000) }); } catch { r = null; } if (!r?.ok) { relay = false; relayCheck = Date.now(); } }
+      if (!relay) r = await fetch(`/api/cameras?frame=${encodeURIComponent(c.id)}`);
       if (g !== gen) return;
       if (!r.ok) throw new Error(r.status === 404 ? 'sem fonte' : `proxy ${r.status}`);
+      st.source = relay ? 'relay' : 'proxy';
       const key = `${r.headers.get('last-modified')}|${r.headers.get('content-length')}`;
       if (key === lastKey && st.state === 'live') return;
       lastKey = key;
@@ -83,36 +100,46 @@ export function createLive3D({ renderer, scene, camera, controls, ground, mobile
       }
       st.score = score; st.at = at; st.error = '';
       if (score < 0.38) {   // (same preset by day ≈ .95, at night ≈ .5; other presets ≈ .1)
-        st.state = 'other-view'; st.preset = null; want = 0; stand.clear(); bmp.close(); onChange(st); invalidate(); return;
+        st.state = 'other-view'; st.preset = null; want = 0; stand.clear(); lastDets = []; bmp.close(); onChange(st); invalidate(); return;
       }
+      const was = st.state;
       st.state = 'live'; st.preset = best.label || null; st.fit = best.fit || cal.fit || '';
       proj.setPose({ C: best.C || cal.C, h: best.h, p: best.p, r: best.r, fov: best.fov, aspect: cal.aspect });
       if (tex.image?.close) tex.image.close();
       tex.image = bmp; tex.needsUpdate = true;
       proj.setImage(tex, cal.crop);
-      skyMask(bmp, cal.crop);
+      paintMask(bmp);
       if (!proj.active) proj.start();
-      want = 1; onChange(st); invalidate();
-      // vehicles and people (the worker gets its own copy of the frame)
-      const t0 = performance.now();
-      const res = await detect(await createImageBitmap(blob), cal.crop);
-      if (g !== gen || tex.image !== bmp) return;
-      if (!res.ok) { st.error = 'detetor indisponível'; onChange(st); return; }
-      st.ms = res.ms || performance.now() - t0;
-      const dets = res.found.filter((d) => (d.y1 - d.y0) * (d.x1 - d.x0) < 0.25);
-      colours(bmp, dets);
-      skyMask(bmp, cal.crop); maskX.fillStyle = '#000';
-      for (const d of dets) {
-        const w = d.x1 - d.x0, h = d.y1 - d.y0;
-        maskX.fillRect((d.x0 - w * 0.12) * 256, (d.y0 - h * 0.1) * 144, w * 1.24 * 256, h * 1.18 * 144);
-      }
-      maskT.needsUpdate = true;
-      stand.set(dets, proj, at);
-      st.dets = stand.summary(); onChange(st); invalidate();
+      want = 1; if (was !== 'live' || !relay) onChange(st); invalidate();
+      // vehicles and people: one detection at a time; with the relay the next frame doesn't wait for it
+      if (!detBusy) { detBusy = true; detectFrame(blob, at, g).finally(() => { detBusy = false; }); }
     } catch (e) {
       if (g !== gen) return;
       st.error = String(e.message || e); if (st.state !== 'live') st.state = 'error'; onChange(st);
     }
+  }
+  async function detectFrame(blob, at, g) {
+    const t0 = performance.now();
+    const [forWorker, forColour] = await Promise.all([createImageBitmap(blob), createImageBitmap(blob)]);
+    const res = await detect(forWorker, cal.crop);
+    if (g !== gen) { forColour.close(); return; }
+    if (!res.ok) { forColour.close(); st.error = 'detetor indisponível'; onChange(st); return; }
+    st.ms = res.ms || performance.now() - t0;
+    const dets = res.found.filter((d) => (d.y1 - d.y0) * (d.x1 - d.x0) < 0.25);
+    colours(forColour, dets); forColour.close();
+    lastDets = dets;
+    if (tex.image) paintMask(tex.image);
+    stand.set(dets, proj, at);
+    st.dets = stand.summary(); st.error = ''; onChange(st); invalidate();
+  }
+  // the paint's cut-out: sky, plus every detected vehicle/person (a little larger than its box)
+  function paintMask(bmp) {
+    skyMask(bmp, cal.crop); maskX.fillStyle = '#000';
+    for (const d of lastDets) {
+      const w = d.x1 - d.x0, h = d.y1 - d.y0;
+      maskX.fillRect((d.x0 - w * 0.12) * 256, (d.y0 - h * 0.1) * 144, w * 1.24 * 256, h * 1.18 * 144);
+    }
+    maskT.needsUpdate = true;
   }
   // sky: the photo's sky must not land on 3D trees/roofs that stand taller than the real ones. Per column, from the top of
   // the picture down, pixels that stay close to the column's sky colour (and smooth) are sky: cut from the paint.
@@ -158,14 +185,16 @@ export function createLive3D({ renderer, scene, camera, controls, ground, mobile
       api.detach();
       cal = CALIB[c.id]; if (!cal) return false;
       cam = c; gen++; lastKey = ''; st.state = 'loading'; st.preset = null; st.dets = null; st.error = '';
-      poll();
-      timer = setInterval(poll, Math.max(15, Math.min(60, every / 2)) * 1000);
+      relayCheck = 0; relay = false; lastDets = [];
+      const slow = Math.max(15, Math.min(60, every / 2)) * 1000, g = gen;
+      const loop = async () => { await poll(); if (g === gen) timer = setTimeout(loop, relay ? 450 : slow); };
+      loop();
       onChange(st);
       return true;
     },
     detach() {
       api.leaveView();
-      gen++; clearInterval(timer); cam = null; cal = null; want = 0; st.state = 'off';
+      gen++; clearTimeout(timer); cam = null; cal = null; want = 0; st.state = 'off';
       stand.clear(); invalidate();
     },
     // put the viewer where the camera stands, looking where it looks, with its lens (the map's tilt limit is lifted
