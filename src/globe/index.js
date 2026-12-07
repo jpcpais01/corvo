@@ -96,13 +96,32 @@ export function initGlobe({ renderer, camera, controls, canvas, origin, sunDir, 
   let mode = 'city', fl = null, mix = 0;
   const handCam = new THREE.PerspectiveCamera(), cityCam = new THREE.PerspectiveCamera(), _tg = new THREE.Vector3();
   const snap = createSnap(renderer, mobile);
+  // Before the climb, a short hold (the city stays live, ≤ 1.6 s): the globe under the climb's own views (its exact poses,
+  // ~2000 km around at the top) is loaded and sent to the GPU, so the way up is sharp from the first frame instead of
+  // refining while it moves. Usually much shorter: the idle preload has most of it already.
+  let prep = null;
   function toGlobe() {
-    if (mode !== 'city') return;
-    const from = cityPose(); saved = from; Object.assign(pose, from);
+    if (mode !== 'city' || prep) return;
+    const from = cityPose(); saved = from;
     const to = { lat: from.lat, lon: from.lon, h: 0, range: fitRange(), head: 0, tilt: 0 };
-    fl = { kind: 'out', from, to, u: 0, dur: 3.6, snap: 1, rs: from.range };
+    prep = { t0: performance.now(), f: { kind: 'out', from, to, u: 0, dur: 3.6, snap: 1, rs: from.range }, i: 0, ok: new Set() };
+    controls.enabled = false; act?.setActive(true);
+  }
+  const PREP_U = [0.1, 0.2, 0.3, 0.42, 0.56, 0.72, 0.9];
+  function prepStep() {
+    const P = prep, n = PREP_U.length, _p = {};
+    for (let k = 0; k < 2; k++) {   // (two of the climb's views a frame)
+      const i = P.i++ % n; if (P.ok.has(i)) continue;
+      flightPose(P.f, PREP_U[i], _p); Object.assign(_p, { h: _p.h || 0 });
+      const keep = { ...pose }; Object.assign(pose, _p); applyGlobe(_p); Object.assign(pose, keep);
+      handCam.copy(gcam);
+      if (earth.update(handCam, focal(), false, true) && earth.settled()) P.ok.add(i);
+    }
+    earth.warm(renderer, 6);
+    if (P.ok.size < n && performance.now() - P.t0 < 1600) return;
+    prep = null;
+    Object.assign(pose, P.f.from); fl = P.f;
     mode = 'out'; begin(); root.classList.add('cx-globe');
-    act?.setActive(true);
   }
   function toCity(dest) {
     if (mode === 'city' || mode === 'in') return;
@@ -367,7 +386,7 @@ export function initGlobe({ renderer, camera, controls, canvas, origin, sunDir, 
   let last = 0;
   const lastSun = new THREE.Vector3();
   function tick(dt) {
-    if (mode === 'city') return 'city';
+    if (mode === 'city') { if (prep) prepStep(); return 'city'; }
     if (fl && fl.snap === 1) {
       // the city's frame at the flight's city end: where the city camera is now (out), or the view we land on (in)
       fl.snap = 2;
