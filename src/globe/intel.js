@@ -108,7 +108,7 @@ export function createIntel({ frame, gcam, scene, hud, mobile, invalidate, enter
   function makePoints(name, glyph) {
     const g = new THREE.BufferGeometry();
     const m = new THREE.ShaderMaterial({
-      uniforms: { uPx: { value: 1 }, uSize: { value: 14 }, uAspect: { value: 1 }, uSel: { value: -1 } },
+      uniforms: { uPx: { value: 1 }, uSize: { value: 14 }, uAspect: { value: 1 }, uSel: { value: -1 }, uFar: { value: 0 } },
       vertexShader: /* glsl */ `
 attribute vec3 aDir; attribute float aKind, aId; uniform float uPx, uSize, uAspect, uSel;
 varying float vK, vAng, vSel;
@@ -120,7 +120,7 @@ void main() {
   gl_Position = c; gl_PointSize = uSize * uPx * (aKind > 1.5 ? 1.3 : 1.) * (vSel > .5 ? 1.5 : 1.);
 }`,
       fragmentShader: /* glsl */ `
-varying float vK, vAng, vSel;
+varying float vK, vAng, vSel; uniform float uFar;
 void main() {
   vec2 c = (gl_PointCoord - .5) * vec2(1., -1.);
   float ca = cos(vAng), sa = sin(vAng);
@@ -129,9 +129,12 @@ void main() {
   // colours: cream (ordinary), amber (military / watch), red (emergency squawk)
   vec3 col = vK > 1.5 ? vec3(1., .231, .231) : vK > .5 ? vec3(1., .69, .125) : vec3(.93, .93, .86);
   if (vSel > .5) col = vec3(.5, .9, 1.);
-  float halo = smoothstep(.5, .3, length(c)) * .45;
-  if (ink < .5 && halo <= .01) discard;
-  gl_FragColor = vec4(mix(vec3(0.), col, ink), max(ink, halo));
+  // from orbit (uFar → 1) a plain mark with no dark halo, a little transparent: thousands of ships read as traffic lanes,
+  // not as a crust along every coast
+  float halo = smoothstep(.5, .3, length(c)) * .45 * (1. - uFar);
+  if (uFar > .5 && vK < .5 && vSel < .5) ink = smoothstep(.5, .25, length(c));
+  if (ink < .02 && halo <= .01) discard;
+  gl_FragColor = vec4(mix(vec3(0.), col, min(ink, 1.)), max(ink * (vK < .5 ? 1. - .45 * uFar : 1.), halo));
 }`,
       transparent: true, depthWrite: false, depthTest: true,
     });
@@ -391,7 +394,8 @@ void main() {
     const pr = gcam.userData.pr || 1;
     for (const p of [airPts, seaPts]) { p.material.uniforms.uPx.value = Math.min(2, devicePixelRatio || 1); p.material.uniforms.uAspect.value = gcam.aspect; }
     const range = gcam.position.distanceTo(frame.center) - frame.R;
-    seaPts.material.uniforms.uSize.value = range > 1.2e7 ? 6 : range > 4e6 ? 8 : 11;
+    const far = Math.min(1, Math.max(0, (range - 2.5e6) / 5e6));
+    seaPts.material.uniforms.uSize.value = 11 - 7.5 * far; seaPts.material.uniforms.uFar.value = far; airPts.material.uniforms.uFar.value = far * 0.6;
     airPts.material.uniforms.uSize.value = range > 1.2e7 ? 12 : 15;
     borders.material.uniforms.uA.value = 0.32 * (1 - Math.min(1, Math.max(0, (8e5 - range) / 6e5)) * 0.6);
     void pr;

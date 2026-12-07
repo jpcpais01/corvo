@@ -136,12 +136,13 @@ void main() {
   // light, not squares; the curve keeps the cores and lets the faint spill go)
   float night = 1. - smoothstep(-.14, .04, mus);
   vec3 li = vec3(0.), lights = vec3(0.);
+  vec2 luv = uLitBox.xy + vUv * uLitBox.zw, ldx = dFdx(luv), ldy = dFdy(luv);   // (derivatives outside the branch)
   if (night > 0. && uLightK > 0.) {
-    vec2 ts = vec2(textureSize(uLit, 0)), q = (uLitBox.xy + vUv * uLitBox.zw) * ts - .5, f = fract(q), i0 = q - f;
+    vec2 ts = vec2(textureSize(uLit, 0)), q = luv * ts - .5, f = fract(q), i0 = q - f;
     vec2 w0 = (1. - f) * (1. - f) * (1. - f) / 6., w1 = (4. - 6. * f * f + 3. * f * f * f) / 6., w3 = f * f * f / 6., w2 = 1. - w0 - w1 - w3;
     vec2 s0 = w0 + w1, s1 = w2 + w3, o0 = (i0 - .5 + w1 / s0) / ts, o1 = (i0 + 1.5 + w3 / s1) / ts;
-    li = (texture2D(uLit, vec2(o0.x, o0.y)).rgb * s0.x + texture2D(uLit, vec2(o1.x, o0.y)).rgb * s1.x) * s0.y
-       + (texture2D(uLit, vec2(o0.x, o1.y)).rgb * s0.x + texture2D(uLit, vec2(o1.x, o1.y)).rgb * s1.x) * s1.y;
+    li = (textureGrad(uLit, vec2(o0.x, o0.y), ldx, ldy).rgb * s0.x + textureGrad(uLit, vec2(o1.x, o0.y), ldx, ldy).rgb * s1.x) * s0.y
+       + (textureGrad(uLit, vec2(o0.x, o1.y), ldx, ldy).rgb * s0.x + textureGrad(uLit, vec2(o1.x, o1.y), ldx, ldy).rgb * s1.x) * s1.y;
     lights = pow(lin(max(li - .07, 0.)), vec3(1.25)) * vec3(1., .74, .46) * 2.6 * uLightK * night * (1. - .8 * ca);
   }
   col += lin(li) * .004 * night * uLightK;
