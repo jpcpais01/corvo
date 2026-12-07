@@ -37,19 +37,26 @@ export function initDeception({ scene, camera, canvas, invalidate = () => {}, ma
 
   // ── aircraft ──
   function air(now) {
+    // GNSS − barometric offset of every aircraft now, by altitude: the offset grows with height (a cold day makes it
+    // ~−1,000 ft at FL370 but ~−200 ft at 8,000 ft), so each aircraft is judged against peers within ±4,000 ft of it,
+    // never against a fleet-wide median (that flagged every cruiser or every low arrival on cold/warm days)
     const offs = [];
-    for (const p of planes.values()) { const f = p.h[p.h.length - 1]; if (f && f.alt > 5000 && f.geo != null && now - f.t < 60) offs.push(f.geo - f.alt); }
-    offs.sort((a, b) => a - b);
-    const med = offs.length >= 5 ? offs[offs.length >> 1] : null;
+    for (const p of planes.values()) { const f = p.h[p.h.length - 1]; if (f && f.alt > 5000 && f.geo != null && now - f.t < 60 && !f.mlat) offs.push([f.alt, f.geo - f.alt, p.hex]); }
+    const peerMed = (alt, hex) => { const o = offs.filter((q) => Math.abs(q[0] - alt) <= 4000 && q[2] !== hex).map((q) => q[1]).sort((a, b) => a - b); return o.length >= 4 ? [o[o.length >> 1], o.length] : [null, o.length]; };
     const byCs = new Map();
     for (const p of planes.values()) {
       const h = p.h, f = h[h.length - 1]; if (!f || now - f.t > 90) continue;
       const who = p.cs || p.reg || p.hex, base = { dom: 'air', subj: who, hex: p.hex, lat: f.lat, lon: f.lon, alt: f.alt, link: p.hex };
       // emergency codes: not deception, but nothing is more urgent
       const sq = p.sq;
-      if (sq === '7500' || sq === '7700' || sq === '7600' || (p.emer && p.emer !== 'none')) {
-        const what = sq === '7500' ? 'interferência ilícita (sequestro)' : sq === '7600' ? 'falha de rádio' : sq === '7700' ? 'emergência geral' : p.emer;
-        put({ ...base, id: `em:${p.hex}`, kind: 'EMERGÊNCIA', rule: 'squawk', sev: sq === '7600' ? 1 : 2, conf: 0.9, title: `${who} declara ${what}`, ev: [`código transponder ${sq || '—'} · estado ${p.emer || '—'}`, `${Math.round(f.alt)} ft · ${Math.round(f.gs ?? 0)} kt · rumo ${Math.round(f.trk ?? 0)}°`], keep: 300 }, now);
+      // ADS-B emergency/priority status (DO-260B): general / nordo / unlawful / downed are emergencies; minfuel is a
+      // fuel priority; lifeguard is a medical flight asking priority, not an emergency (was a red alert until Dec 7)
+      const EM = { general: ['emergência geral', 2], unlawful: ['interferência ilícita (sequestro)', 2], downed: ['aeronave em perigo (downed)', 2], nordo: ['falha de rádio', 1], minfuel: ['combustível mínimo', 1], lifeguard: ['voo médico com prioridade', 0] };
+      const em = sq === '7500' ? EM.unlawful : sq === '7700' ? EM.general : sq === '7600' ? EM.nordo : EM[p.emer];
+      // one stray frame of 7700 is a known decoder/entry glitch: it must hold over two reports (or be confirmed by status)
+      p._em = em ? (p._em || 0) + 1 : 0;
+      if (em && (p._em >= 2 || (p.emer && p.emer !== 'none'))) {
+        put({ ...base, id: `em:${p.hex}`, kind: em[1] ? 'EMERGÊNCIA' : 'INTENÇÃO', rule: 'squawk', sev: em[1], conf: 0.9, title: `${who}: ${em[0]}`, ev: [`código transponder ${sq || '—'} · estado ADS-B ${p.emer || '—'}`, `${f.alt < 0 ? 'em terra' : Math.round(f.alt) + ' ft'} · ${Math.round(f.gs ?? 0)} kt · rumo ${Math.round(f.trk ?? 0)}°`], keep: 300 }, now);
       }
       if (p.cs) { if (!byCs.has(p.cs)) byCs.set(p.cs, []); byCs.get(p.cs).push(p); }
       if (h.length < 2 || f.alt < 0) continue;
@@ -75,10 +82,11 @@ export function initDeception({ scene, camera, canvas, invalidate = () => {}, ma
         if (p._crs >= 2) put({ ...base, id: `cr:${p.hex}`, kind: 'ENGANO', rule: 'rumo', sev: 1, conf: 0.6, title: `${who}: rumo reportado contraria a trajetória`, ev: [`rumo reportado ${Math.round(f.trk)}° · percurso real ${Math.round(crs)}° (Δ ${Math.round(dc)}°; vento explica até ~20°)`] }, now);
       }
       // 4. GNSS vs barometric altitude, against the fleet's own offset right now (weather moves everyone alike)
-      if (med != null && f.alt > 5000 && f.geo != null) {
+      const [med, nPeer] = f.alt > 5000 && f.geo != null && !f.mlat ? peerMed(f.alt, p.hex) : [null, 0];
+      if (med != null) {
         const dz = f.geo - f.alt - med;
         p._alt = Math.abs(dz) > 800 ? (p._alt || 0) + 1 : 0;
-        if (p._alt >= 3) put({ ...base, id: `al:${p.hex}`, kind: 'ENGANO', rule: 'altitude', sev: Math.abs(dz) > 2000 ? 1 : 0, conf: 0.5, title: `${who}: altitude GNSS incoerente com a barométrica`, ev: [`GNSS − barométrica = ${Math.round(f.geo - f.alt)} ft; a frota agora: ${Math.round(med)} ft (desvio ${Math.round(dz)} ft)`, f.nacp != null && f.nacp < 8 ? `precisão de navegação degradada (NACp ${f.nacp}) — ver Interferência GPS` : 'NACp normal: o recetor GNSS confia na posição'] }, now);
+        if (p._alt >= 3) put({ ...base, id: `al:${p.hex}`, kind: 'ENGANO', rule: 'altitude', sev: Math.abs(dz) > 2000 ? 1 : 0, conf: Math.abs(dz) > 2000 ? 0.6 : 0.4, title: `${who}: altitude GNSS incoerente com a barométrica`, ev: [`GNSS − barométrica = ${Math.round(f.geo - f.alt)} ft; ${nPeer} aeronaves a ±4000 ft desta: ${Math.round(med)} ft (desvio ${Math.round(dz)} ft, em 3 leituras seguidas)`, f.nacp != null && f.nacp < 8 ? `precisão de navegação degradada (NACp ${f.nacp}) — ver Interferência GPS` : 'NACp normal: o recetor GNSS confia na posição'] }, now);
       }
       // 5. a fixed-wing aircraft standing still in the air
       const fixed = !/A7|B6/.test(p.cat || '') && p.cat;
@@ -119,10 +127,18 @@ export function initDeception({ scene, camera, canvas, invalidate = () => {}, ma
         const d = dist(a, b), vv = d / dt;
         if (d > 2000 && vv > 25) put({ ...base, id: `sj:${m}:${Math.round(b.t)}`, kind: 'ENGANO', rule: 'salto', sev: 1, conf: 0.6, title: `${who}: salto de posição`, ev: [`${(d / 1000).toFixed(1)} km em ${Math.round(dt)} s = ${Math.round(vv * 1.944)} nós`], from: [a.lat, a.lon, 0], to: [b.lat, b.lon, 0] }, now);
       }
-      // dark: was under way, has gone quiet for 10–60 min, and was not leaving the area
-      const quiet = now - f.t, edge = Math.min(f.lat - 38.56, 38.89 - f.lat, f.lon + 9.54, -8.86 - f.lon) * 111;
-      if (quiet > 600 && quiet < 3600 && (f.sog ?? 0) > 2 && edge > 3)
-        put({ ...base, id: `dk:${m}`, kind: 'ENGANO', rule: 'apagado', sev: 1, conf: 0.5, title: `${who}: AIS silencioso em navegação`, ev: [`último sinal há ${Math.round(quiet / 60)} min a ${Math.round(f.sog * 1.944)} nós, ${edge.toFixed(0)} km dentro da zona`, 'navio que desliga o AIS a meio do rio: falha, ou atividade que não quer ser vista'], keep: 300 }, now);
+      // dark: judged by the AIS collector, which hears every message. The public feed (volunteer receivers) relays a
+      // moving ferry only every 1–30 min, so "10 min without a position" was this feed's normal rhythm, not a ship going
+      // dark (7 of 7 such alerts on Dec 7 were ferries and cargo ships in plain view). The collector flags a silence only
+      // when it is rarer than 1 in 200 of the feed's own gaps, ≥ 30 min, counted while it was listening, and where the
+      // ship was heading stays inside the coverage.
+      const gap = /gap:(\d+)/.exec(v.flags || ''), pv = +(/p:([\d.e-]+)/.exec(v.flags || '')?.[1] || 0);
+      if (gap) {
+        const quiet = +gap[1], cov = feedStats().cover;
+        put({ ...base, id: `dk:${m}`, kind: 'ENGANO', rule: 'apagado', sev: pv && pv < 0.001 ? 1 : 0, conf: pv && pv < 0.001 ? 0.55 : 0.35, title: `${who}: AIS em silêncio há ${Math.round(quiet / 60)} min`,
+          ev: [`seguia a ${Math.round((f.sog ?? 0) * 1.944)} nós; silêncio mais longo que ${pv ? (100 - pv * 100).toFixed(1).replace('.', ',') : '99,5'}% das pausas normais deste feed${cov?.p99 ? ` (99% duram até ${Math.round(cov.p99 / 60)} min)` : ''}`,
+            'no rumo que levava ainda estaria dentro da cobertura dos recetores', 'transponder desligado, avaria, ou recetor em baixo — o feed público não distingue'], keep: 300 }, now);
+      }
     }
   }
 

@@ -1,7 +1,10 @@
 // Boats on the Tagus. Three sources, each labelled on its card:
 //  · ao vivo — AIS (aisstream.io via /api/ships, polled every 30 s; an always-on collector Action hears every ship,
 //    alongside too, and adds dwell time, anomalies and a 24 h track shown on the water when a ship's card is open).
-//    Between reports each one runs on by dead reckoning (never past 5 min) and blends into the next fix over 4 s.
+//    The public feed relays each ship only every 1–30 min, so between reports a moving ship sails on by dead reckoning
+//    along its course, for at most 10 min and never onto land, then holds; a moving ship unheard for over 10 min is not
+//    drawn at all (its position is unknown; the timetable ferry on that crossing shows instead). It never runs ahead and
+//    snaps back: until Dec 7 a ship 5 min stale jumped back to its last fix and sat frozen mid-river for up to an hour.
 //  · horário — Transtejo/Soflusa ferries placed on their published timetable (TTSL GTFS) along their sailing lines,
 //    with a proper speed profile (accelerate, cruise, slow into the berth) and dwell at the terminals. When AIS is live,
 //    a scheduled ferry that a real one is already shown for is dropped.
@@ -13,10 +16,10 @@
 // live wind. Moving boats leave wakes in the water shader (nearest 24).
 import * as THREE from 'three';
 import { BOAT_KINDS, boatMaterial } from './boats.js';
-import { riverAt, riverReady, eta, wind } from '../water.js';
+import { riverAt, riverReady, onLand, eta, wind } from '../water.js';
 import { waterUniforms, NWAKE, cityUniforms } from '../materials.js';
 
-const POLL = 30000;
+const POLL = 30000, DR_MAX = 600;   // s: the longest a moving ship is sailed on by dead reckoning
 const MAXK = { ferry: 40, container: 24, cruise: 12, tanker: 24, bulk: 24, cargo: 40, tug: 30, sail: 160, moored: 1500, motor: 500, launch: 120, fishing: 60 };
 const NAME = { ferry: 'Ferry', container: 'Porta-contentores', cruise: 'Navio de cruzeiro', tanker: 'Navio-tanque', bulk: 'Graneleiro', cargo: 'Navio de carga', tug: 'Rebocador', sail: 'Veleiro', moored: 'Veleiro', motor: 'Barco a motor', launch: 'Lancha', fishing: 'Barco de pesca' };
 const ICON = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l2 3h14l2-3H3zM6 17V11h12v6M9 11V7h6v4M12 7V3"/></svg>';
@@ -198,16 +201,20 @@ export function createShips(ctx) {
     const now = performance.now() / 1000;
     let n = 0;
     for (const [mmsi, name, type, x, y, sog0, cog, hdg, nav, L, B, dest, age, call, stopSince = 0, place = '', flags = ''] of d.s || []) {
-      const gap = /gap/.test(flags), sog = gap || age > 300 ? 0 : sog0;   // never dead-reckon a ship we have lost
+      const under = sog0 > 0.4 && nav !== 1 && nav !== 5, lost = under && (/gap/.test(flags) || age > DR_MAX);
+      const sog = lost ? 0 : sog0;
       const id = `a:${mmsi}`, len = L > 2 ? L : 0, kind0 = v0kind(id, type, len, name || '', sog, x, y), kind = kind0;
       const cr = ((cog ?? hdg ?? 0) * Math.PI) / 180, hr = hdg != null && hdg < 360 ? (hdg * Math.PI) / 180 : cr;
-      const moving = sog > 0.4 && nav !== 1 && nav !== 5;
-      const nx = x + (moving ? Math.sin(cr) * sog * age : 0), ny = y + (moving ? Math.cos(cr) * sog * age : 0);
+      const moving = !lost && under;
+      // dead reckoning from the fix to now (≤ 10 min), stopping at the shore
+      let nx = x, ny = y, sailed = 0;
+      if (moving) { const go = sog * Math.min(age, DR_MAX); for (; sailed + 25 <= go; sailed += 25) { if (onLand(nx + Math.sin(cr) * 25, ny + Math.cos(cr) * 25)) break; nx += Math.sin(cr) * 25; ny += Math.cos(cr) * 25; } }
       let v = vessels.get(id);
       const dims = { L: len || (kind === 'cargo' ? 70 : BOAT_KINDS[kind].L), B: B > 1 ? B : (len || BOAT_KINDS[kind].L) * 0.16 };
       if (!v || v.kind !== kind) { if (v) vessels.delete(id); v = vessel(id, { kind, x: nx, y: ny, hd: hr, src: 'ao vivo', col: kind === 'sail' || kind === 'motor' ? 0xffffff : 0xb8c4d6, ...dims }); }
       else { const j = Math.hypot(nx - v.x, ny - v.y); if (j > 1500) { v.x = nx; v.y = ny; v.ex = v.ey = 0; } else { v.ex = nx - v.x; v.ey = ny - v.y; } }
-      Object.assign(v, dims, { name: (name || '').trim(), mmsi, type, cog: cr, thd: hr, sog: moving ? sog : 0, nav, dest: (dest || '').replace(/@+/g, '').trim(), call, seen: now, ais: true, guess: !type && !len, stopSince, stopPlace: place, flags, age, sogR: sog0 });
+      Object.assign(v, dims, { name: (name || '').trim(), mmsi, type, cog: cr, thd: hr, sog: moving && sailed + 25 >= sog * Math.min(age, DR_MAX) ? sog : 0, nav, dest: (dest || '').replace(/@+/g, '').trim(), call, seen: now, ais: true, guess: !type && !len, stopSince, stopPlace: place, flags, age, sogR: sog0,
+        lost, hidden: lost, drUntil: now + Math.max(0, DR_MAX - age), fixAt: Date.now() / 1000 - age });
       n++;
     }
     for (const [id, v] of vessels) if (v.ais && now - v.seen > 20 * 60) vessels.delete(id);
@@ -282,7 +289,11 @@ export function createShips(ctx) {
     for (const v of vessels.values()) {
       // ── where it is ──
       if (v.ais) {
-        if (v.sog > 0) { v.x += Math.sin(v.cog) * v.sog * dt; v.y += Math.cos(v.cog) * v.sog * dt; }
+        if (v.sog > 0 && now > v.drUntil) v.sog = 0;   // dead reckoning ends: hold until the next fix or until it is lost
+        if (v.sog > 0) {
+          const nx = v.x + Math.sin(v.cog) * v.sog * dt, ny = v.y + Math.cos(v.cog) * v.sog * dt;
+          if (onLand(nx, ny)) v.sog = 0; else { v.x = nx; v.y = ny; }   // never sail onto land
+        }
         v.x += v.ex * k4; v.ex -= v.ex * k4; v.y += v.ey * k4; v.ey -= v.ey * k4;
         v.hd = wrap(v.hd + wrap(v.thd - v.hd) * Math.min(1, dt * 0.6));
       } else if (v.tx != null) {   // timetable: glide onto the scheduled point
@@ -347,7 +358,7 @@ export function createShips(ctx) {
   // illustrative ship at a quay is dropped while a real AIS ship lies at or near that berth (AIS coverage here is sparse,
   // so the rest of the quays keep their stand-ins)
   function hideScheduledUnderLive() {
-    const live = [...vessels.values()].filter((v) => v.ais);
+    const live = [...vessels.values()].filter((v) => v.ais && !v.lost);
     for (const v of vessels.values()) {
       if (v.src === 'horário') v.hidden = live.some((a) => a.kind === 'ferry' && Math.hypot(a.x - v.x, a.y - v.y) < 500);
       // a real yacht (AIS) in a marina takes the place of the illustrative ones on and around its berth
@@ -396,11 +407,13 @@ export function createShips(ctx) {
       const dur = (sec) => { const m = Math.round(sec / 60); return m < 60 ? `${m} min` : m < 2880 ? `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}` : `${Math.round(m / 1440)} dias`; };
       const nowS = Date.now() / 1000;
       if (v.stopSince) lines.push(`${v.stopPlace === 'fundeado' ? 'fundeado' : v.stopPlace ? 'atracado' : 'parado'} há ${dur(nowS - v.stopSince)}${v.stopPlace && v.stopPlace !== 'fundeado' ? ` · ${v.stopPlace}` : ''}`);
-      else lines.push(/gap/.test(v.flags || '') ? 'última posição conhecida' : sp);
+      else lines.push(sp);
+      const ago = nowS - (v.fixAt || nowS);
+      if (ago > 90) lines.push(v.sogR > 0.4 && !v.stopSince ? `última posição AIS há ${dur(ago)} · ${v.sog > 0 || ago < DR_MAX ? 'posição estimada pelo rumo e velocidade' : 'estimativa parada (sem novo sinal)'}` : `última posição AIS há ${dur(ago)}`);
       if (v.dest) lines.push(`destino: ${v.dest}`);
       for (const f of (v.flags || '').split(' ').filter(Boolean)) {
         const [k, sec] = f.split(':');
-        if (k === 'gap') lines.push(`⚠ sinal AIS perdido há ${dur(+sec)} (seguia a ${(v.sogR / 0.5144).toFixed(0)} nós; desligou o AIS ou está fora do alcance dos recetores)`);
+        if (k === 'gap') lines.push(`⚠ silêncio AIS invulgar: ${dur(+sec)} (seguia a ${(v.sogR / 0.5144).toFixed(0)} nós; mais longo que 99,5% das pausas normais deste feed)`);
         if (k === 'loiter') lines.push(`⚠ a pairar há ${dur(+sec)} numa área pequena, longe de cais e marinas, sem declarar fundeio`);
       }
       if (trail.v === v && trail.n > 1) lines.push(`rasto: últimas ${dur(nowS - trail.t0)} (linha no rio)`);

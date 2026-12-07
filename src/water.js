@@ -31,6 +31,11 @@ const ready = (async () => {
   } catch (e) { console.warn('river data', e); return null; }
 })();
 export const riverReady = ready;
+// land for certain: inside the river map and not water (outside the map, or before it loads, nothing is called land)
+export function onLand(x, y) {
+  if (!px || x < grid.minX || x > grid.minX + grid.W * grid.R || y > grid.maxY || y < grid.maxY - grid.H * grid.R) return false;
+  return riverAt(x, y).w < 0.5;
+}
 
 // the open sea out to the horizon, beyond the city's own areas (each draws its own water): one plane 160 km across,
 // clipped by public/water/ocean.png (EMODnet: sea where no area covers it, with its depth for the colour). The mask's

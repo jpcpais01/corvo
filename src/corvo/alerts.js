@@ -7,9 +7,15 @@
 // Events: on('change', fn(alerts)), on('strike', fn(alert)), on('feeds', fn(rows, age)).
 import { geo } from '../layers/registry.js';
 import { intelAlerts, onIntel } from '../intel/deep/bus.js';
+import { feedStats } from '../intel/deep/tracks.js';
 
 export const km = (a, b, c, d) => { const R = 6371, p = Math.PI / 180, x = Math.sin(((c - a) * p) / 2) ** 2 + Math.cos(a * p) * Math.cos(c * p) * Math.sin(((d - b) * p) / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(x)); };
 export const LIS = [38.7223, -9.1393];
+// where a far GNSS-interference source is, in words (the known European jamming theatres, then the nearest country)
+const REGIONS = [['Kaliningrado (Báltico)', 54.7, 20.5], ['Báltico, ao largo de Gotland', 57.5, 18.8], ['Golfo da Finlândia', 59.9, 27.0], ['Estónia / Letónia', 57.8, 25.5],
+  ['Mar Negro (Roménia / Ucrânia)', 45.0, 30.5], ['Mar Negro (Turquia)', 42.0, 34.0], ['Trácia (Grécia / Bulgária / Turquia)', 41.3, 25.0], ['Mar Egeu', 38.5, 25.5],
+  ['Chipre / Levante', 34.6, 34.0], ['Polónia', 52.2, 19.0], ['Norte de África', 35.0, -3.0], ['Península Ibérica', 40.0, -4.0], ['Portugal', 39.5, -8.2], ['Atlântico, ao largo de Portugal', 38.5, -13.0]];
+export const region = (lat, lon) => { let b = null, bd = 1e9; for (const r of REGIONS) { const d = km(lat, lon, r[1], r[2]); if (d < bd) { bd = d; b = r[0]; } } return bd < 600 ? b : `${lat.toFixed(1)}°, ${lon.toFixed(1)}°`; };
 export const STATE = ['NORMAL', 'VIGIA', 'ALERTA'];
 // every kind the console knows: [label, short code]. Deep-intel kinds appear only while their engine reports something.
 export const KINDS = {
@@ -50,11 +56,16 @@ export function createAlerts() {
       const d = km(LIS[0], LIS[1], q.lat, q.lon); if (d > 400 || (q.mag ?? 0) < 2.5) continue;
       A.push({ id: 'q:' + (q.id || q.t), sev: q.mag >= 4.5 ? 2 : q.mag >= 3.5 ? 1 : 0, kind: 'SISMO', title: `M${(q.mag ?? 0).toFixed(1)} ${q.place || ''}`.trim(), where: `${Math.round(d)} km de Lisboa · ${q.depth ?? '?'} km de profundidade`, why: (q.srcs || [q.src]).filter(Boolean).join(', '), lat: q.lat, lon: q.lon, t: q.t / 1000, layer: 'sismos', src: 'IPMA · EMSC · USGS' });
     }
-    const deg = (gn?.live || []).filter((a) => (a[4] < 8 || a[5]) && km(LIS[0], LIS[1], a[1], a[2]) < 500);
-    if (deg.length) A.push({ id: 'g:now', sev: deg.length >= 5 ? 2 : deg.length >= 2 ? 1 : 0, kind: 'GNSS', title: `${deg.length} aeronave${deg.length > 1 ? 's' : ''} com GPS degradado`, where: deg.slice(0, 4).map((a) => (a[6] || a[0]).trim()).join(' · '), why: 'ADS-B: NACp < 8 (precisão pior que 93 m)', lat: deg[0][1], lon: deg[0][2], t: gn.t, layer: 'gnss', src: 'ADS-B (adsb.lol)' });
+    // GPS degraded now within 500 km. NACp 0 alone is "accuracy unknown", what old (v0/v1) transponders always send, so
+    // it counts only when readsb saw that aircraft with good GPS before (a[5]). Jamming hits many aircraft in one area at
+    // once: the level needs both a count and a share of the aircraft up there now.
+    const near500 = (gn?.live || []).filter((a) => km(LIS[0], LIS[1], a[1], a[2]) < 500);
+    const deg = near500.filter((a) => a[5] || (a[4] > 0 && a[4] < 8)), share = near500.length ? deg.length / near500.length : 0;
+    if (deg.length) A.push({ id: 'g:now', sev: deg.length >= 5 && share >= 0.1 ? 2 : deg.length >= 3 && share >= 0.05 ? 1 : 0, kind: 'GNSS', title: `${deg.length} de ${near500.length} aeronaves com GPS degradado`, where: deg.slice(0, 4).map((a) => (a[6] || a[0]).trim()).join(' · '), why: 'ADS-B: NACp 1–7 (precisão pior que 93 m) ou GPS perdido depois de estar bom', lat: deg[0][1], lon: deg[0][2], t: gn.t, layer: 'gnss', src: 'ADS-B (adsb.lol)' });
     for (const s of gn?.hist?.sources || []) {
       const d = km(LIS[0], LIS[1], s.lat, s.lon), near = d < 800;
-      A.push({ id: `g:src:${s.lat},${s.lon}`, sev: near ? (s.conf === 'alta' ? 2 : 1) : 0, kind: 'GNSS', title: `Fonte provável de interferência ±${s.rmsKm} km`, where: `${s.lat.toFixed(2)}°, ${s.lon.toFixed(2)}° · ${Math.round(d)} km de Lisboa · confiança ${s.conf}`, why: `${s.n} aeronaves afetadas nas últimas 24 h`, lat: s.lat, lon: s.lon, t: gn.hist.t, layer: 'gnss', src: 'ADS-B NIC/NACp, 24 h' });
+      // a jammer 3,000 km away (Baltic, Black Sea) is context, not a Lisbon alert: watch level, and named by region
+      A.push({ id: `g:src:${s.lat},${s.lon}`, sev: near ? (s.conf === 'alta' ? 2 : 1) : 0, kind: 'GNSS', title: `Interferência GNSS provável: ${region(s.lat, s.lon)}`, where: `±${s.rmsKm} km · ${d >= 1000 ? (d / 1000).toFixed(1).replace('.', ',') + ' mil' : Math.round(d)} km de Lisboa · confiança ${s.conf}`, why: `${s.n} aeronaves perderam precisão GPS ali nas últimas 24 h (ADS-B NACp < 8)`, lat: s.lat, lon: s.lon, t: gn.hist.t, layer: 'gnss', src: 'ADS-B NIC/NACp, 24 h' });
     }
     const now = Date.now() / 1000;
     for (const e of evData?.ev || []) if (e.n >= 5000 && e.a - 7200 <= now && e.b + 3600 >= now) {
@@ -64,11 +75,16 @@ export function createAlerts() {
     base = A;
     // feeds: the pattern engine reports each collector's health (share of expected samples in its last cycle)
     const f = pat?.feeds || {}, h = (v) => (v == null ? -1 : v >= 0.8 ? 2 : v >= 0.3 ? 1 : 0);
+    // ADS-B and AIS: what this console itself receives right now (the collector's share only describes its last 15 min,
+    // and read "AIS down" for a quarter hour after every collector restart while ships were arriving fine)
+    const ts = feedStats(), nowS = Date.now() / 1000;
+    const adsb = ts.pErr ? 0 : ts.pAt && nowS - ts.pAt < 90 ? 2 : ts.pAt ? 1 : h(f.planes);
+    const aisS = ts.sErr ? 0 : ts.sAt && nowS - ts.sAt < 300 ? (ts.shipSrc === 'collector' ? 2 : 1) : ts.sAt ? 1 : h(f.ships);
     cycleAge = pat?.age ?? null;
     feedRows = [
       { k: 'TRÂNSITO', s: h(f.traffic), v: f.traffic, about: 'TomTom: velocidades nas estradas' }, { k: 'CARRIS', s: h(f.carris), v: f.carris, about: 'Carris: autocarros e elétricos (GPS)' },
-      { k: 'CMET', s: h(f.cm), v: f.cm, about: 'Carris Metropolitana (GPS)' }, { k: 'ADS-B', s: h(f.planes), v: f.planes, about: 'Aeronaves (adsb.lol, ADS-B aberto)' },
-      { k: 'AIS', s: h(f.ships), v: f.ships, about: 'Navios no Tejo (AIS)' }, { k: 'GNSS', s: gn ? (gn.liveOk === false ? 1 : 2) : 0, about: 'Interferência GPS a partir do ADS-B' },
+      { k: 'CMET', s: h(f.cm), v: f.cm, about: 'Carris Metropolitana (GPS)' }, { k: 'ADS-B', s: adsb, v: f.planes, about: `Aeronaves (adsb.lol, ADS-B aberto)${ts.pErr ? ' · erro: ' + ts.pErr : ts.pAt ? ` · ${ts.planes} aeronaves, há ${Math.round(nowS - ts.pAt)} s` : ''}` },
+      { k: 'AIS', s: aisS, v: f.ships, about: `Navios no Tejo (AIS, aisstream.io)${ts.sErr ? ' · erro: ' + ts.sErr : ts.sAt ? ` · ${ts.ships} navios · ${ts.shipSrc === 'collector' ? 'coletor contínuo' : 'escuta direta (coletor parado)'}${ts.cover?.p50 ? ` · cada navio em movimento é ouvido a cada ~${Math.round(ts.cover.p50 / 60)} min (mediana)` : ''}` : ''}` }, { k: 'GNSS', s: gn ? (gn.liveOk === false ? 1 : 2) : 0, about: 'Interferência GPS a partir do ADS-B' },
       { k: 'SISMOS', s: qk ? (typeof qk.status === 'string' && qk.status !== 'ok' ? 1 : 2) : 0, about: 'IPMA · EMSC · USGS' },
     ];
     emit('feeds', feedRows, cycleAge);

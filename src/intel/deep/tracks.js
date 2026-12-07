@@ -37,16 +37,16 @@ async function pollShips() {
     const r = await fetch('/api/ships'); const j = await r.json(); if (!r.ok || !j.s) throw new Error(j.error || r.status);
     const t = j.t;
     for (const s of j.s) {
-      const [mmsi, name, type, x, y, sog, cog, hdg, nav, L, B, dest, age, call] = s;
+      const [mmsi, name, type, x, y, sog, cog, hdg, nav, L, B, dest, age, call, , place = '', flags = ''] = s;
       let v = ships.get(mmsi);
       const [lat, lon] = geo.toLatLon(x, y);
       if (!v) { v = { mmsi: String(mmsi), h: [], first: [t - age, lat, lon] }; ships.set(mmsi, v); }
-      Object.assign(v, { name: name || v.name || '', type: type || v.type || 0, dest: dest || v.dest || '', call: call || v.call || '', L: L || v.L || 0, B: B || v.B || 0, seen: t - age, age });
+      Object.assign(v, { name: name || v.name || '', type: type || v.type || 0, dest: dest || v.dest || '', call: call || v.call || '', L: L || v.L || 0, B: B || v.B || 0, seen: t - age, age, place, flags });
       const ft = t - age, last = v.h[v.h.length - 1];
       if (!last || ft > last.t + 0.5) v.h.push({ t: ft, lat, lon, x, y, sog, cog, hdg, nav });
     }
     for (const [k, v] of ships) { while (v.h.length > 1 && v.h[0].t < t - KEEP) v.h.shift(); if (t - v.seen > 3600) ships.delete(k); }
-    stats.ships = j.s.length; stats.sErr = ''; stats.sAt = t; stats.shipSrc = j.src || 'direto';
+    stats.ships = j.s.length; stats.sErr = ''; stats.sAt = t; stats.shipSrc = j.src || 'direto'; stats.cover = j.cover || null;
     emit('ships');
   } catch (e) { stats.sErr = String(e.message || e); }
 }
