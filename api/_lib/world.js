@@ -50,19 +50,20 @@ const JAM_C = (() => {
   return c;
 })();
 export async function jam(res) {
-  // three community networks with the same readsb API, each asked at ≤ 1 request/s (their public limit); circles go
-  // round-robin, a refused circle moves to the next network. Different feeders, so the union also widens coverage.
-  const NET = [['adsb.lol', (la, lo) => `https://api.adsb.lol/v2/point/${la}/${lo}/250`], ['adsb.fi', (la, lo) => `https://opendata.adsb.fi/api/v2/lat/${la}/lon/${lo}/dist/250`],
-    ['airplanes.live', (la, lo) => `https://api.airplanes.live/v2/point/${la}/${lo}/250`]];
+  // two community networks with the same readsb API, each paced under its public limit (adsb.fi 1/s; adsb.lol refuses
+  // ~40% at 1/s, fine at 1 per 2 s); circles split by capacity, a refused circle moves to the other network. Different
+  // feeders, so the union also widens coverage. (airplanes.live refuses server requests: 403.)
+  const NET = [['adsb.fi', (la, lo) => `https://opendata.adsb.fi/api/v2/lat/${la}/lon/${lo}/dist/250`, 1050], ['adsb.lol', (la, lo) => `https://api.adsb.lol/v2/point/${la}/${lo}/250`, 2000]];
   const q = NET.map(() => []), got = [], stat = NET.map(([n]) => ({ n, ok: 0, fail: 0 }));
-  JAM_C.forEach((c, i) => q[i % NET.length].push([c, 0]));
+  JAM_C.forEach((c, i) => q[i % 3 === 2 ? 1 : 0].push([c, 0]));
   const t0 = Date.now();
-  await Promise.all(NET.map(async ([, url], w) => {
-    while (q[w].length && Date.now() - t0 < 38000) {
-      const [c, tries] = q[w].shift(), t = Date.now();
+  await Promise.all(NET.map(async ([, url, gap], w) => {
+    while (Date.now() - t0 < 50000) {
+      const src = q[w].length ? q[w] : q.find((x) => x.length); if (!src) break;   // (idle: take the other network's work)
+      const [c, tries] = src.shift(), t = Date.now();
       try { got.push(await get(url(c[0], c[1]), 7000)); stat[w].ok++; }
       catch { stat[w].fail++; if (tries < 2) q[(w + 1) % NET.length].push([c, tries + 1]); }
-      await new Promise((r) => setTimeout(r, Math.max(0, 1100 - (Date.now() - t))));
+      await new Promise((r) => setTimeout(r, Math.max(0, gap - (Date.now() - t))));
     }
   }));
   const seen = new Map(); let ok = 0, now = Date.now();
