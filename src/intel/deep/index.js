@@ -5,6 +5,7 @@ import { initDeception } from './deception.js';
 import { initIntent } from './intent.js';
 import { initHorizon } from './horizon.js';
 import { initActivity } from './activity.js';
+import { initReplay } from './replay.js';
 
 export function initDeep(ctx) {
   const parts = [], engines = {};
@@ -15,5 +16,6 @@ export function initDeep(ctx) {
   add('intent', initIntent);
   add('horizon', initHorizon);
   add('activity', initActivity);
+  add('replay', initReplay);
   return { engines, update(dt, now) { for (const p of parts) try { p.update?.(dt, now); } catch (e) { console.error(e); } } };
 }
