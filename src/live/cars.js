@@ -180,6 +180,7 @@ export function createCars(ctx) {
     // demand) reuses the list and its order for up to 30 s, and only the densities are new (the ground under far streets keeps
     // refining while tiles stream: re-walked on the 30 s turn, not on every refinement) — no 5-15 ms walk every 4 s
     const vk = `${cp.x},${cp.y},${cp.z},${camera.quaternion.toArray()},${camera.projectionMatrix.elements},${R},${scen?.closed?.size ?? -1},${info.length}`;
+    const tw0 = performance.now();
     if (vk !== viewKey || scen?.closed !== viewClosed || now - viewT > 30000) {
       viewKey = vk; viewT = now; viewClosed = scen?.closed; viewList = [];
       for (let e = 0; e < info.length; e++) {
@@ -193,10 +194,10 @@ export function createCars(ctx) {
       }
       viewList.sort((a, b) => a.d - b.d);   // (stable: the order the full walk gave)
     }
-    const cand = viewList;
+    const cand = viewList, tw1 = performance.now();
     for (const c of cand) { const I = info[c.e]; c.k = (density(c.e, c.dir) * net.edges[c.e].L) / 1000; want += c.k * I.nl; }
     // nearest streets first at their real density, up to 70% of the budget; every street beyond shares the rest
-    const B = BUDGET * Math.max(0.55, lod());
+    const tw2 = performance.now(), B = BUDGET * Math.max(0.55, lod());
     let used = 0, iFull = cand.length;
     for (let i = 0; i < cand.length; i++) { const w = cand[i].k * info[cand[i].e].nl; if (used + w > B * 0.7) { iFull = i; break; } used += w; }
     const rest = want - used, scale = rest > 0 ? Math.min(1, (B - used) / rest) : 1;
@@ -213,6 +214,7 @@ export function createCars(ctx) {
     }
     // lanes that left the view drop their cars at once (they are off screen)
     for (const [key, l] of lanes) if (!l.active) { total -= l.cars.length; lanes.delete(key); }
+    dbg.ms = [tw1 - tw0, tw2 - tw1, performance.now() - tw2].map((x) => +x.toFixed(1));   // walk, densities, lanes
   }
 
   // ─── cars ───
