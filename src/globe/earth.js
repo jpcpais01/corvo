@@ -143,9 +143,10 @@ void main() {
     vec2 s0 = w0 + w1, s1 = w2 + w3, o0 = (i0 - .5 + w1 / s0) / ts, o1 = (i0 + 1.5 + w3 / s1) / ts;
     li = (textureGrad(uLit, vec2(o0.x, o0.y), ldx, ldy).rgb * s0.x + textureGrad(uLit, vec2(o1.x, o0.y), ldx, ldy).rgb * s1.x) * s0.y
        + (textureGrad(uLit, vec2(o0.x, o1.y), ldx, ldy).rgb * s0.x + textureGrad(uLit, vec2(o1.x, o1.y), ldx, ldy).rgb * s1.x) * s1.y;
-    lights = pow(lin(max(li - .07, 0.)), vec3(1.25)) * vec3(1., .74, .46) * 2.6 * uLightK * night * (1. - .8 * ca);
+    // (by brightness only: Black Marble's dark ground is blue, which became a violet wash over the whole night side)
+    float lv = max(dot(li, vec3(.35, .45, .2)) - .11, 0.) / .89;
+    lights = pow(lv, 2.2 * 1.25) * vec3(1., .74, .46) * 2.6 * uLightK * night * (1. - .8 * ca);
   }
-  col += lin(li) * .004 * night * uLightK;
 #ifdef ATM_PX
   vec3 T = vec3(1.), ins = vec3(0.); { float t1 = length(p - uCamP); vec2 ta = aSphere(uCamP, d, RT); float t0 = max(ta.x, 0.); if (t0 < t1) ins = aScatter(uCamP, d, t0, t1, 8, T); }
   col = col * T + ins; lights *= T;
