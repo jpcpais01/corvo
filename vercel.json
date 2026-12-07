@@ -55,5 +55,10 @@
         }
       ]
     }
-  ]
+  ],
+  "functions": {
+    "api/globe.js": {
+      "maxDuration": 60
+    }
+  }
 }

@@ -8,7 +8,9 @@
 //              (country and US-state centroids dropped: too coarse to place a story), one per article
 //              (its most-mentioned event), clustered by place; headline read from the article's address (GDELT has no
 //              titles). CDN 10 min.
+//   ?k=jam|choke|hazards|fires|outages|conflict|cables|milpat|trace — world analysis feeds, api/_lib/world.js
 import zlib from 'node:zlib';
+import * as W from './_lib/world.js';   // jam, choke, hazards, fires, outages, conflict, cables, milpat, trace (see that file)
 
 const UA = { 'user-agent': 'Mozilla/5.0 (compatible; CORVO open-data console)' };
 async function get(u, ms = 9000, as = 'json') {
@@ -145,7 +147,8 @@ async function news(res) {
 export default async function handler(req, res) {
   try {
     const k = req.query?.k;
-    const out = k === 'air' ? await air(res) : k === 'markets' ? await markets(res) : k === 'news' ? await news(res) : (() => { throw new Error('unknown k'); })();
+    const K = { air, markets, news, jam: W.jam, choke: W.choke, hazards: W.hazards, fires: W.fires, outages: W.outages, conflict: W.conflict, cables: W.cables, milpat: W.milpat };
+    const out = k === 'trace' ? await W.trace(req, res) : K[k] ? await K[k](res) : (() => { throw new Error('unknown k'); })();
     res.setHeader('Content-Type', 'application/json'); res.status(200).send(JSON.stringify(out));
   } catch (e) {
     res.setHeader('Cache-Control', 'public, s-maxage=10');
