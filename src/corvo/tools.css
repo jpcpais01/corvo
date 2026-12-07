@@ -351,3 +351,18 @@ html body .live-card .exit svg { width: 13px; height: 13px; stroke: currentColor
   html body :is(.smt-panel, .inf-sim).cx-min { top: auto !important; bottom: calc(var(--cx-tabs) + var(--safe-b) + 8px + var(--mi, 0) * 56px) !important; left: 8px !important; right: 8px !important; width: auto !important; max-width: none !important; }
   html body .live-card.follow { left: 8px !important; right: 8px !important; transform: none !important; width: auto !important; bottom: calc(var(--cx-tabs) + var(--safe-b) + 8px + var(--cx-minh, 0px)) !important; }
 }
+
+/* ═════════ moved / resized popups (src/corvo/drag.js): geometry rides in --gx/--gy/--gw/--gh ═════════ */
+@media (min-width: 641px) {
+  html body [data-cx-geo]:not(.cx-min) { position: fixed !important; left: var(--gx) !important; top: var(--gy) !important; right: auto !important; bottom: auto !important;
+    width: var(--gw) !important; max-width: none !important; transform: none !important; translate: none !important; margin: 0 !important; }
+  html body [data-cx-geo][data-cx-h]:not(.cx-min) { height: var(--gh) !important; max-height: none !important; }
+  html body :is(.smt-panel, .inf-sim):not(.cx-min) > header, html body .seis-panel .hd, html body .measure .ms-title { cursor: move; }
+  html body :is(.smt-panel, .inf-sim):not(.cx-min) > header :is(button, .smt-seg), html body .seis-panel .hd button { cursor: pointer; }
+  html body .smt-panel, html body .inf-sim { min-width: 240px; min-height: 110px; }
+  /* the resize grip: two flat cream ticks in the bottom-right corner */
+  html body :is(.smt-panel, .inf-sim):not(.cx-min)::after { content: ''; position: absolute; right: 3px; bottom: 3px; width: 9px; height: 9px; pointer-events: none; z-index: 2;
+    background: linear-gradient(135deg, transparent 0 45%, rgba(244, 244, 235, 0.28) 45% 55%, transparent 55% 70%, rgba(244, 244, 235, 0.28) 70% 80%, transparent 80%); }
+}
+html.cx-dragging, html.cx-dragging * { user-select: none !important; -webkit-user-select: none !important; }
+html.cx-dragging [data-cx-geo] { transition: none !important; }

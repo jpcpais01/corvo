@@ -22,6 +22,7 @@ import { lisHMS, mgrs, esc } from './geo.js';
 import { createPalette } from './palette.js';
 import { createStages } from './stages.js';
 import { createDossier } from './dossier.js';
+import { initDrag } from './drag.js';
 
 const typing = () => /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName) || document.activeElement?.isContentEditable;
 const store = (k, v) => { try { localStorage.setItem(k, v); } catch { /* private mode */ } };
@@ -233,6 +234,8 @@ export function createShell() {
     new MutationObserver((ms) => { for (const m of ms) for (const n of m.addedNodes) if (n.nodeType === 1 && n.matches?.(CARDS)) watchCard(n); }).observe(document.body, { childList: true });
     document.querySelectorAll(CARDS).forEach(watchCard);
 
+    const drag = initDrag();   // move by the title bar, resize by any edge (src/corvo/drag.js)
+
     // ── minimise: a big tool panel folds to a slim bar and its layer stays on the map (✕ still closes = layer off) ──
     const BIG = '.smt-panel, .inf-sim', ICO_MIN = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 12.5h10"/></svg>', ICO_MAX = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 3.5h9v9h-9z"/></svg>';
     const minSeen = new WeakSet();
@@ -310,7 +313,7 @@ export function createShell() {
     const last = read('corvo.stage');
     if (!phone.matches) { if (last !== '') open(last || 'watch'); }
     window.__ops = { poll: alerts.poll, get alerts() { return alerts.list; }, get level() { return alerts.level; }, openPalette: () => palette.open(), openList: () => open('alerts'), strike: (a) => (a ? strike(a) : alerts.test()), view, open, close, dossier, engine: alerts,
-      minimise: (sel, on = true) => { const p = document.querySelector(sel); if (p) setMin(p, on); } };
+      minimise: (sel, on = true) => { const p = document.querySelector(sel); if (p) setMin(p, on); }, resetPanels: () => drag.reset() };
     return ctx;
   }
   return { slots, start };
