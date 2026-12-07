@@ -365,31 +365,45 @@ void main() {
   const queue = []; let inflight = 0, frameN = 0;
   // K: a tile splits once its texels exceed K screen pixels (João Dec 7: sharper from high up too: 1.15 → 0.7 on desktop,
   // about one zoom level more at every height; CAP grows to match)
-  const MAXQ = mobile ? 8 : 16, K = mobile ? 1.2 : 0.7, CAP = mobile ? 340 : 960;
+  const MAXQ = mobile ? 8 : 24, K = mobile ? 1.2 : 0.7, CAP = mobile ? 340 : 960;
   const frustum = new THREE.Frustum(), _m = new THREE.Matrix4(), _s = new THREE.Sphere();
   let keepNow = false, nowT = 0;   // (keep: a preload's tiles are loaded and kept for 30 s even while no frame shows them)
-  const request = (t, pri) => { if (!t.built && !t.loading && t.fails < 3) { t.pri = pri; if (!t.queued) { t.queued = true; queue.push(t); } else t.pri = Math.min(t.pri, pri); } };
+  const request = (t, pri) => { if (keepNow) pri += 1e9;   // (a preload's tiles wait behind everything the screen needs)
+    if (!t.built && !t.loading && t.fails < 3) { if (!t.queued) { t.queued = true; t.pri = pri; queue.push(t); } else t.pri = Math.min(t.pri, pri); } };   // (the most urgent need wins)
   const show = [];
   let cam = null, camR = 0, camD = new THREE.Vector3(), focal = 1000;
   function visible(t) {
-    _s.center.copy(t.c); _s.radius = t.rad;
+    _s.center.copy(t.c); _s.radius = t.rad * 1.2;   // (a margin: the next tiles in are loaded before they come into view)
     if (!frustum.intersectsSphere(_s)) return false;
     // horizon: the tile's nearest point must not be wholly behind the limb (angle from the camera's nadir)
     const ang = Math.acos(THREE.MathUtils.clamp(_v.copy(t.c).sub(frame.center).normalize().dot(camD), -1, 1));
     return ang - t.rad / R < Math.acos(Math.min(1, R / camR)) + 0.02;
   }
-  function visit(t) {
+  // The tiles a view needs, and what it shows meanwhile. The needed tiles (the finest each place calls for) are requested
+  // all at once, nearest first, not one level after another (that was "loading many times": every level its own wait and
+  // its own pop). Each place shows its needed tiles once ALL of them under a shown tile are ready, else that tile stays:
+  // one swap, straight from what is on screen to the final detail, never a mix of levels over the same ground. A tile
+  // splits above K px a texel and joins again only below 0.7 K, so small moves and zooms never flip it back and forth.
+  // (look-ahead is bounded: at most LOOK levels below the finest ready tile above, so a big view (the horizon from close
+  // up) never queues thousands at once; a far jump refines in at most a couple of steps)
+  const LOOK = 2;
+  function visit(t, out, rz = -1) {
     t.used = frameN; if (keepNow) t.keep = nowT + 30000;
     if (!visible(t)) return true;
-    const d = Math.max(1, cam.position.distanceTo(t.c) - t.rad * 0.7), texel = t.size / 256;
-    if (t.z < ZMAX_IMG && (texel * focal) / d > K) {
-      const kids = [];
-      for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) { const c = tileOf(t.z + 1, t.x * 2 + i, t.y * 2 + j); c.used = frameN; if (keepNow) c.keep = nowT + 30000; kids.push(c); }
-      for (const c of kids) if (visible(c)) request(c, d * (1 + c.z * 0.02));
-      if (kids.every((c) => c.ready || !visible(c))) { let ok = true; for (const c of kids) ok = visit(c) && ok; if (ok) return true; }
+    const d = Math.max(1, cam.position.distanceTo(t.c) - t.rad * 0.7), px = (t.size / 256) * focal / d;
+    t.split = t.z < ZMAX_IMG && px > (t.split ? K * 0.7 : K);
+    if (t.ready) rz = t.z;
+    if (t.split && !t.ready && rz >= 0 && t.z - rz >= LOOK) { request(t, d * 1e-3); return false; }
+    if (t.split) {
+      const sub = []; let ok = true;
+      for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) ok = visit(tileOf(t.z + 1, t.x * 2 + i, t.y * 2 + j), sub, rz) && ok;
+      if (ok) { for (const c of sub) out.push(c); return true; }
+      if (t.ready) { out.push(t); return true; }
+      request(t, t.z === Z0 ? -1 : 1e7 + t.z * 1e5 + d * 1e-3);   // (the roots before anything: the whole planet, coarse)   // (a stand-in: only where nothing above is ready yet, coarse first)
+      return false;
     }
-    if (t.ready) { show.push(t); return true; }
-    request(t, t.z * 1e3 + d * 1e-6);   // (a missing coarse tile first: it's what stands in for everything under it)
+    if (t.ready) { out.push(t); return true; }
+    request(t, t.z === Z0 ? -1 : d * 1e-3);   // (needed detail: nearest first)
     return false;
   }
   function pump() {
@@ -425,7 +439,7 @@ void main() {
     camR = camera.position.distanceTo(frame.center); camD.copy(camera.position).sub(frame.center).normalize();
     show.length = 0;
     let complete = true;
-    for (const [x, y] of roots) complete = visit(tileOf(Z0, x, y)) && complete;
+    for (const [x, y] of roots) complete = visit(tileOf(Z0, x, y), show) && complete;
     keepNow = false;
     pump();
     if (frameN % 90 === 0) evict();
