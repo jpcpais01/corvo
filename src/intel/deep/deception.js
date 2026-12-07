@@ -132,7 +132,7 @@ export function initDeception({ scene, camera, canvas, invalidate = () => {}, ma
       // dark (7 of 7 such alerts on Dec 7 were ferries and cargo ships in plain view). The collector flags a silence only
       // when it is rarer than 1 in 200 of the feed's own gaps, ≥ 30 min, counted while it was listening, and where the
       // ship was heading stays inside the coverage.
-      const gap = /gap:(\d+)/.exec(v.flags || ''), pv = +(/p:([\d.e-]+)/.exec(v.flags || '')?.[1] || 0);
+      const gap = /gap:(\d+)/.exec(v.flags || ''), pv = +(/(?:^|\s)p:([\d.e-]+)/.exec(v.flags || '')?.[1] || 0);
       if (gap) {
         const quiet = +gap[1], cov = feedStats().cover;
         put({ ...base, id: `dk:${m}`, kind: 'ENGANO', rule: 'apagado', sev: pv && pv < 0.001 ? 1 : 0, conf: pv && pv < 0.001 ? 0.55 : 0.35, title: `${who}: AIS em silêncio há ${Math.round(quiet / 60)} min`,

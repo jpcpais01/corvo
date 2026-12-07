@@ -78,8 +78,8 @@ export function createAlerts() {
     // ADS-B and AIS: what this console itself receives right now (the collector's share only describes its last 15 min,
     // and read "AIS down" for a quarter hour after every collector restart while ships were arriving fine)
     const ts = feedStats(), nowS = Date.now() / 1000;
-    const adsb = ts.pErr ? 0 : ts.pAt && nowS - ts.pAt < 90 ? 2 : ts.pAt ? 1 : h(f.planes);
-    const aisS = ts.sErr ? 0 : ts.sAt && nowS - ts.sAt < 300 ? (ts.shipSrc === 'collector' ? 2 : 1) : ts.sAt ? 1 : h(f.ships);
+    const adsb = ts.pErr ? 0 : ts.pAt && nowS - ts.pAt < 90 ? 2 : ts.pAt ? 1 : 1;   // amber until this console's first poll lands
+    const aisS = ts.sErr ? 0 : ts.sAt && nowS - ts.sAt < 300 ? (ts.shipSrc === 'collector' ? 2 : 1) : 1;
     cycleAge = pat?.age ?? null;
     feedRows = [
       { k: 'TRÂNSITO', s: h(f.traffic), v: f.traffic, about: 'TomTom: velocidades nas estradas' }, { k: 'CARRIS', s: h(f.carris), v: f.carris, about: 'Carris: autocarros e elétricos (GPS)' },
@@ -118,7 +118,7 @@ export function createAlerts() {
     }
   }
 
-  poll(); setInterval(poll, 60000);
+  poll(); setInterval(poll, 60000); setTimeout(poll, 25000);   // (once more when the ADS-B/AIS trackers have had their first poll)
   return {
     on(ev, f) { subs[ev].add(f); return () => subs[ev].delete(f); },
     poll,
