@@ -37,16 +37,25 @@ export function createIntel({ frame, gcam, scene, hud, mobile, invalidate, enter
   const read = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
   const world = createWorld({ frame, group, invalidate, esc, fmt, ago });   // world analysis layers + fusion (world.js)
   const L = {
-    air: { label: $t('Notable flights'), src: 'ADS-B · adsb.lol', fresh: 'live', def: false },
-    sea: { label: $t('Ships'), src: $t('Terrestrial AIS · aisstream.io'), fresh: 'live', def: false },
+    air: { label: $t('Notable flights'), src: 'ADS-B · adsb.lol', fresh: 'live', def: false, tab: 3 },
+    sea: { label: $t('Ships'), src: $t('Terrestrial AIS · aisstream.io'), fresh: 'live', def: false, tab: 3 },
     ...world.layers,
-    mkt: { label: $t('Markets'), src: 'Yahoo Finance', fresh: 'delay', def: true },
-    news: { label: $t('News'), src: 'GDELT 2.0', fresh: '15m', def: true },
-    cities: { label: $t('Cities'), src: 'Natural Earth', fresh: 'static', def: true },
-    borders: { label: $t('Borders'), src: 'Natural Earth', fresh: 'static', def: true },
-    clouds: { label: $t('Clouds'), src: 'NASA GIBS · NOAA-20', fresh: 'day', def: false },
-    lights: { label: $t('Night lights'), src: 'NASA Black Marble', fresh: 'static', def: true },
+    mkt: { label: $t('Markets'), src: 'Yahoo Finance', fresh: 'delay', def: true, tab: 5 },
+    news: { label: $t('News'), src: 'GDELT 2.0', fresh: '15m', def: true, tab: 5 },
+    cities: { label: $t('Cities'), src: 'Natural Earth', fresh: 'static', def: true, tab: 1 },
+    borders: { label: $t('Borders'), src: 'Natural Earth', fresh: 'static', def: true, tab: 1 },
+    clouds: { label: $t('Clouds'), src: 'NASA GIBS · NOAA-20', fresh: 'day', def: false, tab: 1 },
+    lights: { label: $t('Night lights'), src: 'NASA Black Marble', fresh: 'static', def: true, tab: 1 },
   };
+  // the globe's stages, like the city's (rail I–V, keys 1–5 while the globe is up): one question each
+  const TABS = [
+    { n: 'I', label: $t('Overview'), sub: $t('What the world is saying now') },
+    { n: 'II', label: $t('Threats'), sub: $t('Conflict, interference, hazards') },
+    { n: 'III', label: $t('Movement'), sub: $t('Military, aircraft and ships') },
+    { n: 'IV', label: $t('Infrastructure'), sub: $t('Chokepoints, Internet, cables') },
+    { n: 'V', label: $t('Markets'), sub: $t('Markets and news') },
+  ];
+  let tab = Math.min(5, Math.max(1, +read('corvo.globe.tab') || 1));
   const saved = JSON.parse(read('corvo.globe.layers') || '{}');
   for (const [k, l] of Object.entries(L)) { l.on = saved[k] ?? l.def; l.st = { state: 'wait', n: 0, t: 0, note: '' }; }
 
@@ -70,7 +79,7 @@ export function createIntel({ frame, gcam, scene, hud, mobile, invalidate, enter
   if (mobile) panel.classList.add('folded');
   const FRESH = { live: $t('LIVE'), delay: $t('DELAY ≤15 MIN'), '15m': $t('EVERY 15 MIN'), static: $t('STATIC'), day: $t('YESTERDAY'), ...world.FRESH };
   function paintLayers() {
-    hud.querySelector('.gx-layers').innerHTML = Object.entries(L).map(([k, l]) => {
+    hud.querySelector('.gx-layers').innerHTML = (tab === 1 ? `<h3>${$t('Base map')}</h3>` : '') + Object.entries(L).filter(([, l]) => l.tab === tab).map(([k, l]) => {
       const s = l.st, live = l.fresh === 'live' && s.state === 'ok';
       const fresh = s.state === 'err' ? $t('NO DATA') : s.state === 'wait' ? $t('LOADING') : l.fresh === 'day' && s.note ? s.note : FRESH[l.fresh];
       return `<button type="button" class="gx-l${l.on ? ' on' : ''}" data-l="${k}" aria-pressed="${l.on}" title="${esc(l.src)}${s.note && l.fresh !== 'day' ? ' · ' + esc(s.note) : ''}">
@@ -259,7 +268,7 @@ void main() {
   }
   const polls = [[pollAir, 20000], [pollSea, 120000], [pollMkt, 60000], [pollNews, 300000], ...world.polls].map(([f, every]) => ({ f, every, at: 0 }));
   let active = false;
-  function setActive(v) { active = v; if (v) { for (const p of polls) if (Date.now() - p.at > p.every * 0.5) { p.at = Date.now(); p.f(); } } else select(null); }
+  function setActive(v) { active = v; if (v) { mountRail(); for (const p of polls) if (Date.now() - p.at > p.every * 0.5) { p.at = Date.now(); p.f(); } } else select(null); }
   setInterval(() => { if (!active) return; for (const p of polls) if (Date.now() - p.at > p.every) { p.at = Date.now(); p.f(); } }, 2000);
   setInterval(() => { if (active) paintLayers(); }, 10000);
 
@@ -441,6 +450,30 @@ void main() {
     select: (x) => select(x), flyTo: (...a) => flyTo(...a), cities: () => D.cities,
   });
   world.mount(hud.querySelector('.gx-world'));
+  function setTab(t) {
+    tab = t; store('corvo.globe.tab', String(t)); panel.dataset.tab = t;
+    const T = TABS[t - 1];
+    panel.querySelector('header .gx-cap').textContent = `${$t('WORLD')} · ${T.n}`;
+    panel.querySelector('header h2').textContent = T.label; panel.querySelector('header p').textContent = T.sub;
+    panel.querySelector('.gx-body').scrollTop = 0;
+    for (const b of document.querySelectorAll('.gx-stage')) b.setAttribute('aria-current', String(+b.dataset.t === t));
+    world.setTab(t); paintLayers(); panel.classList.remove('folded');
+  }
+  // the stages sit in the console's rail (the city's own stages step aside while the globe is up)
+  function mountRail() {
+    const rail = document.querySelector('.cx-rail'); if (!rail || rail.querySelector('.gx-stages')) return;
+    const nav = document.createElement('div'); nav.className = 'gx-stages'; nav.setAttribute('role', 'group'); nav.setAttribute('aria-label', $t('World stages'));
+    nav.innerHTML = TABS.map((T, i) => `<button type="button" class="gx-stage" data-t="${i + 1}" title="${esc(T.label)} (${i + 1})" aria-current="${i + 1 === tab}"><span class="n">${T.n}</span><span class="l">${esc(T.label)}</span></button>`).join('');
+    nav.addEventListener('click', (e) => { const b = e.target.closest('.gx-stage'); if (b) setTab(+b.dataset.t); });
+    rail.prepend(nav);
+  }
+  // keys 1–5 belong to the globe while it is up (capture: before the console's own stage keys)
+  addEventListener('keydown', (e) => {
+    if (!active || e.metaKey || e.ctrlKey || e.altKey || /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName)) return;
+    if (/^[1-5]$/.test(e.key)) { e.preventDefault(); e.stopImmediatePropagation(); setTab(+e.key); }
+  }, true);
+  addEventListener('corvo:globe-tab', (e) => { if (active) setTab(e.detail || 1); });
+  mountRail(); setTab(tab);
   paintLayers(); apply();
   return { setActive, update, layout, click, hover, select, groundAt, beforeRender, get selected() { return sel; }, data: D, layers: L, world };
 }

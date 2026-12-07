@@ -123,7 +123,8 @@ export function createShell() {
 
     // ── top bar ──
     const threat = top.querySelector('.cx-threat');
-    threat.onclick = () => open('alerts', { toggle: current === 'alerts' });
+    // on the globe the state is the world's (src/globe/world.js): a click opens the globe's overview stage
+    threat.onclick = () => (root.classList.contains('cx-globe') ? dispatchEvent(new CustomEvent('corvo:globe-tab', { detail: 1 })) : open('alerts', { toggle: current === 'alerts' }));
     top.querySelector('.cx-search').onclick = () => palette.open();
     top.querySelector('.cx-feeds').onclick = () => open('watch', { focus: 'feeds' });
     const mute = top.querySelector('.cx-mute');
@@ -149,6 +150,15 @@ export function createShell() {
 
     // ── threat state + feeds ──
     function paintThreat() {
+      const wd = globalThis.__world;
+      if (root.classList.contains('cx-globe')) {   // the globe is up: the bar speaks for the world
+        const L = wd?.level ?? 0;
+        threat.className = `cx-threat s${L}`; root.dataset.threat = L; threat.title = $t('World state · open the overview');
+        threat.querySelector('b').textContent = STATE[L];
+        threat.querySelector('.cx-say').textContent = wd?.say || $t('Reading the world…');
+        return;
+      }
+      threat.title = $t('City state · open alerts');
       const L = alerts.level, live = alerts.list.filter((a) => !a.ack);
       threat.className = `cx-threat s${L}`; root.dataset.threat = L;
       threat.querySelector('b').textContent = STATE[L];
@@ -166,6 +176,8 @@ export function createShell() {
     alerts.on('feeds', (rows, age) => { paintFeeds(rows, age); if (current === 'watch') paint(); });
     alerts.on('change', () => { paintThreat(); if (current === 'alerts' || current === 'brief' || current === 'dossier') paint(); else paintRail(); });
     alerts.on('strike', (a) => strike(a));
+    addEventListener('corvo:world', () => paintThreat());
+    new MutationObserver(() => paintThreat()).observe(root, { attributes: true, attributeFilter: ['class'] });
 
     function paintRail() {
       const live = alerts.list.filter((a) => !a.ack && a.sev >= 1), hi = Math.max(0, ...live.map((a) => a.sev));

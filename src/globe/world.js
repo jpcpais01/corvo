@@ -20,20 +20,20 @@ const D2R = Math.PI / 180;
 const CREAM = [0.957, 0.957, 0.922], AMB = [0.91, 0.663, 0.227], RED = [0.898, 0.282, 0.302], CABLE = [0.45, 0.56, 0.64];
 const GDACS = { TC: $t('Tropical cyclone'), FL: $t('Flood'), VO: $t('Volcano'), DR: $t('Drought'), WF: $t('Wildfire'), EQ: $t('Earthquake'), TS: 'Tsunami' };
 const ROLE = { isr: $t('Surveillance / ISR'), tanker: $t('Refuelling'), bomber: $t('Bomber'), fighter: $t('Fighter'), transport: $t('Transport'), heli: $t('Helicopter'), other: $t('Other') };
-const ROLE_S = { isr: 'ISR', tanker: 'REABAST.', bomber: 'BOMB.', fighter: $t('FIGHTER'), transport: 'TRANSP.', heli: 'HELI', other: $t('OTHER') };
+const ROLE_S = { isr: 'ISR', tanker: $t('TANKER'), bomber: $t('BOMBER'), fighter: $t('FIGHTER'), transport: $t('TRANSPORT'), heli: 'HELI', other: $t('OTHER') };
 const sgn = (v, d = 0) => (v == null ? '—' : `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v).toFixed(d)}`);
 function km(a, b, c, d) { const x = (d - b) * D2R * Math.cos(((a + c) / 2) * D2R), y = (c - a) * D2R; return Math.hypot(x, y) * 6371; }
 
 export function createWorld({ frame, group, invalidate, esc, fmt, ago }) {
   const layers = {
-    conflict: { label: $t('Conflict and protests'), src: $t('GDELT 2.0 · 24 h vs 7 days'), fresh: 'hour', def: true },
-    jam: { label: $t('GNSS interference'), src: 'ADS-B NACp/NIC · adsb.lol', fresh: 'live', def: true },
-    choke: { label: $t('Maritime chokepoints'), src: $t('IMF PortWatch (satellite AIS)'), fresh: 'week', def: true },
-    mil: { label: $t('Military ISR aviation'), src: $t('adsb.lol mil + traces'), fresh: 'live', def: true },
-    hazards: { label: $t('Natural hazards'), src: 'USGS · GDACS · NOAA SWPC', fresh: '10m', def: true },
-    fires: { label: $t('Active fires'), src: 'NASA FIRMS VIIRS', fresh: 'day24', def: false },
-    net: { label: $t('Internet outages'), src: 'IODA · Georgia Tech', fresh: '10m', def: true },
-    cables: { label: $t('Submarine cables'), src: 'TeleGeography (CC BY-SA)', fresh: 'static', def: false },
+    conflict: { label: $t('Conflict and protests'), src: $t('GDELT 2.0 · 24 h vs 7 days'), fresh: 'hour', def: true, tab: 2 },
+    jam: { label: $t('GNSS interference'), src: 'ADS-B NACp/NIC · adsb.lol', fresh: 'live', def: true, tab: 2 },
+    choke: { label: $t('Maritime chokepoints'), src: $t('IMF PortWatch (satellite AIS)'), fresh: 'week', def: true, tab: 4 },
+    mil: { label: $t('Military ISR aviation'), src: $t('adsb.lol mil + traces'), fresh: 'live', def: true, tab: 3 },
+    hazards: { label: $t('Natural hazards'), src: 'USGS · GDACS · NOAA SWPC', fresh: '10m', def: true, tab: 2 },
+    fires: { label: $t('Active fires'), src: 'NASA FIRMS VIIRS', fresh: 'day24', def: false, tab: 2 },
+    net: { label: $t('Internet outages'), src: 'IODA · Georgia Tech', fresh: '10m', def: true, tab: 4 },
+    cables: { label: $t('Submarine cables'), src: 'TeleGeography (CC BY-SA)', fresh: 'static', def: false, tab: 4 },
   };
   const FRESH = { hour: $t('HOURLY'), week: $t('DAILY · PUBLISHED WEEKLY'), '10m': $t('EVERY 10 MIN'), day24: $t('LAST 24 H') };
   const W = { conflict: null, jam: null, choke: null, mil: null, hazards: null, fires: null, net: null, cables: null };
@@ -138,7 +138,7 @@ export function createWorld({ frame, group, invalidate, esc, fmt, ago }) {
       const pts = []; for (let a = 0; a <= 360; a += 12) { const r = j.r / 6371, t = a * D2R, p = la * D2R;
         const p2 = Math.asin(Math.sin(p) * Math.cos(r) + Math.cos(p) * Math.sin(r) * Math.cos(t));
         pts.push([p2 / D2R, lo + Math.atan2(Math.sin(t) * Math.sin(r) * Math.cos(p), Math.cos(r) - Math.sin(p) * Math.sin(p2)) / D2R]); }
-      return { pts, c: [...CREAM, 0.07] };
+      return { pts, c: [...CREAM, 0.035] };
     }), 10000);
   }
   function buildMil() {
@@ -183,6 +183,9 @@ export function createWorld({ frame, group, invalidate, esc, fmt, ago }) {
   const national = (o) => o.country > 0 && o.srcs.some((s) => s === 'bgp' || s === 'ping-slash24');
   // a chokepoint far below its level a year ago (structural, e.g. a closure or diversion), with a meaningful base
   const collapsed = (p) => p.dYoy != null && p.dYoy <= -40 && p.yoy >= 5;
+  const odd = (p) => p.base >= 5 && Math.abs(p.z ?? 0) >= 2;   // (Kerch, Bering: a few ships a day swing ±300 %)
+  // a national Internet outage both measurements agree on (BGP and active probing), still going = red
+  const severe = (o) => national(o) && o.ongoing && o.srcs.includes('bgp') && o.srcs.includes('ping-slash24');
   function jamClusters() {
     const j = W.jam; if (!j) return [];
     const g = new Map(); for (const c of j.c) if (c[2] >= 2 && c[3] / c[2] >= 0.2 && c[3] >= 2) g.set(`${Math.floor(c[0])}:${Math.floor(c[1])}`, c);
@@ -217,7 +220,7 @@ export function createWorld({ frame, group, invalidate, esc, fmt, ago }) {
     for (const o of W.net?.o || []) if (national(o) && o.ongoing) vote(o.lat, o.lon, 'internet', $t`national Internet outage (${o.srcs.join(', ')})`, 1.2);
     for (const e of W.hazards?.eq || []) if (e.mag >= 6) vote(e.lat, e.lon, 'natural', $t`earthquake M${e.mag.toFixed(1)}`, 1);
     for (const e of W.hazards?.gd || []) if (e.level === 'Red' || e.level === 'Orange') vote(e.lat, e.lon, 'natural', $t`${GDACS[e.type] || e.type} (${e.level === 'Red' ? 'vermelho' : 'laranja'} alert)`, e.level === 'Red' ? 1.3 : 0.8);
-    for (const p of W.choke?.p || []) if (p.lat != null && ((Math.abs(p.z ?? 0) >= 2 && Math.abs(p.dBase ?? 0) >= 12) || collapsed(p))) vote(p.lat, p.lon, 'estreito', collapsed(p) ? $t`${p.name} ${sgn(p.dYoy)}% vs a year ago` : $t`${p.name} ${sgn(p.dBase)}% transits`, 1);
+    for (const p of W.choke?.p || []) if (p.lat != null && ((odd(p) && Math.abs(p.dBase ?? 0) >= 12) || collapsed(p))) vote(p.lat, p.lon, 'estreito', collapsed(p) ? $t`${p.name} ${sgn(p.dYoy)}% vs a year ago` : $t`${p.name} ${sgn(p.dBase)}% transits`, 1);
     A.hot = [...F.values()].map((c) => {
       const srcs = Object.keys(c.sig), lat = c.la / c.w, lon = c.lo / c.w;
       return { id: 'h' + c.k, lat, lon, srcs, n: srcs.length, score: Object.values(c.sig).reduce((a, s) => a + s.w, 0), sig: c.sig, name: placeName(lat, lon) };
@@ -231,7 +234,7 @@ export function createWorld({ frame, group, invalidate, esc, fmt, ago }) {
       const top = A.jamClusters.slice(0, 3);
       S.push({ k: 'jam', d: top[0], lv: top[0].share >= 0.4 ? 'red' : 'amb', txt: $t`GNSS degraded now in ${A.jamClusters.length} zone${A.jamClusters.length > 1 ? 's' : ''}: ${top.map((c) => `${c.name} ${Math.round(c.share * 100)}% (${c.bad}/${c.n})`).join(', ')}.` });
     }
-    const ck = (W.choke?.p || []).filter((p) => p.z != null && Math.abs(p.z) >= 2).sort((a, b) => Math.abs(b.z) - Math.abs(a.z));
+    const ck = (W.choke?.p || []).filter(odd).sort((a, b) => Math.abs(b.z) - Math.abs(a.z));
     if (ck.length) S.push({ k: 'choke', d: ck[0], lv: ck[0].z <= -3 ? 'red' : 'amb', txt: $t`Chokepoints out of normal (week to ${W.choke.last}): ${ck.slice(0, 3).map((p) => $t`${p.name} ${sgn(p.dBase)}% vs 12 wk (z ${p.z.toFixed(1)})`).join(', ')}.` });
     else if (W.choke) S.push({ k: 'choke', d: null, lv: '', txt: $t`Chokepoints: all 28 within the last 12 weeks' normal (week to ${W.choke.last}).` });
     const cy = (W.choke?.p || []).filter(collapsed).sort((a, b) => a.dYoy - b.dYoy);
@@ -243,32 +246,70 @@ export function createWorld({ frame, group, invalidate, esc, fmt, ago }) {
       S.push({ k: 'mil', d: o[0] || null, lv: '', txt: $t`${fmt(W.mil.total)} military aircraft heard (ISR ${c.isr || 0}, refuelling ${c.tanker || 0}, transport ${c.transport || 0}, fighters ${c.fighter || 0})${o.length ? $t`; ${o.length} in orbit: ${o.slice(0, 3).map((a) => $t`${a.desc?.split(' ').slice(-2).join(' ') || a.t} near ${regionName(a.orbit.lat, a.orbit.lon)}`).join(', ')}` : ''}.` });
     }
     const nets = (W.net?.o || []).filter(national);
-    if (nets.length) S.push({ k: 'net', d: nets[0], lv: nets.some((o) => o.ongoing) ? 'amb' : '', txt: $t`Internet: anomalous national signal in ${nets.slice(0, 4).map((o) => `${o.name}${o.ongoing ? $t(' (ongoing)') : ''}`).join(', ')}.` });
+    if (nets.length) S.push({ k: 'net', d: nets[0], lv: nets.some(severe) ? 'red' : nets.some((o) => o.ongoing) ? 'amb' : '', txt: $t`Internet: anomalous national signal in ${nets.slice(0, 4).map((o) => `${o.name}${o.ongoing ? $t(' (ongoing)') : ''}`).join(', ')}.` });
     const big = (W.hazards?.eq || []).filter((e) => e.mag >= 6).sort((a, b) => b.mag - a.mag), red = (W.hazards?.gd || []).filter((e) => e.level === 'Red');
     if (big.length || red.length) S.push({ k: 'hz', d: big[0] || red[0], lv: red.length ? 'red' : 'amb', txt: $t`Hazards: ${[...big.slice(0, 2).map((e) => `M${e.mag.toFixed(1)} ${e.place}`), ...red.slice(0, 2).map((e) => `${GDACS[e.type] || e.type} vermelho, ${e.country || e.name}`)].join('; ')}.` });
     if (W.hazards?.kp && W.hazards.kp.max24 >= 5) S.push({ k: 'kp', d: null, lv: 'amb', txt: $t`Geomagnetic storm (24 h max Kp ${W.hazards.kp.max24}): GNSS and HF degraded at high latitudes.` });
     A.sitrep = S;
+    // the world's state, one sentence (top bar while the globe is up): level from the fusion only, so a long-running
+    // structural fact (a closed strait) does not keep the bar red
+    const h3 = A.hot.filter((h) => h.n >= 3), lvl = h3.length ? 2 : A.hot.length ? 1 : 0;
+    const bits = [];
+    if (A.hot.length) bits.push(A.hot.length > 1 ? $t`${A.hot.length} convergences` : $t('1 convergence'));
+    if (A.jamClusters.length) bits.push($t`GNSS degraded in ${A.jamClusters.length} ${A.jamClusters.length > 1 ? $t('zones') : $t('zone')}`);
+    const nck = (W.choke?.p || []).filter((p) => odd(p) || collapsed(p)).length;
+    if (nck) bits.push($t`${nck} ${nck > 1 ? $t('chokepoints') : $t('chokepoint')} off normal`);
+    A.state = { level: lvl, say: lvl ? (h3[0] ? $t`${h3[0].n} sources converge near ${h3[0].name}` + (bits.length > 1 ? ' · ' + bits.slice(1).join(' · ') : '') : bits.join(' · ')) : bits.length ? bits.join(' · ') : $t('The world is within normal') };
+    globalThis.__world = A.state; dispatchEvent(new CustomEvent('corvo:world', { detail: A.state }));
     paint();
   }
 
   // ─── panel ───
-  let box = null;
+  let box = null, tab = 1;
   function mount(el) { box = el; box.addEventListener('click', onClick); paint(); }
+  function setTab(t) { tab = t; paint(); }
   function paint() {
     if (!box) return;
     const lv = (l) => (l === 'red' ? ' red' : l === 'amb' ? ' amb' : '');
-    box.innerHTML = $t`
+    const z1 = (v) => (v == null ? '—' : v.toFixed(1));
+    let h = '';
+    if (tab === 1) h = $t`
       <h3>Global analysis <small>${A.sitrep.length ? $t('open-source fusion') : $t('gathering sources…')}</small></h3>
       <ol class="gw-sitrep">${A.sitrep.map((s, i) => `<li class="${lv(s.lv)}"><button type="button" data-w="s${i}">${esc(s.txt)}</button></li>`).join('')}</ol>
       ${A.hot.length ? $t`<h4>Convergences <small>≥ 2 independent sources · 5° cells</small></h4>
       <div class="gw-hot">${A.hot.slice(0, 6).map((h) => `<button type="button" class="gw-h${h.n >= 3 ? ' red' : ''}" data-w="${h.id}"><b>${h.n}</b><span>${esc(h.name)}</span><small>${esc(h.srcs.join(' · '))}</small></button>`).join('')}</div>` : ''}
-      ${A.choke.length ? $t`<h4>Chokepoints <small>ships/day · 7 d vs 12 wk · vs year</small></h4>
-      <div class="gw-ck">${A.choke.slice(0, 10).map((p) => `<button type="button" data-w="ck${p.id}" class="${collapsed(p) || (p.z ?? 0) <= -3 ? 'red' : Math.abs(p.z ?? 0) >= 2 ? 'amb' : ''}"><span>${esc(p.name.replace(/ (Strait|Canal|Passage|Channel)$/, ''))}</span><b>${fmt(p.wk, 0)}</b><i>${sgn(p.dBase)}%</i><i>${sgn(p.dYoy)}%</i></button>`).join('')}</div>` : ''}`;
+      ${''}`;
+    else if (tab === 2) {
+      const cs = (W.conflict?.k || []).filter((c) => c.conflict.now >= 15).sort((a, b) => (b.conflict.z ?? 0) - (a.conflict.z ?? 0)).slice(0, 12);
+      h = (A.jamClusters.length ? `<h4>${$t('GNSS interference now')} <small>${$t('degraded / heard')}</small></h4>
+        <div class="gw-tb">${A.jamClusters.slice(0, 8).map((c) => `<button type="button" data-w="jz${c.id}" class="${c.share >= 0.4 ? 'red' : 'amb'}"><span>${esc(c.name)}</span><b>${Math.round(c.share * 100)}%</b><i>${c.bad}/${c.n}</i></button>`).join('')}</div>`
+        : `<h4>${$t('GNSS interference now')}</h4><p class="gw-empty">${W.jam ? $t('No zone with ≥ 20% of aircraft degraded right now.') : $t('Listening… (first pass takes ~45 s)')}</p>`)
+        + (cs.length ? `<h4>${$t('Conflict reports by country')} <small>${$t('24 h · ×7-day mean · z')}</small></h4>
+        <div class="gw-tb">${cs.map((c) => `<button type="button" data-w="cf${c.cc}" class="${c.conflict.z >= 3 && (c.conflict.ratio ?? 9) >= 1.5 ? 'amb' : ''}"><span>${esc(c.name)}</span><b>${fmt(c.conflict.now)}</b><i>×${c.conflict.ratio ?? '—'}</i><i>${z1(c.conflict.z)}</i></button>`).join('')}</div>` : '');
+    } else if (tab === 3) {
+      const c = W.mil?.counts || {}, orb = (W.mil?.a || []).filter((a) => a.orbit?.orbit);
+      h = W.mil ? `<h4>${$t('Military aircraft heard')} <small>${fmt(W.mil.total)}</small></h4>
+        <div class="gw-roles">${['isr', 'tanker', 'bomber', 'fighter', 'transport', 'heli', 'other'].map((r) => `<div><b>${c[r] || 0}</b><span>${esc(ROLE[r])}</span></div>`).join('')}</div>
+        <h4>${$t('ISR / tankers / bombers')} <small>${$t('last 2 h track')}</small></h4>
+        <div class="gw-tb">${W.mil.a.slice().sort((a, b) => (b.orbit?.orbit ? 1 : 0) - (a.orbit?.orbit ? 1 : 0)).slice(0, 14).map((a) => `<button type="button" data-w="ob${a.hex}" class="${a.orbit?.orbit ? 'amb' : ''}"><span>${esc(a.cs || a.hex.toUpperCase())} · ${esc(a.t || '')}</span><b>${esc(ROLE_S[a.role])}</b><i>${a.orbit?.orbit ? $t('ORBIT') : a.alt != null ? fmt(a.alt) + ' ft' : '—'}</i></button>`).join('')}</div>
+        ${orb.length ? '' : `<p class="gw-empty">${$t('No orbit (loiter) detected in the last 90 min.')}</p>`}` : `<p class="gw-empty">${$t('Loading…')}</p>`;
+    } else if (tab === 4) {
+      const nets = (W.net?.o || []).filter(national).slice(0, 10);
+      h = (A.choke.length ? $t`<h4>Chokepoints <small>ships/day · 7 d vs 12 wk · vs year</small></h4>
+      <div class="gw-ck">${A.choke.slice(0, 28).map((p) => `<button type="button" data-w="ck${p.id}" class="${collapsed(p) || (odd(p) && p.z <= -3) ? 'red' : odd(p) ? 'amb' : ''}"><span>${esc(p.name.replace(/ (Strait|Canal|Passage|Channel)$/, ''))}</span><b>${fmt(p.wk, 0)}</b><i>${sgn(p.dBase)}%</i><i>${sgn(p.dYoy)}%</i></button>`).join('')}</div>` : '')
+        + (nets.length ? `<h4>${$t('National Internet signals')} <small>${$t('IODA · 24 h')}</small></h4>
+        <div class="gw-tb">${nets.map((o) => `<button type="button" data-w="nt${o.iso}" class="${severe(o) ? 'red' : o.ongoing ? 'amb' : ''}"><span>${esc(o.name)}</span><b>${o.ongoing ? $t('NOW') : '24 h'}</b><i>${esc(o.srcs.join(' + '))}</i></button>`).join('')}</div>` : '');
+    }
+    box.innerHTML = h; box.hidden = !h;
   }
   const byId = (id) => {
     if (id[0] === 's') return A.sitrep[+id.slice(1)];
     if (id.startsWith('ck')) return { k: 'choke', d: A.choke.find((p) => 'ck' + p.id === id) };
     if (id[0] === 'h') return { k: 'hot', d: A.hot.find((h) => h.id === id) };
+    if (id.startsWith('jz')) return { k: 'jam', d: A.jamClusters.find((c) => 'jz' + c.id === id) };
+    if (id.startsWith('cf')) return { k: 'conflict', d: (W.conflict?.k || []).find((c) => 'cf' + c.cc === id) };
+    if (id.startsWith('ob')) return { k: 'mil', d: (W.mil?.a || []).find((a) => 'ob' + a.hex === id) };
+    if (id.startsWith('nt')) return { k: 'net', d: (W.net?.o || []).find((o) => 'nt' + o.iso === id) };
     return null;
   };
   const LAYER_OF = { hot: 'hot', jam: 'jamc', choke: 'choke', conflict: 'conflictk', mil: 'mil', net: 'net', hz: null, kp: null };
@@ -284,7 +325,7 @@ export function createWorld({ frame, group, invalidate, esc, fmt, ago }) {
   // ─── labels on the globe ───
   function labels(add, range, L) {
     if (L.choke.on) for (const p of W.choke?.p || []) if (p.lat != null) {
-      const an = Math.abs(p.z ?? 0) >= 2 || collapsed(p), cls = collapsed(p) || (p.z ?? 0) <= -3 ? ' red' : an ? ' amb' : '';
+      const an = odd(p) || collapsed(p), cls = collapsed(p) || (odd(p) && p.z <= -3) ? ' red' : an ? ' amb' : '';
       add('ck' + p.id, 6e6 + (p.cap || 0) / 100 + (an ? 1e7 : 0), p.lat, p.lon, 0, `gx-mk gw-ck-m${cls}`,
         `<i></i><b>${esc(p.short)}</b>${range < 1.2e7 || an ? `<span>${fmt(p.wk, 0)}/d ${p.dBase != null ? `${p.dBase >= 0 ? '▲' : '▼'}${Math.abs(p.dBase).toFixed(0)}%` : ''}</span>` : ''}`, 'choke', p);
     }
@@ -303,7 +344,8 @@ export function createWorld({ frame, group, invalidate, esc, fmt, ago }) {
     if (L.net.on) for (const o of W.net?.o || []) {
       const nat = national(o);
       if (!nat && (o.nAsn < 3 || range > 6e6)) continue;
-      const lv = nat ? (o.ongoing ? ' red' : ' amb') : '';
+      if (nat && !o.ongoing && range > 6e6) continue;
+      const lv = severe(o) ? ' red' : nat && o.ongoing ? ' amb' : '';
       add('net' + o.iso, 3e6 + (nat ? 2e6 : 0) + o.nAsn, o.lat, o.lon, 0, `gx-mk gw-net${lv}`, `<b>${nat ? 'INTERNET' : $t('NETWORKS')}</b><span>${esc(o.iso)}${nat ? '' : ' · ' + o.nAsn}</span>`, 'net', o, 0, 16);
     }
     if (L.jam.on) for (const c of A.jamClusters.slice(0, 12)) add(c.id, 7e6 + c.bad * 1e3, c.lat, c.lon, 0, `gx-mk gw-jam${c.share >= 0.4 ? ' red' : ' amb'}`,
@@ -396,5 +438,5 @@ export function createWorld({ frame, group, invalidate, esc, fmt, ago }) {
   }
 
   const owner = { hot: null, jamc: 'jam', jamcell: 'jam', eq: 'hazards', gd: 'hazards', conflictc: 'conflict', conflictk: 'conflict', fire: 'fires', cable: 'cables', choke: 'choke', mil: 'mil', net: 'net' };
-  return { layers, FRESH, owner, polls, apply, mount, labels, pick, card, beforeRender, bind(h) { host = h; }, data: W, analysis: A };
+  return { layers, FRESH, owner, polls, apply, mount, setTab, labels, pick, card, beforeRender, bind(h) { host = h; }, data: W, analysis: A };
 }
