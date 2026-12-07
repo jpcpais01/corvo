@@ -176,6 +176,7 @@ export function initResilience({ infra, invalidate = () => {}, marks }) {
         prog = `pares: ${a + 1}/${top.length}`; if (b === top.length - 1) { paintSide(); await yieldUI(); }
       }
       pairs.sort((x, y) => y.extra - x.extra);
+      prog = '';
       R = { rows, pairs: pairs.slice(0, 8), n: ids.length, at: Date.now(), built: d.built };
       try { localStorage.setItem(PLAN_KEY, JSON.stringify({ at: R.at })); } catch { /* */ }
       report('resilience', rows.slice(0, 3).filter((r) => r.feeds <= 1 && r.p4 > 20000).map((r) => { const [lat, lon] = geo.toLatLon(d.subs[r.i].x, d.subs[r.i].y); return { id: `res:${r.i}`, sev: 0, kind: 'RESILIÊNCIA', title: `Ponto único de falha · ${r.name}`, where: `${fmt(r.p4)} residentes às escuras após 4 h · ${r.g.saude} saúde · ${r.g.agua} água · 1 alimentação`, lat, lon, t: Date.now() / 1000, layer: 'resiliencia' }; }));
