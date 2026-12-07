@@ -363,7 +363,9 @@ void main() {
 
   // ─── selection ───
   const queue = []; let inflight = 0, frameN = 0;
-  const MAXQ = mobile ? 8 : 16, K = mobile ? 1.5 : 1.15, CAP = mobile ? 260 : 520;
+  // K: a tile splits once its texels exceed K screen pixels (João Dec 7: sharper from high up too: 1.15 → 0.7 on desktop,
+  // about one zoom level more at every height; CAP grows to match)
+  const MAXQ = mobile ? 8 : 16, K = mobile ? 1.2 : 0.7, CAP = mobile ? 340 : 960;
   const frustum = new THREE.Frustum(), _m = new THREE.Matrix4(), _s = new THREE.Sphere();
   let keepNow = false, nowT = 0;   // (keep: a preload's tiles are loaded and kept for 30 s even while no frame shows them)
   const request = (t, pri) => { if (!t.built && !t.loading && t.fails < 3) { t.pri = pri; if (!t.queued) { t.queued = true; queue.push(t); } else t.pri = Math.min(t.pri, pri); } };

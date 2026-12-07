@@ -107,12 +107,12 @@ export function initGlobe({ renderer, camera, controls, canvas, origin, sunDir, 
     prep = { t0: performance.now(), f: { kind: 'out', from, to, u: 0, dur: 3.6, snap: 1, rs: from.range }, i: 0, ok: new Set() };
     controls.enabled = false; act?.setActive(true);
   }
-  const PREP_U = [0.1, 0.2, 0.3, 0.42, 0.56, 0.72, 0.9];
+  const PREP_U = [0.1, 0.2, 0.3, 0.42, 0.56, 0.72, 0.9], PREP_IN = [0.3, 0.5, 0.65, 0.78, 0.88, 0.95, 1];
   function prepStep() {
-    const P = prep, n = PREP_U.length, _p = {};
-    for (let k = 0; k < 2; k++) {   // (two of the climb's views a frame)
+    const P = prep, U = P.f.kind === 'in' ? PREP_IN : PREP_U, n = U.length, _p = {};
+    for (let k = 0; k < 2; k++) {   // (two of the flight's views a frame)
       const i = P.i++ % n; if (P.ok.has(i)) continue;
-      flightPose(P.f, PREP_U[i], _p); Object.assign(_p, { h: _p.h || 0 });
+      flightPose(P.f, U[i], _p); Object.assign(_p, { h: _p.h || 0 });
       const keep = { ...pose }; Object.assign(pose, _p); applyGlobe(_p); Object.assign(pose, keep);
       handCam.copy(gcam);
       if (earth.update(handCam, focal(), false, true) && earth.settled()) P.ok.add(i);
@@ -121,15 +121,18 @@ export function initGlobe({ renderer, camera, controls, canvas, origin, sunDir, 
     if (P.ok.size < n && performance.now() - P.t0 < 1600) return;
     prep = null;
     Object.assign(pose, P.f.from); fl = P.f;
+    if (P.f.kind === 'in') { mode = 'in'; return; }
     mode = 'out'; begin(); root.classList.add('cx-globe');
   }
   function toCity(dest) {
-    if (mode === 'city' || mode === 'in') return;
+    if (mode === 'city' || mode === 'in' || prep) return;
     const to = dest || saved || { lat: origin.lat, lon: origin.lon, h: 30, range: 9000, head: 0, tilt: 0.9 };
     const from = { ...pose };
     const arc = arcBetween(from, to);
-    fl = { kind: 'in', from, to, u: 0, dur: THREE.MathUtils.clamp(2.6 + arc / 6e6, 2.6, 4.2), arc, snap: 1, rs: to.range };
-    mode = 'in'; intel.select(null);
+    // (the same short hold as on the way out: the descent's own views, down to the city's surroundings, load first)
+    zoomTo = null; zoomAt = null; vel = { lat: 0, lon: 0 }; drag = null;
+    prep = { t0: performance.now(), f: { kind: 'in', from, to, u: 0, dur: THREE.MathUtils.clamp(2.6 + arc / 6e6, 2.6, 4.2), arc, snap: 1, rs: to.range }, i: 0, ok: new Set() };
+    intel.select(null);
   }
   function flyTo(lat, lon, range) {   // within the globe
     if (mode !== 'globe') return;
@@ -403,6 +406,7 @@ export function initGlobe({ renderer, camera, controls, canvas, origin, sunDir, 
         if (k === 'in') { applyCity(pose); mix = 0; return 'city'; }
       }
     } else if (mode === 'globe') {
+      if (prep) { prepStep(); if (fl) return tick(0); }
       // inertia, smooth zoom
       if (!drag && (Math.abs(vel.lat) + Math.abs(vel.lon) > 1e-3)) { move(vel.lat * dt, vel.lon * dt); const k = Math.exp(-dt * 4.5); vel.lat *= k; vel.lon *= k; }
       if (zoomTo != null) {
