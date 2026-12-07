@@ -276,7 +276,7 @@ html body .live-card .ln { font-family: var(--sans); }
 html body .hud-more { box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55) !important; }
 html body .co-sheet { padding: 16px 18px !important; }
 /* photo + drive modes keep their own full-screen UI; only their chrome is squared */
-html body :is(.photo-ui, .drive-hud) :is(button, .ph-bar, .ph-seg, .ph-badge, .bar) { border-radius: 0 !important; }
+html body .photo-ui :is(button, .ph-bar, .ph-seg, .ph-badge, .bar) { border-radius: 0 !important; }
 html body .photo-ui :is(button, span, b, small) { font-family: var(--sans); }
 
 /* range sliders in every panel: a thin marble track, a square thumb */

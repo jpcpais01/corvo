@@ -1,4 +1,4 @@
-// Third-person chase camera, shared by "follow a plane / bus / tram" and the drive mode.
+// Third-person chase camera, for "follow a plane / bus / tram / ship".
 //
 // The camera stays glued to the thing it follows: every frame the orbit target is put exactly on it (no positional spring,
 // so nothing drifts at any speed) and the camera keeps an offset from it. That offset is the user's: they orbit, tilt and

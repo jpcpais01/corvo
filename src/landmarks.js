@@ -43,7 +43,7 @@ const haloMat = () => new THREE.ShaderMaterial({
 });
 
 const ORBIT_W = (2 * Math.PI) / 100;   // rad/s
-export function initLandmarks({ scene, camera, controls, canvas, ground, chase, drive, invalidate, mobile = false }) {
+export function initLandmarks({ scene, camera, controls, canvas, ground, chase, invalidate, mobile = false }) {
   // ─── data ───
   let groups = [], grid = new Map();
   const GC = 100, gk = (i, j) => i * 100003 + j;
@@ -161,7 +161,7 @@ export function initLandmarks({ scene, camera, controls, canvas, ground, chase, 
   // ─── state ───
   let hover = null, pressed = null, selected = null, ptr = null, ptrDirty = false, fly = null;
   let orbit = null;   // after an assistant fly-to: a slow turn around the place until the viewer takes the camera
-  const blocked = () => chase.active || drive.active || document.body.classList.contains('measuring');   // (Medir owns the taps)
+  const blocked = () => chase.active || document.body.classList.contains('measuring');   // (Medir owns the taps)
   const setHover = (g) => {
     if (g === hover) return;
     if (hover && hover !== selected) unlight(hover);

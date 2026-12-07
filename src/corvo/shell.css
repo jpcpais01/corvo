@@ -333,8 +333,6 @@ html body :is(.live-card, .lm-card, .map-card, .st-card, .ev-card, .cam-card, .i
   left: auto !important; bottom: auto !important; translate: none; width: 364px !important; max-width: calc(100vw - var(--cx-left) - var(--cx-right) - 36px) !important;
   max-height: calc(100dvh - var(--cx-top) - var(--cx-bot) - var(--safe-t) - var(--safe-b) - 36px) !important; overflow: auto; box-sizing: border-box; }
 html body .map-card { transform: none !important; }
-body.driving :is(.cx-top, .cx-rail, .cx-ws, .cx-time, .cx-frame, .cx-legends) { display: none !important; }
-body.driving { --cx-top: 0px; --cx-bot: 0px; --cx-rail: 0px; }
 
 /* ═════════ alerts that hit: a red slab, a hard edge, no glow ═════════ */
 .cx-toasts { position: fixed; z-index: 71; top: calc(var(--cx-top) + var(--safe-t) + 18px); left: calc((var(--cx-left) + 100vw - var(--cx-right)) / 2); transform: translateX(-50%); width: min(540px, calc(100vw - 24px)); display: grid; gap: 8px; pointer-events: none; }

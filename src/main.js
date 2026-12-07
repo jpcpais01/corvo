@@ -20,7 +20,6 @@ import { initSight } from './layers/sight.js';
 import { initGnss } from './intel/gnss.js';
 import { initAnalysis } from './analysis/index.js';
 import { carGeometries, carPaint } from './cars.js';
-import { initDrive } from './drive/index.js';
 import { initLandmarks } from './landmarks.js';
 import { initStations } from './stations/index.js';
 import { initEvents } from './events/index.js';
@@ -105,7 +104,7 @@ controls.maxDistance = 100000;   // up to 100 km: the whole country (src/country
 controls.maxPolarAngle = 1.32;
 controls.zoomToCursor = true;
 // fingers get their own maps-style navigation (pan / pinch / twist / tilt, fling); MapControls keeps the mouse
-// third-person chase camera (follow a plane / bus / tram; drive mode): one finger orbits instead of panning while it is on
+// third-person chase camera (follow a plane / bus / tram): one finger orbits instead of panning while it is on
 const chase = createChase({ camera, controls, ground: (x, y) => (live ? live.ground.at(x, y) : 0), roofs: (x, y) => (live ? live.ground.roofAt(x, y) : -Infinity) });
 const touch = initTouch({ camera, controls, canvas, onStart: () => { introT = 1; }, orbit: () => chase.active, exclude: (e) => chase.exclude(e) || !!measure?.exclude(e), noDoubleTap: () => !!measure?.on });   // (Medir: two quick taps are two points)
 let measure = null;
@@ -474,7 +473,7 @@ function batchAppend(a, kind, o) {
   g.index.needsUpdate = true;
   B.nv += nv; B.ni += ni; g.setDrawRange(0, B.ni);
   B.box.union(_bb.setFromArray(o.pos)); g.boundingBox = B.box.clone(); g.boundingSphere = B.box.getBoundingSphere(_bs).clone();
-  g.boundsTree = undefined;   // (measure/drive rebuild their BVH from the grown geometry)
+  g.boundsTree = undefined;   // (measure rebuilds its BVH from the grown geometry)
 }
 // Hidden runs left out of the draw (?runs=0: off): a far block whose tile has its real buildings in is collapsed by the vertex
 // shader, but its vertices were still fetched and shaded, every frame, for every tile around the view. Each batch now draws only
@@ -967,7 +966,6 @@ function addCars(buf) {
       const o = i * 6; e.set(0, d[o + 3], d[o + 4]); q.setFromEuler(e);
       m.compose(p.set(d[o], d[o + 1], d[o + 2]), q, one); mesh.setMatrixAt(j, m); hi.setMatrixAt(j, m);
       col.setHex(pick((d[o + 5] * 7.31) % 1)); mesh.setColorAt(j, col); hi.setColorAt(j, col);
-      drive?.addParked(d[o], d[o + 1], d[o + 2], d[o + 3]);
     });
     for (const x of [mesh, hi]) { x.castShadow = x === mesh; x.receiveShadow = true; x.computeBoundingSphere(); x.visible = false; scene.add(still(x)); }
     carChunks.push({ mesh, hi, c: mesh.boundingSphere.center.clone(), r: mesh.boundingSphere.radius });
@@ -1254,8 +1252,6 @@ const analysis = initAnalysis({ renderer, scene, camera, controls, canvas, hud, 
   for (const c of treeChunks) if (c.min) trees.push(c.min);
   return { build, ground, trees };
 } }); window.__analysis = analysis;
-// drive mode: a car on the real streets (src/drive), filmed by the shared chase camera (or from the bonnet)
-const drive = initDrive({ scene, camera, controls, canvas, chase, live, waterY: manifest.waterY, uNight: cityUniforms.uNight, home: ll(38.7086, -9.1366), ll }); window.__drive = drive;
 // bus stops + Metro stations: tap one for the next arrivals per line (src/stations); before the landmarks so a stop pin wins the tap
 const stations = initStations({ scene, camera, canvas, live, mobile: isMobile, invalidate }); window.__stations = stations;
 // events + closures (src/events): pins with crowd and traffic impact; before the landmarks so a pin on a stadium opens the event
@@ -1267,26 +1263,26 @@ const infra = initInfra({ scene, camera, controls, canvas, live, mobile: isMobil
 // public road + city cameras (Lusoponte, Brisa, Windy): pins, view wedges, a card with the live picture (src/cameras)
 const cams = initCameras({ renderer, scene, camera, controls, canvas, live, mobile: isMobile, invalidate }); window.__cams = cams;
 // landmarks: hover lights a famous building, a tap flies to it and opens its Wikipedia card (src/landmarks.js)
-const marks = initLandmarks({ scene, camera, controls, canvas, ground: live.ground, chase, drive, invalidate, mobile: isMobile }); window.__marks = marks;
+const marks = initLandmarks({ scene, camera, controls, canvas, ground: live.ground, chase, invalidate, mobile: isMobile }); window.__marks = marks;
 // Medir (Análise): tap-to-tap distances, areas, heights and slope profiles on the drawn city (src/measure.js)
 const farHidden = (x, y, kind) => { for (const t of tiles) { const b = t.b; if (x >= b[0] && x <= b[2] && y >= b[1] && y <= b[3]) return t.state === 2 && (kind !== 'ft' || t.mode === 'full'); } return false; };
-measure = initMeasure({ scene, camera, canvas, farHidden, groundAt: (x, y) => live.ground.at(x, y), origin: manifest.origin, waterY: manifest.waterY, mobile: isMobile, blocked: () => chase.active || drive.active, invalidate }); window.__measure = measure;
+measure = initMeasure({ scene, camera, canvas, farHidden, groundAt: (x, y) => live.ground.at(x, y), origin: manifest.origin, waterY: manifest.waterY, mobile: isMobile, blocked: () => chase.active, invalidate }); window.__measure = measure;
 // line of sight (Análise): tap to place an observer, everything visible from its eye lights up (src/layers/sight.js)
-window.__sight = initSight({ renderer, scene, camera, controls, canvas, ground: live.ground, mobile: isMobile, invalidate, blocked: () => drive.active || chase.active });
+window.__sight = initSight({ renderer, scene, camera, controls, canvas, ground: live.ground, mobile: isMobile, invalidate, blocked: () => chase.active });
 // the analyst: a chat docked on the console's right edge (src/ui/assistant.js → /api/assistant)
 window.__alf = initAssistant({ camera, controls, canvas, marks, live, hud, ll, mobile: isMobile });
 view.on(() => { renderer.toneMappingExposure = view.sign() * Math.abs(renderer.toneMappingExposure); invalidate(); });   // CORVO tactical/real look: one uniform
 // deep intel (src/intel/deep): orbits, deception, intent, horizon, … each a layer in Análise, alerts into the ops bar
 const deep = initDeep({ scene, camera, controls, canvas, renderer, live, infra, cams, hud, ground: live.ground, mobile: isMobile, invalidate, marks: { flyTo: (...a) => window.__marks?.flyTo(...a) } }); window.__deep = deep;
 // the corner: live lat/lon · altitude · heading · tilt (a tap copies it with a view link), data credits behind ⓘ, compass round the nest
-const coords = initCoords({ camera, controls, canvas, origin: manifest.origin, waterY: manifest.waterY, curve: country.curve, invalidate, busy: () => chase.busy || drive.active }); window.__coords = coords;
+const coords = initCoords({ camera, controls, canvas, origin: manifest.origin, waterY: manifest.waterY, curve: country.curve, invalidate, busy: () => chase.busy }); window.__coords = coords;
 try { shell.start({ marks: { flyTo: (...a) => window.__marks?.flyTo(...a) }, alf: window.__alf, coords, camera, canvas, controls, ground: live.ground }); } catch (e) { console.error('shell', e); }
 // photo mode (src/ui/photo.js): while a photo is being made, streaming and pixel-sized things see the photo's resolution
 let shotF = 0, shotDraw = null, shotLod = 0;
 const tanHalf = () => Math.tan((camera.fov * Math.PI) / 360);
 initPhoto({ renderer, camera, canvas, controls, mobile: isMobile, hooks: {
   scene, invalidate, hud,
-  free: () => { if (drive.active) drive.exit(); chase.release(false); chase.halt(); introT = 1; },   // a saved view takes the camera back
+  free: () => { chase.release(false); chase.halt(); introT = 1; },   // a saved view takes the camera back
   begin: (W, H) => { shotF = H / (2 * tanHalf()); shotLod = lodK; if (!LOD_PIN) lodK = 1; },   // full detail distances, whatever the fps
   end: () => { shotF = 0; if (!LOD_PIN) lodK = shotLod; },
   pending: photoPending,
@@ -1316,12 +1312,10 @@ renderer.setAnimationLoop((now) => {
     const e = 1 - (1 - introT) ** 3;
     camera.position.lerpVectors(startPos, endPos, e);
   }
-  const driving = drive.update(raw, now);   // before the chase camera, so it films where the car is now; real elapsed time (the car runs its own fixed steps)
   const flying = marks.update(dt, now);   // a tapped landmark: the camera flies round to frame it
   const touching = touch.update(dt);
-  const moved = controls.update(dt) || touching || driving || flying;
+  const moved = controls.update(dt) || touching || flying;
   if (chase.busy) { introT = 1; chase.update(dt); }   // after the controls: the chase keeps their orbit and carries it along
-  if (driving) drive.afterCamera(dt);
   coords.update();
   // render on demand: full rate while anything moves or loads; when the view is still, a quarter rate keeps the river alive
   const active = moved || introT < 1 || needRender > 0 || !ready || uploads.length > 0 || SHOW_STATS || !!live.busy || layers.busy || analysis.busy || reach.busy || infra.busy || cams.busy || rainK > 0;   // live layers that are on want every frame

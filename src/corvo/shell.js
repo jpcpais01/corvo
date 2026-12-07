@@ -244,7 +244,7 @@ export function createShell() {
     // Right-drag rotates the view, so the dossier opens only for a click that neither moved (< 5 px) nor was held (< 400 ms),
     // decided on release. Browsers fire 'contextmenu' on press (macOS/Linux) or release (Windows), so it is never the trigger.
     let rp = null;
-    const openAt = (x, y) => { if (document.body.classList.contains('driving')) return; const p = dossier.pickPlace(x, y); if (p) dossier.openPlace(p.lat, p.lon, { alt: p.alt, roof: p.roof }); };
+    const openAt = (x, y) => { const p = dossier.pickPlace(x, y); if (p) dossier.openPlace(p.lat, p.lon, { alt: p.alt, roof: p.roof }); };
     canvas.addEventListener('pointerdown', (e) => { rp = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now(), b: e.button, touch: e.pointerType !== 'mouse', moved: 0 }; }, true);
     addEventListener('pointermove', (e) => { if (rp && e.pointerId === rp.id) rp.moved = Math.max(rp.moved, Math.hypot(e.clientX - rp.x, e.clientY - rp.y)); }, true);
     addEventListener('pointerup', (e) => {
@@ -258,7 +258,7 @@ export function createShell() {
 
     // ── keys ──
     addEventListener('keydown', (e) => {
-      if (e.metaKey || e.ctrlKey || e.altKey || typing() || document.body.classList.contains('driving') || document.body.classList.contains('photo')) return;
+      if (e.metaKey || e.ctrlKey || e.altKey || typing() || document.body.classList.contains('photo')) return;
       const k = e.key.toLowerCase();
       if (/^[1-5]$/.test(k)) { open(STAGES[+k - 1].id, { toggle: true }); e.preventDefault(); }
       else if (k === 'v') view.toggle();
