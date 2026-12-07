@@ -140,7 +140,8 @@ html .hud-picks select { color: var(--ink); border-radius: 3px; font-family: var
 .cv-ops .cv-clock { display: flex; align-items: center; gap: 5px; padding: 0 13px; color: var(--hi); font-weight: 500; font-size: 11.5px; letter-spacing: 0.04em; font-variant-numeric: tabular-nums; border-right: 1px solid var(--line); }
 .cv-ops .cv-clock small { font-size: 8.5px; color: var(--faint); letter-spacing: 0.16em; }
 .cv-ops .cv-segs { display: flex; }
-.cv-ops .seg { gap: 7px; padding: 0 12px; } .cv-ops .seg + .seg { border-left: 1px solid rgba(127, 231, 255, 0.07); }
+.cv-ops .seg { gap: 7px; padding: 0 12px; } .cv-ops .seg span { text-transform: uppercase; }
+.cv-ops .seg + .seg { border-left: 1px solid rgba(127, 231, 255, 0.07); }
 .cv-ops .seg b { color: var(--faint); font-weight: 600; font-size: 11.5px; letter-spacing: 0; font-variant-numeric: tabular-nums; min-width: 1ch; text-align: right; }
 .cv-ops .seg.s0 b { color: var(--ink); } .cv-ops .seg.s1 b { color: var(--amb); } .cv-ops .seg.s2 b { color: var(--red); }
 .cv-ops .cv-k { border-left: 1px solid var(--line); padding: 0 10px; } .cv-ops .cv-k kbd { color: var(--faint); }
@@ -152,11 +153,15 @@ html .hud-picks select { color: var(--ink); border-radius: 3px; font-family: var
 .cv-edge { position: fixed; inset: 0; z-index: 70; pointer-events: none; opacity: 0; box-shadow: inset 0 0 0 2px var(--red), inset 0 0 120px rgba(255, 59, 59, 0.45); }
 .cv-edge.hit { animation: cv-edge-hit 0.45s ease-out 2; }
 @keyframes cv-edge-hit { 0% { opacity: 1; } 100% { opacity: 0; } }
-.cv-toast { position: fixed; z-index: 71; top: calc(max(16px, env(safe-area-inset-top)) + 44px); left: 50%; transform: translateX(-50%); width: min(460px, calc(100vw - 24px));
-  display: grid; gap: 4px; padding: 11px 14px; cursor: pointer; background: rgba(28, 6, 8, 0.94); border: 1px solid rgba(255, 59, 59, 0.7); border-left: 3px solid var(--red); border-radius: var(--r);
-  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6), 0 0 40px rgba(255, 59, 59, 0.2); animation: cv-in 0.18s ease-out; transition: opacity 0.5s; }
-.cv-toast .k { font: 600 9.5px/1 var(--mono); letter-spacing: 0.2em; color: #ff6b6b; } .cv-toast b { color: var(--hi); font-weight: 500; font-size: 13px; } .cv-toast small { color: #c9a7a7; font-size: 11.5px; }
-.cv-toast.out { opacity: 0; }
+.cv-toasts { position: fixed; z-index: 71; top: calc(max(16px, env(safe-area-inset-top)) + 44px); left: 50%; transform: translateX(-50%); width: min(460px, calc(100vw - 24px)); display: grid; gap: 8px; pointer-events: none; }
+.cv-toast { pointer-events: auto; display: grid; gap: 4px; padding: 11px 14px 10px; background: rgba(28, 6, 8, 0.95); border: 1px solid rgba(255, 59, 59, 0.7); border-left: 3px solid var(--red); border-radius: var(--r);
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6), 0 0 40px rgba(255, 59, 59, 0.22); animation: cv-drop 0.18s ease-out; }
+.cv-toast .k { display: flex; justify-content: space-between; font: 600 9.5px/1 var(--mono); letter-spacing: 0.2em; color: #ff6b6b; } .cv-toast .k em { font-style: normal; color: #c98f8f; letter-spacing: 0.04em; }
+.cv-toast b { color: var(--hi); font-weight: 500; font-size: 13.5px; } .cv-toast small { color: #c9a7a7; font-size: 11.5px; }
+.cv-toast .acts { display: flex; gap: 8px; margin-top: 6px; }
+.cv-toast .acts button { font: 600 10px/1 var(--mono); letter-spacing: 0.12em; text-transform: uppercase; padding: 7px 10px; border-radius: 3px; cursor: pointer; border: 1px solid rgba(255, 59, 59, 0.6); background: transparent; color: #ffb3b3; }
+.cv-toast .acts .go { background: var(--red); border-color: var(--red); color: #fff; }
+@keyframes cv-drop { from { opacity: 0; transform: translateY(-6px); } }
 @keyframes cv-in { from { opacity: 0; transform: translate(-50%, -6px); } }
 
 /* ── alerts panel ── */
@@ -199,6 +204,7 @@ html .hud-picks select { color: var(--ink); border-radius: 3px; font-family: var
 body.driving .cv-feeds, body.driving .cv-frame { display: none; }
 
 /* ── frame: corner brackets + reticle ── */
+#loading:not(.done) ~ .cv-frame .cv-ret { display: none; }
 .cv-frame { position: fixed; inset: 0; z-index: 2; pointer-events: none; }
 .cv-frame i { position: absolute; width: 18px; height: 18px; border: 0 solid rgba(127, 231, 255, 0.4); }
 .cv-frame .tl { top: 6px; left: 6px; border-top-width: 1px; border-left-width: 1px; } .cv-frame .tr { top: 6px; right: 6px; border-top-width: 1px; border-right-width: 1px; }
@@ -236,7 +242,8 @@ html .time-bubble { background: var(--glass-2); border: 1px solid var(--line-2);
 .cv-pal .res button { display: flex; gap: 12px; align-items: center; width: 100%; background: none; border: 0; color: var(--ink); font: 400 13px/1.3 var(--sans); text-align: left; padding: 7px 14px; cursor: pointer; }
 .cv-pal .res button .k { width: 78px; flex: none; font: 500 9px/1 var(--mono); letter-spacing: 0.14em; color: var(--muted); }
 .cv-pal .res button .t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.cv-pal .res button small { color: var(--faint); font: 500 10px/1 var(--mono); }
+.cv-pal .res button small { color: var(--faint); font: 500 10px/1.2 var(--mono); flex: 0 1 auto; max-width: 42%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cv-pal .res button .t { flex: 1 1 40%; }
 .cv-pal .res button.sel { background: var(--acc-dim); box-shadow: inset 2px 0 0 var(--acc); } .cv-pal .res button.sel .t { color: var(--hi); }
 .cv-pal .res button.on .k { color: var(--acc); } .cv-pal .res button.s1 .k { color: var(--amb); } .cv-pal .res button.s2 .k { color: #ff6b6b; }
 .cv-pal footer { display: flex; gap: 16px; padding: 8px 14px; border-top: 1px solid var(--line); font: 500 9.5px/1 var(--mono); color: var(--faint); letter-spacing: 0.06em; }
@@ -264,7 +271,7 @@ html .alf-nest { border-radius: 50% !important; }
   .cv-alerts { top: calc(max(10px, env(safe-area-inset-top)) + 90px); max-height: calc(100vh - 220px); }
   .cv-alerts .al { grid-template-columns: 3px 70px 1fr 10px; gap: 0 9px; }
   .cv-alerts footer span + span { display: none; }
-  .cv-toast { top: calc(max(10px, env(safe-area-inset-top)) + 92px); }
+  .cv-toasts { top: calc(max(10px, env(safe-area-inset-top)) + 92px); }
   .cv-feeds { display: none; }
   .cv-frame i { width: 12px; height: 12px; } .cv-frame .tl, .cv-frame .tr { top: max(4px, env(safe-area-inset-top)); }
   .cv-pal { padding-top: max(16px, env(safe-area-inset-top)); } .cv-pal footer { display: none; } .cv-pal .res { max-height: 60vh; }

@@ -82,6 +82,7 @@ THREE.ShaderChunk.tonemapping_fragment = /* glsl */`
     vec3 outC = gl_FragColor.rgb * .78 + vec3(.0, .006, .016) * (1. - L);
     vec3 col = mix(outC, mix(hid, seen, vis), inR);
     gl_FragColor.rgb = mix(gl_FragColor.rgb, col, shown * uVsP.x);
+    cvKeep = max(cvKeep, inR * shown * uVsP.x);   // CORVO tactical: inside the range the seen city comes back in colour, the hidden stays blue
     // range ring, faint rings every 500 m, and the reveal front sweeping out after each placement
     float ring = 1. - smoothstep(aa * .8, aa * 2.2, abs(hd - R));
     float sub = (1. - smoothstep(aa * .5, aa * 1.6, abs(mod(hd + 250., 500.) - 250.))) * inR * step(400., R);

@@ -213,15 +213,20 @@ vec3 corvoFilm( vec3 color, float exposure ) {
   color *= np / peak;
   return mix( color, vec3( np ), 1. - 1. / ( DS * ( peak - np ) + 1. ) );
 }
-// CORVO tactical look (src/corvo/view.js): the city's own colours drop to a dark cool steel (luminance kept, so every
-// edge, window and shadow stays readable); vivid colours (HSV saturation above ~0.8: overlays, lamps, alert reds) keep theirs.
+// CORVO tactical look (src/corvo/view.js): the city itself (every lit material, and the sky: CV_BASE) drops to a dark cool
+// steel, luminance kept so every edge, window and shadow stays readable. What sits on the city keeps its colour: unlit
+// materials (markers, lines, labels, lamp sprites) entirely, and map overlays painted into the city's own shaders
+// (src/layers/overlay.js) by their coverage, which they write to cvKeep.
+#if defined( STANDARD ) || defined( LAMBERT ) || defined( PHONG ) || defined( CV_BASE )
+float cvKeep = 0.;
+#else
+float cvKeep = 1.;
+#endif
 vec3 corvoTactical( vec3 c ) {
   float L = dot( c, vec3( .2126, .7152, .0722 ) );
-  float mx = max( c.r, max( c.g, c.b ) ), mn = min( c.r, min( c.g, c.b ) );
-  float keep = smoothstep( .8, .95, ( mx - mn ) / max( mx, 1e-4 ) ) * smoothstep( .004, .03, mx );
   float Lt = pow( .5 * L / ( 1. + .6 * L ), 1.1 );
-  vec3 t = Lt * vec3( .70, .88, 1. ) + ( c - L ) * .075 + vec3( .00075, .00175, .0025 );
-  return mix( t, c, keep );
+  vec3 t = Lt * vec3( .68, .87, 1. ) + ( c - L ) * .035 + vec3( .00075, .00175, .0025 );
+  return mix( t, c, clamp( cvKeep, 0., 1. ) );
 }
 vec3 CustomToneMapping( vec3 color ) {
   vec3 c = corvoFilm( color, abs( toneMappingExposure ) );
@@ -355,7 +360,7 @@ export function createSky(renderer, scene, { mobile = false } = {}) {
   const common = { uLut: { value: lut.texture }, uSunW: { value: new THREE.Vector3(0, 1, 0) }, uSunE: { value: 4 }, uNightSky: { value: new THREE.Vector3() }, uGlow: { value: new THREE.Vector3() } };
   const decode = halfOK ? '' : '#define LUT8\n';
   const fixLut = (s) => (halfOK ? s : s.replace('vec3 L = texture2D(uLut,', 'vec3 L8 = texture2D(uLut,').replace('.rgb * uSunE;', '.rgb; vec3 L = L8 / max(vec3(1e-4), 1. - L8) * uSunE;'));
-  const dome = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.ShaderMaterial({
+  const dome = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.ShaderMaterial({ defines: { CV_BASE: '' },   // (CORVO: the sky takes the tactical grade)
     uniforms: { ...common, uInvVP: { value: new THREE.Matrix4() }, uSunDisc: { value: new THREE.Color() }, uSunCloud: { value: new THREE.Color() }, uAmbCloud: { value: new THREE.Color() },
       uCover: { value: 0.32 }, uTime: { value: 0 }, uStars: { value: 0 }, uCloudGlow: { value: 0 } },
     vertexShader: DOME_VERT, fragmentShader: decode + (mobile ? '#define SKY_LITE\n' : '') + fixLut(DOME_FRAG), depthWrite: false, depthTest: true, depthFunc: THREE.LessEqualDepth,

@@ -4,7 +4,7 @@
 // rides on the sign of renderer.toneMappingExposure (negative = tactical), so switching is one uniform: no shader
 // recompile, no extra pass, no cost on weak GPUs. Strongly coloured pixels (layer overlays, lamps, alerts) keep their
 // colour; only the low-chroma city underneath goes to steel. Photos (src/ui/photo.js) are always taken in the real look.
-//   ?vista=real|tatica pins it for one load; the choice is remembered otherwise. Key: V.
+//   ?vista=real|tatica pins it for one load; the choice is remembered otherwise. Key: V. window.__vista for tests.
 const KEY = 'corvo.vista';
 const subs = new Set();
 const q = new URLSearchParams(location.search).get('vista');
@@ -23,4 +23,4 @@ export const view = {
   on(f) { subs.add(f); return () => subs.delete(f); },
 };
 document.documentElement.classList.toggle('cv-tactical', tactical);
-window.__view = view;
+window.__vista = view;

@@ -38,7 +38,8 @@ export function initOps({ marks, alf }) {
     <span class="cv-clock" title="Hora de Lisboa"></span><div class="cv-segs"></div><button class="cv-k" type="button" aria-label="Comandos (⌘K)"><kbd>⌘K</kbd></button>`;
   const list = document.createElement('div'); list.className = 'cv-alerts'; list.hidden = true;
   const feeds = document.createElement('div'); feeds.className = 'cv-feeds';
-  document.body.append(frame, edge, bar, list, feeds);
+  const toasts = document.createElement('div'); toasts.className = 'cv-toasts';
+  document.body.append(frame, edge, bar, list, feeds, toasts);
   const segs = bar.querySelector('.cv-segs'), clock = bar.querySelector('.cv-clock'), stateBtn = bar.querySelector('.cv-state');
   let alerts = [], learning = 0, feedRows = [], seenHigh = new Set(), first = true, level = 0;
   let muted = localStorage.getItem('corvo.mute') === '1';
@@ -56,7 +57,7 @@ export function initOps({ marks, alf }) {
     learning = 0;
     for (const e of pat?.events || []) {
       if (e.learning) { learning++; continue; }
-      const sev = e.sev >= 2 && e.score >= 20 ? 2 : e.sev >= 1 ? 1 : 0;
+      const sev = e.sev >= 2 && e.score >= 40 ? 2 : e.sev >= 1 ? 1 : 0;
       A.push({ id: 'p:' + e.id, sev, kind: 'ANOMALIA', title: e.title, where: e.where, why: (e.why || []).slice(0, 2).join(' · '), lat: e.lat, lon: e.lon, t: e.since, layer: 'padroes' });
     }
     for (const q of qk?.quakes || []) {
@@ -131,7 +132,14 @@ export function initOps({ marks, alf }) {
   function strike(a) {
     for (const el of [edge, bar]) { el.classList.remove('hit'); void el.offsetWidth; el.classList.add('hit'); }
     chime();
-    if (a) { const t = document.createElement('div'); t.className = 'cv-toast'; t.innerHTML = `<span class="k">ALERTA · ${a.kind}</span><b>${esc(a.title)}</b><small>${esc(a.where || '')}</small>`; t.onclick = () => { go(a); t.remove(); }; document.body.appendChild(t); setTimeout(() => t.classList.add('out'), 9000); setTimeout(() => t.remove(), 9600); }
+    if (!a) return;
+    // the card stays until acknowledged (an alert nobody saw is not an alert); newest on top, three at most
+    const t = document.createElement('div'); t.className = 'cv-toast'; t.setAttribute('role', 'alert');
+    t.innerHTML = `<span class="k">ALERTA · ${a.kind}<em>${new Intl.DateTimeFormat('pt-PT', { timeZone: 'Europe/Lisbon', hour: '2-digit', minute: '2-digit' }).format(new Date())}</em></span><b>${esc(a.title)}</b><small>${esc(a.where || '')}</small>
+      <span class="acts"><button type="button" class="go">Ver no mapa</button><button type="button" class="ack">Visto</button></span>`;
+    t.querySelector('.go').onclick = () => { go(a); t.remove(); };
+    t.querySelector('.ack').onclick = () => t.remove();
+    toasts.prepend(t); while (toasts.children.length > 3) toasts.lastChild.remove();
   }
 
   function paintFeeds(age) {

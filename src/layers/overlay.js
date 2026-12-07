@@ -31,7 +31,7 @@ if (uOvK > 0. && uOvMode > 4.5) {
   float L2 = dot(c, vec3(.2126, .7152, .0722));
   c = mix(c, vec3(.62, .28, .86) * (L2 * 2.2 + .02 + uOvLift), o.g * .7);
   c = mix(c, vec3(.25, .55, 1.) * (L2 * 2. + .02 + uOvLift), o.b * .55);
-  gl_FragColor.rgb = c;
+  gl_FragColor.rgb = c; cvKeep = max(cvKeep, max(o.g, o.b));   // (CORVO tactical: the washes keep their colour)
 } else if (uOvK > 0.) {
   vec3 wp = cameraPosition + vFogRel;
   vec2 uv = (vec2(wp.x, -wp.z) - uOvBox.xy) / (uOvBox.zw - uOvBox.xy);
@@ -47,7 +47,7 @@ if (uOvK > 0. && uOvMode > 4.5) {
   vec3 tint = o.rgb / max(dot(o.rgb, vec3(.2126, .7152, .0722)), .04) * (L * .92 + .012 + uOvLift);
   // paint: the map's own colour, only shaded by the light (a pale yellow stays yellow on a dark terracotta roof)
   if (uOvPaint > 0.) tint = mix(tint, o.rgb * (clamp(L * 3.2, .42, 1.12) + uOvLift * 4.), uOvPaint);
-  gl_FragColor.rgb = mix(gl_FragColor.rgb, tint, w);
+  gl_FragColor.rgb = mix(gl_FragColor.rgb, tint, w); cvKeep = max(cvKeep, w);   // (CORVO tactical: the map keeps its colour)
   if (uOvLev > 0. && abs(uOvMode - 1.) > .5) {   // contour lines (isotherms, isochrones)
     float s = o.a * uOvLev, f = abs(fract(s + .5) - .5) / max(fwidth(s), 1e-4);
     gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(L * 1.6 + .05), (1. - smoothstep(.5, 1.5, f)) * .8 * w);
