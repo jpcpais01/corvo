@@ -212,16 +212,11 @@ html .hud-picks select { color: var(--ink); border-radius: 3px; font-family: var
 .cv-feeds .cyc { grid-column: 1 / -1; color: var(--faint); letter-spacing: 0.06em; padding-top: 4px; }
 body.driving .cv-feeds, body.driving .cv-frame { display: none; }
 
-/* ── frame: corner brackets + reticle ── */
-#loading:not(.done) ~ .cv-frame .cv-ret { display: none; }
+/* ── frame: corner brackets ── */
 .cv-frame { position: fixed; inset: 0; z-index: 2; pointer-events: none; }
 .cv-frame i { position: absolute; width: 18px; height: 18px; border: 0 solid rgba(127, 231, 255, 0.4); }
 .cv-frame .tl { top: 6px; left: 6px; border-top-width: 1px; border-left-width: 1px; } .cv-frame .tr { top: 6px; right: 6px; border-top-width: 1px; border-right-width: 1px; }
 .cv-frame .bl { bottom: 6px; left: 6px; border-bottom-width: 1px; border-left-width: 1px; } .cv-frame .br { bottom: 6px; right: 6px; border-bottom-width: 1px; border-right-width: 1px; }
-.cv-ret { position: absolute; left: 50%; top: 50%; width: 26px; height: 26px; margin: -13px 0 0 -13px; opacity: 0.55;
-  background: linear-gradient(var(--acc), var(--acc)) 50% 0 / 1px 8px no-repeat, linear-gradient(var(--acc), var(--acc)) 50% 100% / 1px 8px no-repeat,
-    linear-gradient(var(--acc), var(--acc)) 0 50% / 8px 1px no-repeat, linear-gradient(var(--acc), var(--acc)) 100% 50% / 8px 1px no-repeat; }
-.cv-ret::after { content: ''; position: absolute; left: 12px; top: 12px; width: 2px; height: 2px; background: var(--acc); }
 
 /* ── time scrubber (bottom centre) ── */
 html .sun { border-radius: var(--r) !important; padding: 0 6px 0 12px; height: 38px; gap: 12px; width: min(460px, calc(100vw - 32px)); bottom: max(16px, env(safe-area-inset-bottom)); }
