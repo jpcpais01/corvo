@@ -6,6 +6,7 @@ import { createOverlay } from './overlay.js';
 import { ramp, rampCss } from './palette.js';
 import { createHousing } from './housing.js';
 import { geo } from './registry.js';
+import { $t } from '../i18n/index.js';
 
 const FILL = ['#f4a259', '#5b8e7d', '#bc4b51', '#8cb369', '#6c8ead', '#e9c46a', '#a77dc2'];   // 7 colours: neighbours never share
 export const DENS_STOPS = ['#fff7d6', '#fde39a', '#fdbf6f', '#f98e52', '#e8553f', '#c22a4f', '#8a1a63', '#4f0f5e'];
@@ -159,16 +160,16 @@ export function createRegions({ ground, camera, controls, canvas, labelsF, label
       const a = frg[cmpA];
       cmpPick = false;
       card.show({
-        title: `${a.name} · ${f.name}`, sub: 'comparação', html: hab.compare(a, f), src: hab.source(),
-        actions: [{ label: 'Trocar', run: () => { const t = cmpA; cmpA = k; sel = t; painted = ''; cmpPick = true; habCard(t); } }, { label: 'Nova comparação', run: () => { cmpA = sel; cmpPick = true; habCard(sel); } }],
+        title: `${a.name} · ${f.name}`, sub: $t('comparison'), html: hab.compare(a, f), src: hab.source(),
+        actions: [{ label: $t('Swap'), run: () => { const t = cmpA; cmpA = k; sel = t; painted = ''; cmpPick = true; habCard(t); } }, { label: $t('New comparison'), run: () => { cmpA = sel; cmpPick = true; habCard(sel); } }],
         onClose: () => { sel = -1; cmpA = -1; cmpPick = false; painted = ''; },
       });
       return;
     }
     card.show({
       title: f.name, sub: f.mun ? `freguesia · ${f.mun}` : 'freguesia', html: hab.card(f, frg), src: hab.source(),
-      note: cmpPick ? 'Toque noutra freguesia para comparar' : '',
-      actions: [{ label: cmpPick ? 'Cancelar comparação' : 'Comparar', on: cmpPick, run: () => { cmpPick = !cmpPick; cmpA = cmpPick ? k : -1; painted = ''; habCard(k); } }],
+      note: cmpPick ? $t('Tap another parish to compare') : '',
+      actions: [{ label: cmpPick ? $t('Cancel comparison') : $t('Compare'), on: cmpPick, run: () => { cmpPick = !cmpPick; cmpA = cmpPick ? k : -1; painted = ''; habCard(k); } }],
       onClose: () => { sel = -1; cmpA = -1; cmpPick = false; painted = ''; },
     });
   }
@@ -181,12 +182,12 @@ export function createRegions({ ground, camera, controls, canvas, labelsF, label
     card.show({
       title: f.name, sub: f.mun ? `freguesia · ${f.mun}` : 'freguesia',
       rows: [
-        f.pop ? ['População', `${nf(f.pop)}`] : null,
-        ['Área', `${f.km2.toLocaleString('pt-PT', { maximumFractionDigits: 2 })} km²`],
-        f.dens ? ['Densidade', `${nf(f.dens)} hab./km²`] : null,
-        rank ? ['', `${rank}.ª mais densa de ${nDens} no mapa`] : null,
+        f.pop ? [$t('Population'), `${nf(f.pop)}`] : null,
+        [$t('Area'), `${f.km2.toLocaleString('pt-PT', { maximumFractionDigits: 2 })} km²`],
+        f.dens ? [$t('Density'), `${nf(f.dens)} hab./km²`] : null,
+        rank ? ['', $t`${rank}th densest of ${nDens} on the map`] : null,
       ].filter(Boolean),
-      src: `${f.popSrc || 'Censos 2021'} · limites OSM/CAOP`, onClose: () => { sel = -1; painted = ''; },
+      src: $t`${f.popSrc || $t('Census 2021')} · OSM/CAOP boundaries`, onClose: () => { sel = -1; painted = ''; },
     });
   }
   // a tap on the map (not on a vehicle, landmark or label) picks the freguesia under it
@@ -236,7 +237,7 @@ export function createRegions({ ground, camera, controls, canvas, labelsF, label
     setLabels(); sync();
   }
   const densLegend = document.createElement('div'); densLegend.className = 'wx-legend';
-  densLegend.innerHTML = `<div class="bar" style="background:${rampCss(DENS_STOPS)}"></div><div class="ends"><span>1 000</span><span>5 000</span><span>25 000 hab./km²</span></div><small>residentes por km² de freguesia · INE Censos 2021</small>`;
+  densLegend.innerHTML = $t`<div class="bar" style="background:${rampCss(DENS_STOPS)}"></div><div class="ends"><span>1 000</span><span>5 000</span><span>25 000 res./km²</span></div><small>residents per km² of parish · INE Census 2021</small>`;
 
   return {
     attach(s) { scene = s; },
@@ -247,7 +248,7 @@ export function createRegions({ ground, camera, controls, canvas, labelsF, label
     },
     densidade: {
       get on() { return densOn; }, legend: densLegend,
-      status: () => (densOn && frg.length ? 'Censos 2021' : ''),
+      status: () => (densOn && frg.length ? $t('Census 2021') : ''),
       set(v) {
         densOn = v; painted = '';
         if (v) ensure().then(() => { if (densOn) { paint('dens'); ov.show(dens, { k: 0.72, mode: 1 }); } });
@@ -265,7 +266,7 @@ export function createRegions({ ground, camera, controls, canvas, labelsF, label
       },
       // "ask the map": Alfacinha can rank, look up and compare parishes by housing price
       tool: {
-        name: 'housing_prices', label: ['a consultar preços da habitação (INE)', 'looking up housing prices (INE)'],
+        name: 'housing_prices', label: [$t('looking up housing prices (INE)'), 'looking up housing prices (INE)'],
         description: 'Housing prices per freguesia (parish) on the 3D map, from INE local housing statistics: sale = median € per m² of family dwellings sold in the last 12 months; rent = median € per m² per MONTH of new lease contracts in the last 12 months. Each result has both values, change over one year, the number of deals behind the median, gross rental yield, and lat/lon of the parish. Use to rank parishes (highest/lowest, optionally near a point) or to look up / compare named parishes.',
         input_schema: { type: 'object', properties: {
           measure: { type: 'string', enum: ['sale', 'rent'], description: 'What to rank by (default sale)' },

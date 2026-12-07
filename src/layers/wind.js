@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { ramp, rampCss } from './palette.js';
 import { createStreaks } from './streaks.js';
+import { $t } from '../i18n/index.js';
 
 export const WIND_STOPS = ['#e8f6ff', '#9fd8ff', '#5fb7f0', '#57d39a', '#d8e24a', '#f6a23c', '#ef5a3c', '#c2307a'];
 const KMH_MAX = 60;
@@ -31,9 +32,9 @@ export function createWind({ weather, ground, camera, controls, canvas, mobile }
   }
   function writeLegend() {
     const c = weather.data?.current;
-    const dir = c ? ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'][Math.round(c.wind_direction_10m / 45) % 8] : '';
+    const dir = c ? ['N', 'NE', 'E', 'SE', 'S', $t('SW'), 'O', $t('NW')][Math.round(c.wind_direction_10m / 45) % 8] : '';
     legend.innerHTML = `<div class="bar" style="background:${rampCss(WIND_STOPS)}"></div><div class="ends"><span>0</span><span>${KMH_MAX} km/h</span></div>`
-      + `<small>${c ? `${Math.round(c.wind_speed_10m)} km/h de ${dir}, rajadas ${Math.round(c.wind_gusts_10m ?? 0)} · ` : ''}vento a 10 m do modelo (Open-Meteo), acelerado ×${Math.round(scale)}</small>`;
+      + $t`<small>${c ? $t`${Math.round(c.wind_speed_10m)} km/h from ${dir}, gusts ${Math.round(c.wind_gusts_10m ?? 0)} · ` : ''}wind at 10 m from the model (Open-Meteo), sped up ×${Math.round(scale)}</small>`;
   }
   let legendScale = 0;
 

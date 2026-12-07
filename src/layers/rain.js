@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { createOverlay } from './overlay.js';
 import { ramp, rampCss } from './palette.js';
 import { createStreaks } from './streaks.js';
+import { $t } from '../i18n/index.js';
 
 // RainViewer "Universal Blue" (scheme 2) colours → dBZ, from their published colour table (rain block)
 const UB = [[-10, 0x63, 0x61, 0x59], [-5, 0x72, 0x6e, 0x61], [0, 0x82, 0x7b, 0x69], [5, 0x92, 0x88, 0x71], [10, 0xce, 0xc0, 0x87],
@@ -75,7 +76,7 @@ export function createRain({ ground, camera, controls, canvas, box, mobile }) {
   function writeLegend() {
     const ok = fields.length > 0;
     legend.innerHTML = `<div class="bar" style="background:${rampCss(RAIN_STOPS)}"></div><div class="ends"><span>0,2</span><span>40 mm/h</span></div>`
-      + `<small>${ok ? (maxNow > 0.1 ? `radar das ${hhmm(frames.at(-1).t)}, últimas 2 h em loop` : `sem chuva no radar (${hhmm(frames.at(-1).t)})`) : 'radar indisponível'} · RainViewer</small>`;
+      + `<small>${ok ? (maxNow > 0.1 ? $t`radar at ${hhmm(frames.at(-1).t)}, last 2 h on a loop` : $t`no rain on the radar (${hhmm(frames.at(-1).t)})`) : $t('radar unavailable')} · RainViewer</small>`;
   }
   // paint a blend of two frames into the overlay
   function paint(f) {
@@ -99,7 +100,7 @@ export function createRain({ ground, camera, controls, canvas, box, mobile }) {
   const api = {
     get on() { return on; },
     legend,
-    status: () => (!on ? '' : !fields.length ? (loading ? 'a carregar…' : 'sem radar') : maxNow > 0.1 ? `radar ${frameLabel}` : 'sem chuva'),
+    status: () => (!on ? '' : !fields.length ? (loading ? $t('loading…') : 'sem radar') : maxNow > 0.1 ? `radar ${frameLabel}` : 'sem chuva'),
     attach(scene) { scene.add(fall.mesh); },
     set(v) {
       on = v; fall.mesh.visible = v;

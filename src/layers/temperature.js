@@ -3,6 +3,7 @@
 // a fixed −10…40 °C scale would paint it one flat colour); the legend gives the real numbers.
 import { createOverlay } from './overlay.js';
 import { ramp, rampCss } from './palette.js';
+import { $t } from '../i18n/index.js';
 
 export const TEMP_STOPS = ['#3b3fb5', '#2f78e0', '#1db2d6', '#2fc79a', '#94d24a', '#efd03a', '#f79a2b', '#e5502a', '#b11f2e'];
 
@@ -75,7 +76,7 @@ const fmt1 = (t) => t.toLocaleString('pt-PT', { minimumFractionDigits: 1, maximu
 
 export function createTemperature(o) {
   return createScalar({ ...o, field: o.weather.temp, stops: TEMP_STOPS, step: 0.5, minSpan: 2, fmt: fmt1, unit: '°C', stationValue: (q) => q.T,
-    note: (n) => `isotérmicas de 0,5 °C · ${n} estações IPMA medidas, resto interpolado do modelo (Open-Meteo) com o relevo` });
+    note: (n) => $t`0.5 °C isotherms · ${n} IPMA stations measured, the rest interpolated from the model (Open-Meteo) with the terrain` });
 }
 
 // dry sand → fresh green → sea blue
@@ -83,6 +84,6 @@ export const HUM_STOPS = ['#b5763a', '#d9a75c', '#ecd58f', '#cfe6b0', '#8fd0c0',
 export function createHumidity(o) {
   return createScalar({ ...o, field: o.weather.humidity, ok: () => o.weather.hasHumidity, stops: HUM_STOPS, step: 2, minSpan: 12, max: 100,
     fmt: (v) => String(Math.round(v)), unit: '%', stationValue: (q) => q.hum,
-    note: (n) => `humidade relativa, linhas de 2 % · ${n} estações IPMA medidas; entre elas, o ponto de orvalho do modelo (Open-Meteo) sobre a temperatura local`,
+    note: (n) => $t`relative humidity, lines every 2 % · ${n} IPMA stations measured; between them, the model's dew point (Open-Meteo) over the local temperature`,
   });
 }

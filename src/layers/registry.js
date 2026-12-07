@@ -10,6 +10,7 @@
 //          tools the assistant calls in the browser on the layer's own data ("which roofs in Alvalade get the most sun?").
 //          Return small, already-summarised JSON: top results with lat/lon and the value, units, data source and date.
 //          name: snake_case, unique; input_schema: JSON schema (type object). See registerAskTool for tools without a layer.
+import { $t } from '../i18n/index.js';
 const KEY = 'ilisboa.layers';
 const layers = new Map();
 const subs = new Set();
@@ -31,20 +32,20 @@ const persist = () => { try { localStorage.setItem(KEY, JSON.stringify([...layer
 // engines conclude: anomalies, deception, jamming, intent, crowds), analysis tools (sight lines, reach, replay), environment
 // and the base map. Civic layers (housing prices, floods, solar) are not part of CORVO and stay out of the dock, the
 // palette and the analyst.
-export const GROUPS = { sensores: 'Sensores', intel: 'Intel', analise: 'Análise', ambiente: 'Ambiente', mapa: 'Mapa' };
+export const GROUPS = { sensores: $t('Sensors'), intel: 'Intel', analise: $t('Analysis'), ambiente: $t('Environment'), mapa: $t('Map') };
 const FROM = { live: 'sensores', weather: 'ambiente', city: 'mapa', analysis: 'intel' };
 const CORVO = {
   // sensors: what is moving now
-  traffic: { group: 'sensores', rank: 1 }, transit: { group: 'sensores', rank: 2 }, planes: { group: 'sensores', rank: 3, label: 'Aeronaves' },
+  traffic: { group: 'sensores', rank: 1 }, transit: { group: 'sensores', rank: 2 }, planes: { group: 'sensores', rank: 3, label: $t('Aircraft') },
   cams: { group: 'sensores', rank: 4 }, sismos: { group: 'sensores', rank: 5 },
   // intel: judgements the engines draw from the sensors
-  padroes: { group: 'intel', rank: 1, label: 'Padrões' }, engano: { group: 'intel', rank: 2 }, gnss: { group: 'intel', rank: 3, label: 'Jamming GPS' },
-  intencao: { group: 'intel', rank: 4 }, horizonte: { group: 'intel', rank: 5 }, atividade: { group: 'intel', rank: 6, label: 'Atividade' },
-  pessoas: { group: 'intel', rank: 7, label: 'Multidões' }, orbitas: { group: 'intel', rank: 8 }, apagoes: { group: 'intel', rank: 9, label: 'Apagões' },
+  padroes: { group: 'intel', rank: 1, label: $t('Patterns') }, engano: { group: 'intel', rank: 2 }, gnss: { group: 'intel', rank: 3, label: $t('GPS jamming') },
+  intencao: { group: 'intel', rank: 4 }, horizonte: { group: 'intel', rank: 5 }, atividade: { group: 'intel', rank: 6, label: $t('Activity') },
+  pessoas: { group: 'intel', rank: 7, label: $t('Crowds') }, orbitas: { group: 'intel', rank: 8 }, apagoes: { group: 'intel', rank: 9, label: $t('Blackouts') },
   events: { group: 'intel', rank: 10, on: false }, cascata: { group: 'intel', rank: 11 },
   // analysis: tools the analyst points at a place or a time
   'linha-vista': { group: 'analise', rank: 1 }, alcance: { group: 'analise', rank: 2 }, replay: { group: 'analise', rank: 3 }, infra: { group: 'analise', rank: 4 },
-  emergencia: { group: 'analise', rank: 5 }, mudanca: { group: 'analise', rank: 6 }, cenario: { group: 'analise', rank: 7, label: 'Simular sismo' }, medir: { group: 'analise', rank: 8 },
+  emergencia: { group: 'analise', rank: 5 }, mudanca: { group: 'analise', rank: 6 }, cenario: { group: 'analise', rank: 7, label: $t('Simulate earthquake') }, medir: { group: 'analise', rank: 8 },
   resiliencia: { group: 'analise', rank: 9 },
   temperatura: { group: 'ambiente', rank: 1 }, vento: { group: 'ambiente', rank: 2 }, chuva: { group: 'ambiente', rank: 3 }, ar: { group: 'ambiente', rank: 4 },
   humidade: { group: 'ambiente', rank: 5 }, calor: { group: 'ambiente', rank: 6 }, vegetacao: { group: 'ambiente', rank: 7 }, ndvi: { group: 'ambiente', rank: 8 },

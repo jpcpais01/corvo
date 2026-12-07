@@ -1,19 +1,20 @@
 // What a tree's scientific name tells an analyst: its colour group on the map, whether it is native to Portugal, on the
 // national invasive list (Decreto-Lei 92/2019), how allergenic its pollen is (Portuguese aerobiology network RPA /
 // SPAIC tables: 0 none … 3 high) and its typical mature height. Keyed by genus, a few by species.
+import { $t } from '../../i18n/index.js';
 export const GROUPS = [
   // id, label, colour (sRGB) — tuned to read on the warm diorama by day and on the lit city at night
-  ['plat', 'Plátanos', '#e07a2f'],
-  ['celt', 'Lódãos', '#c9b13a'],
-  ['jac', 'Jacarandás', '#9b6ee8'],
-  ['tip', 'Tipuanas', '#f2c94c'],
-  ['palm', 'Palmeiras', '#ff6fa3'],
-  ['pine', 'Pinheiros e coníferas', '#2f8f6b'],
-  ['oak', 'Carvalhos e sobreiros', '#7a5a2e'],
-  ['euc', 'Eucaliptos e acácias', '#38b2c9'],
-  ['olea', 'Oliveiras e citrinos', '#97b54a'],
-  ['broad', 'Outras folhosas', '#5fc46a'],
-  ['unk', 'Espécie por identificar', '#b8bcc2'],
+  ['plat', $t('Plane trees'), '#e07a2f'],
+  ['celt', $t('Hackberries'), '#c9b13a'],
+  ['jac', $t('Jacarandas'), '#9b6ee8'],
+  ['tip', $t('Tipu trees'), '#f2c94c'],
+  ['palm', $t('Palms'), '#ff6fa3'],
+  ['pine', $t('Pines and conifers'), '#2f8f6b'],
+  ['oak', $t('Oaks and cork oaks'), '#7a5a2e'],
+  ['euc', $t('Eucalyptus and acacias'), '#38b2c9'],
+  ['olea', $t('Olives and citrus'), '#97b54a'],
+  ['broad', $t('Other broadleaves'), '#5fc46a'],
+  ['unk', $t('Species unidentified'), '#b8bcc2'],
 ];
 const G = Object.fromEntries(GROUPS.map((g, i) => [g[0], i]));
 // traits: [group, native to Portugal, invasive (DL 92/2019), pollen 0–3, mature height m]; species first, then genus

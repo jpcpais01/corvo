@@ -5,6 +5,7 @@
 // follow the Earth's curve and the city's own ground, street names lie along their street, and names a building hides at
 // street level step aside. Costs nothing until switched on.
 import * as THREE from 'three';
+import { $t } from '../i18n/index.js';
 
 const STREET_R = [2600, 2100, 1700, 1250, 850, 620, 400];   // camera distance (m) to which each street class keeps its name
 const STREET_P = [29, 27.5, 26, 24.5, 23, 21.5, 20];
@@ -208,7 +209,7 @@ export function createPlaces({ camera, canvas, ground, curve = () => 0, bounds, 
       if (on) { load(); dirty = true; } else { for (const l of [...live]) drop(l); }
       invalidate();
     },
-    status: () => (on ? (all.length ? '' : 'a carregar…') : ''),
+    status: () => (on ? (all.length ? '' : $t('loading…')) : ''),
     update(now) {
       if (!on || !all.length) return;
       camera.updateMatrixWorld();

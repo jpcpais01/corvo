@@ -13,6 +13,7 @@ import { overlayUniforms as U } from '../../materials.js';
 import { ramp, rampCss } from '../palette.js';
 import { geo } from '../registry.js';
 import { GROUPS, traits, POLLEN } from './species.js';
+import { $t } from '../../i18n/index.js';
 
 const BASE = '/layers/veg/';
 const NDVI_STOPS = ['#8c5a2b', '#c8a24a', '#e9e29a', '#b6d77a', '#5fb35a', '#1f8a43', '#0b5a2e'];   // bare → dense vigorous canopy
@@ -195,27 +196,27 @@ export function createVegetation({ scene, camera, controls, canvas, ground, mobi
   const siteName = (i) => tmeta.sites[trees.site[i] & 127] || '';
   function treeCard(i) {
     sel = i;
-    const sp = tmeta.species[trees.sp[i]], t = trees.tr[trees.sp[i]], pap = trees.pap[i], dbh = pap / Math.PI, src = trees.site[i] & 128 ? 'OpenStreetMap' : 'CML · inventário municipal do arvoredo';
+    const sp = tmeta.species[trees.sp[i]], t = trees.tr[trees.sp[i]], pap = trees.pap[i], dbh = pap / Math.PI, src = trees.site[i] & 128 ? 'OpenStreetMap' : $t('CML · municipal tree inventory');
     // stored carbon: urban-tree biomass from trunk diameter (McHale et al. 2009 general urban broadleaf), half of it carbon
     const agb = dbh ? Math.exp(-2.134 + 2.53 * Math.log(dbh)) * 1.28 : 0, co2 = agb * 0.5 * 3.67;
     const same = trees.count[trees.sp[i]], rank = tmeta.species.length ? [...trees.count].filter((n) => n > same).length + 1 : 0;
-    const o = t.invasive ? 'Invasora (DL 92/2019)' : t.native === true ? 'Autóctone' : t.native === false ? 'Exótica' : '—';
+    const o = t.invasive ? $t('Invasive (DL 92/2019)') : t.native === true ? $t('Native') : t.native === false ? $t('Exotic') : '—';
     const c = cosAt(trees.x[i], trees.y[i]), nd = ndviAt(trees.x[i], trees.y[i]);
     const [lat, lon] = geo.toLatLon(trees.x[i], trees.y[i]);
     card.show({
-      title: sp[1] ? cap(sp[1]) : sp[0] || 'Árvore', sub: `${sp[0] || 'espécie por identificar'} · ${GROUPS[t.g][1].toLowerCase()}`,
+      title: sp[1] ? cap(sp[1]) : sp[0] || $t('Tree'), sub: `${sp[0] || $t('species unidentified')} · ${GROUPS[t.g][1].toLowerCase()}`,
       rows: [
-        ['Origem', o],
-        t.pollen != null ? ['Pólen alergénico', POLLEN[t.pollen]] : null,
-        pap ? ['Tronco', `Ø ${nf(dbh)} cm · ${nf(pap)} cm de perímetro`] : null,
-        trees.site[i] & 64 ? ['Estado', 'Árvore seca (inventário)'] : null,
-        co2 > 1 ? ['CO₂ armazenado', co2 > 1000 ? `≈ ${nf(co2 / 1000, 1)} t (estimativa)` : `≈ ${nf(co2)} kg (estimativa)`] : null,
-        ['Altura adulta típica', `${t.h} m`],
-        tmeta.streets[trees.st[i]] ? ['Local', [tmeta.streets[trees.st[i]], siteName(i)].filter(Boolean).join(' · ')] : siteName(i) ? ['Local', siteName(i)] : null,
-        tmeta.parishes[trees.fr[i]] ? ['Freguesia', tmeta.parishes[trees.fr[i]]] : null,
-        nd != null ? ['NDVI aqui', `${nf(nd, 2)} (${ndviWord(nd)})`] : null,
-        c && cosStyle(c.code, 'especie') ? ['Solo (COS 2023)', c.name] : null,
-        ['', `${nf(same)} árvores desta espécie no mapa · ${rank}.ª mais comum`],
+        [$t('Origin'), o],
+        t.pollen != null ? [$t('Allergenic pollen'), POLLEN[t.pollen]] : null,
+        pap ? [$t('Trunk'), $t`Ø ${nf(dbh)} cm · ${nf(pap)} cm girth`] : null,
+        trees.site[i] & 64 ? [$t('Condition'), $t('Dead tree (inventory)')] : null,
+        co2 > 1 ? [$t('CO₂ stored'), co2 > 1000 ? `≈ ${nf(co2 / 1000, 1)} t (estimativa)` : `≈ ${nf(co2)} kg (estimativa)`] : null,
+        [$t('Typical adult height'), `${t.h} m`],
+        tmeta.streets[trees.st[i]] ? [$t('Site'), [tmeta.streets[trees.st[i]], siteName(i)].filter(Boolean).join(' · ')] : siteName(i) ? [$t('Site'), siteName(i)] : null,
+        tmeta.parishes[trees.fr[i]] ? [$t('Parish'), tmeta.parishes[trees.fr[i]]] : null,
+        nd != null ? [$t('NDVI here'), `${nf(nd, 2)} (${ndviWord(nd)})`] : null,
+        c && cosStyle(c.code, 'especie') ? [$t('Land cover (COS 2023)'), c.name] : null,
+        ['', $t`${nf(same)} trees of this species on the map · ${rank}th most common`],
         ['', `${lat.toFixed(5)}, ${lon.toFixed(5)}`],
       ].filter(Boolean),
       src, onClose: () => { sel = -1; if (mark) mark.visible = false; },
@@ -223,7 +224,7 @@ export function createVegetation({ scene, camera, controls, canvas, ground, mobi
     if (mark) { const cr = crown(i); mark.position.set(trees.x[i], Math.max(0, ground.at(trees.x[i], trees.y[i]) || 0) + cr.h + 0.7, -trees.y[i]); mark.scale.setScalar(Math.max(cr.r * 1.3, 2.5)); mark.visible = true; }
   }
   const cap = (s) => String(s).split(';')[0].replace(/^./, (c) => c.toUpperCase());
-  const ndviWord = (v) => (v < 0 ? 'água' : v < 0.15 ? 'sem vegetação' : v < 0.3 ? 'vegetação esparsa ou seca' : v < 0.5 ? 'vegetação moderada' : v < 0.7 ? 'vegetação densa' : 'copado denso e vigoroso');
+  const ndviWord = (v) => (v < 0 ? $t('water') : v < 0.15 ? $t('no vegetation') : v < 0.3 ? $t('sparse or dry vegetation') : v < 0.5 ? $t('moderate vegetation') : v < 0.7 ? $t('dense vegetation') : 'copado denso e vigoroso');
   // the connected patch of one land-cover class under a point: flood fill on the 20 m raster
   function patch(x, y, cap = 600000) {
     const m = cosMeta, k0 = cell(m, x, y); if (k0 < 0 || !cos[k0]) return null;
@@ -241,22 +242,22 @@ export function createVegetation({ scene, camera, controls, canvas, ground, mobi
     const tot = p ? cosMeta.classes[cos[cell(cosMeta, x, y)] - 1].ha : 0;
     let nT = 0; if (trees) near(x, y, 100, () => nT++);
     card.show({
-      title: p ? p.cls.name : 'Vegetação', sub: p ? `COS 2023 · ${p.cls.code}` : 'Sentinel-2',
+      title: p ? p.cls.name : $t('Vegetation'), sub: p ? `COS 2023 · ${p.cls.code}` : 'Sentinel-2',
       rows: [
-        p ? ['Esta mancha', `${p.capped ? '> ' : ''}${nf(p.ha, p.ha < 10 ? 1 : 0)} ha`] : null,
-        p && tot ? ['No mapa todo', `${nf(tot)} ha desta classe`] : null,
-        nd != null ? ['NDVI aqui', `${nf(nd, 2)} · ${ndviWord(nd)}`] : null,
-        p?.ndvi != null ? ['NDVI médio da mancha', nf(p.ndvi, 2)] : null,
-        ndviWhen(x, y) ? ['Imagem de', ndviWhen(x, y)] : null,
-        nT ? ['Árvores a 100 m', nf(nT)] : null,
+        p ? [$t('This patch'), `${p.capped ? '> ' : ''}${nf(p.ha, p.ha < 10 ? 1 : 0)} ha`] : null,
+        p && tot ? [$t('On the whole map'), $t`${nf(tot)} ha of this class`] : null,
+        nd != null ? [$t('NDVI here'), `${nf(nd, 2)} · ${ndviWord(nd)}`] : null,
+        p?.ndvi != null ? [$t('Mean NDVI of the patch'), nf(p.ndvi, 2)] : null,
+        ndviWhen(x, y) ? [$t('Image from'), ndviWhen(x, y)] : null,
+        nT ? [$t('Trees within 100 m'), nf(nT)] : null,
       ].filter(Boolean),
-      src: `DGT · Carta de Uso e Ocupação do Solo 2023${ndvi ? ' · Copernicus Sentinel-2' : ''}`,
+      src: $t`DGT · Land Use and Land Cover Map 2023${ndvi ? ' · Copernicus Sentinel-2' : ''}`,
     });
   }
   function ndviCard(x, y) {
     const v = ndviAt(x, y); if (v == null) { card.hide(); return; }
     const c = cosAt(x, y);
-    card.show({ title: `NDVI ${nf(v, 2)}`, sub: ndviWord(v), rows: [ndviWhen(x, y) ? ['Imagem de', ndviWhen(x, y)] : null, c ? ['Solo (COS 2023)', c.name] : null, ['', 'NDVI = (NIR − Vermelho) / (NIR + Vermelho); > 0,6 copado denso, < 0,2 sem vegetação'] ].filter(Boolean), src: 'Copernicus Sentinel-2 L2A · 20 m · composição sem nuvens' });
+    card.show({ title: `NDVI ${nf(v, 2)}`, sub: ndviWord(v), rows: [ndviWhen(x, y) ? [$t('Image from'), ndviWhen(x, y)] : null, c ? [$t('Land cover (COS 2023)'), c.name] : null, ['', $t('NDVI = (NIR − Red) / (NIR + Red); > 0.6 dense canopy, < 0.2 no vegetation')] ].filter(Boolean), src: $t('Copernicus Sentinel-2 L2A · 20 m · cloud-free composite') });
   }
 
   // ─── taps (after vehicles, landmarks and labels had theirs) ───
@@ -298,12 +299,12 @@ export function createVegetation({ scene, camera, controls, canvas, ground, mobi
   });
 
   // ─── legends ───
-  const LENSES = [['especie', 'Espécie'], ['origem', 'Origem'], ['polen', 'Pólen'], ['porte', 'Porte']];
+  const LENSES = [['especie', $t('Species')], ['origem', $t('Origin')], ['polen', $t('Pollen')], ['porte', $t('Size')]];
   const vegLegend = document.createElement('div'); vegLegend.className = 'wx-legend veg-legend';
   function drawLegend() {
     const sw = (c, t) => `<span><i style="background:${c}"></i>${t}</span>`;
     let keys;
-    if (lens === 'origem') keys = [sw(ORIGIN_C.native, 'Autóctone'), sw(ORIGIN_C.exotic, 'Exótica'), sw(ORIGIN_C.invasive, 'Invasora')];
+    if (lens === 'origem') keys = [sw(ORIGIN_C.native, $t('Native')), sw(ORIGIN_C.exotic, $t('Exotic')), sw(ORIGIN_C.invasive, $t('Invasive'))];
     else if (lens === 'polen') keys = POLLEN.map((p, i) => sw(POLLEN_C[i], p));
     else if (lens === 'porte') keys = [`<div class="bar" style="background:${rampCss(SIZE_STOPS)}"></div><div class="ends"><span>30</span><span>100</span><span>300 cm</span></div>`];
     else {   // the commonest groups first, with their tree counts
@@ -312,13 +313,13 @@ export function createVegetation({ scene, camera, controls, canvas, ground, mobi
     }
     vegLegend.innerHTML = `<div class="lens" role="radiogroup">${LENSES.map(([k, t]) => `<button type="button" role="radio" aria-checked="${k === lens}" data-l="${k}">${t}</button>`).join('')}</div>`
       + `<div class="keys${lens === 'porte' ? ' ramp' : ''}">${keys.join('')}</div>`
-      + `<small>${lens === 'origem' ? 'mapa: florestas autóctones vs eucalipto e invasoras' : lens === 'polen' ? 'alergenicidade do pólen por género (RPA / SPAIC)' : lens === 'porte' ? 'perímetro do tronco a 1,3 m (inventário CML)' : 'mapa: floresta por espécie, matos, agricultura, verde urbano'} · ${trees ? `${nf(trees.n)} árvores` : 'a carregar…'} · CML · OSM · DGT COS 2023</small>`;
+      + $t`<small>${lens === 'origem' ? $t('map: native forests vs eucalyptus and invasives') : lens === 'polen' ? $t('pollen allergenicity by genus (RPA / SPAIC)') : lens === 'porte' ? $t('trunk girth at 1.3 m (CML inventory)') : $t('map: forest by species, shrubland, farmland, urban green')} · ${trees ? $t`${nf(trees.n)} trees` : $t('loading…')} · CML · OSM · DGT COS 2023</small>`;
     for (const b of vegLegend.querySelectorAll('button')) b.onclick = (e) => { e.stopPropagation(); setLens(b.dataset.l); };
   }
   function setLens(l) { if (l === lens) return; lens = l; recolour(); drawLegend(); painted = ''; if (vegOn && cos) { paint(); showOverlay(); } if (sel >= 0) treeCard(sel); }
   drawLegend();
   const ndviLegend = document.createElement('div'); ndviLegend.className = 'wx-legend';
-  const drawNdviLegend = () => { const s = ndviMeta?.scenes || [], d = s.map((q) => q.date.slice(0, 10)).sort(); ndviLegend.innerHTML = `<div class="bar" style="background:${rampCss(NDVI_STOPS)}"></div><div class="ends"><span>0</span><span>0,4</span><span>0,85</span></div><small>vigor da vegetação (NDVI) · Sentinel-2 ${d.length ? `${d[0]} → ${d[d.length - 1]}` : ''}</small>`; };
+  const drawNdviLegend = () => { const s = ndviMeta?.scenes || [], d = s.map((q) => q.date.slice(0, 10)).sort(); ndviLegend.innerHTML = $t`<div class="bar" style="background:${rampCss(NDVI_STOPS)}"></div><div class="ends"><span>0</span><span>0.4</span><span>0.85</span></div><small>vegetation vigour (NDVI) · Sentinel-2 ${d.length ? `${d[0]} → ${d[d.length - 1]}` : ''}</small>`; };
   drawNdviLegend();
 
   // ─── on / off ───
@@ -336,7 +337,7 @@ export function createVegetation({ scene, camera, controls, canvas, ground, mobi
   const ll = (x, y) => { const [la, lo] = geo.toLatLon(x, y); return { lat: la, lon: lo }; };
   const ask = {
     trees: {
-      name: 'trees_near', label: ['a contar árvores', 'counting trees'],
+      name: 'trees_near', label: [$t('counting trees'), 'counting trees'],
       description: 'Street and park trees around a point (default: the view centre), from Lisbon\'s municipal tree inventory (CML, ~82k trees with species, trunk girth, site) plus OpenStreetMap trees elsewhere. Optional species filter (scientific or Portuguese common name, partial match). Returns total, the commonest species, shares of native / exotic / invasive (DL 92/2019) and of highly allergenic pollen, the largest trunks with lat/lon, and estimated stored CO2.',
       input_schema: { type: 'object', properties: { lat: { type: 'number' }, lon: { type: 'number' }, radius_m: { type: 'integer', description: 'default 500, max 5000' }, species: { type: 'string' } } },
       async run({ lat, lon, radius_m = 500, species }) {
@@ -400,7 +401,7 @@ export function createVegetation({ scene, camera, controls, canvas, ground, mobi
       },
     },
     ndvi: {
-      name: 'vegetation_vigour', label: ['a ler o satélite', 'reading the satellite'],
+      name: 'vegetation_vigour', label: [$t('reading the satellite'), 'reading the satellite'],
       description: 'Plant vigour (NDVI) from the newest cloud-free Sentinel-2 imagery (refreshed weekly, 20 m). mode "stressed": vegetated land (per COS 2023 forest/park/shrub/farm) with the lowest NDVI — dry, burnt, cut or sick; mode "greenest": highest NDVI. Optional point + radius (default whole map). Returns spots with lat/lon, NDVI, land-cover class and the image date.',
       input_schema: { type: 'object', properties: { mode: { type: 'string', enum: ['stressed', 'greenest'] }, lat: { type: 'number' }, lon: { type: 'number' }, radius_m: { type: 'integer' } }, required: ['mode'] },
       async run({ mode, lat, lon, radius_m }) {
@@ -427,7 +428,7 @@ export function createVegetation({ scene, camera, controls, canvas, ground, mobi
       get on() { return vegOn; }, legend: vegLegend,
       about: 'Every street/park tree with its species (Lisbon municipal tree inventory CML + OpenStreetMap), coloured by species group, origin (native/exotic/invasive), pollen allergenicity or trunk size; over the DGT COS 2023 land-cover map (forest by species, shrubland, farmland, urban parks) across the whole map. Tap a tree or a patch for its card.',
       ask: [ask.trees, ask.cover, ask.patches],
-      status: () => (vegOn ? (trees ? `${nf(trees.n)} árvores` : 'a carregar…') : ''),
+      status: () => (vegOn ? (trees ? $t`${nf(trees.n)} trees` : $t('loading…')) : ''),
       set(v) { vegOn = v; if (!v) ov.hide(owner.veg); sync(); },
     },
     ndvi: {

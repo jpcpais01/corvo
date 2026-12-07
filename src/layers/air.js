@@ -14,15 +14,16 @@ import { createOverlay } from './overlay.js';
 import { ramp } from './palette.js';
 import { loadNetwork } from '../live/network.js';
 import { geo } from './registry.js';
+import { $t } from '../i18n/index.js';
 
 const POLS = {
-  no2: { label: 'NO₂', name: 'Dióxido de azoto', edges: [40, 90, 120, 230, 340], k0: 45, sign: 1, dec: 0 },
-  pm25: { label: 'PM2.5', name: 'Partículas finas < 2,5 µm', edges: [10, 20, 25, 50, 75], k0: 4, sign: 1, dec: 0 },
-  pm10: { label: 'PM10', name: 'Partículas < 10 µm', edges: [20, 40, 50, 100, 150], k0: 8, sign: 1, dec: 0 },
-  o3: { label: 'O₃', name: 'Ozono', edges: [50, 100, 130, 240, 380], k0: -18, sign: -1, dec: 0 },
+  no2: { label: 'NO₂', name: $t('Nitrogen dioxide'), edges: [40, 90, 120, 230, 340], k0: 45, sign: 1, dec: 0 },
+  pm25: { label: 'PM2.5', name: $t('Fine particles < 2.5 µm'), edges: [10, 20, 25, 50, 75], k0: 4, sign: 1, dec: 0 },
+  pm10: { label: 'PM10', name: $t('Particles < 10 µm'), edges: [20, 40, 50, 100, 150], k0: 8, sign: 1, dec: 0 },
+  o3: { label: 'O₃', name: $t('Ozone'), edges: [50, 100, 130, 240, 380], k0: -18, sign: -1, dec: 0 },
 };
 const KEYS = Object.keys(POLS);
-export const BANDS = ['Bom', 'Razoável', 'Moderado', 'Mau', 'Muito mau', 'Extremamente mau'];
+export const BANDS = [$t('Good'), $t('Fair'), $t('Moderate'), $t('Poor'), $t('Very poor'), $t('Extremely poor')];
 // EEA index colours, one per band edge so the colour flows through each band
 export const AIR_STOPS = ['#50f0e6', '#50ccaa', '#f0e641', '#ff5050', '#960032', '#7d2181', '#4b1350'];
 const BAND_CSS = ['#50f0e6', '#50ccaa', '#f0e641', '#ff5050', '#960032', '#7d2181'];
@@ -200,7 +201,7 @@ export function createAir({ ground, bounds, labels, card, hud, mobile, box, onCh
 
   // ─── stations ───
   const fmt = (p, v) => (v == null ? '—' : v.toLocaleString('pt-PT', { maximumFractionDigits: p === 'pm25' ? 1 : 0 }));
-  const ago = (dt) => (dt < 5400 ? 'agora' : dt < 86400 ? `há ${Math.round(dt / 3600)} h` : `há ${Math.round(dt / 86400)} d`);
+  const ago = (dt) => (dt < 5400 ? 'agora' : dt < 86400 ? $t`${Math.round(dt / 3600)} h ago` : $t`${Math.round(dt / 86400)} d ago`);
   // worst sub-index among the pollutants a station measured nearest to s; fresh = within 3 h
   function stationBand(st, s) {
     let b = -1, t = 0;
@@ -225,9 +226,9 @@ export function createAir({ ground, bounds, labels, card, hud, mobile, box, onCh
       const r = reading(st, p, s); if (!r) continue;
       rows.push([POLS[p].label, `${fmt(p, r[1])} µg/m³ · ${BANDS[Math.floor(bandOf(p, r[1]))]} · ${hhmm(r[0])}${Math.abs(r[0] - s) > NOW ? ` (${ago(s - r[0])})` : ''}`]);
     }
-    if (!rows.length) rows.push(['', 'Sem medições nas últimas 30 horas']);
-    const kind = { traffic: 'Estação de tráfego', background: 'Estação de fundo', industrial: 'Estação industrial' }[st.type];
-    card.show({ title: st.name, sub: `${kind} · ${st.place}`, rows, src: 'QualAr (APA / CCDR-LVT) · média horária medida' });
+    if (!rows.length) rows.push(['', $t('No measurements in the last 30 hours')]);
+    const kind = { traffic: $t('Traffic station'), background: $t('Background station'), industrial: $t('Industrial station') }[st.type];
+    card.show({ title: st.name, sub: `${kind} · ${st.place}`, rows, src: $t('QualAr (APA / CCDR-LVT) · measured hourly mean') });
   }
   // a tap anywhere: the estimate at that spot, every pollutant
   function spotCard(x, y) {
@@ -237,22 +238,22 @@ export function createAir({ ground, bounds, labels, card, hud, mobile, box, onCh
     for (const p of KEYS) { const v = valueAt(fits[p] || fit(p, s), x, y), b = bandOf(p, v); worst = Math.max(worst, b); rows.push([POLS[p].label, `${fmt(p, v)} µg/m³ · ${BANDS[Math.floor(b)]}`]); }
     const n = new Set(KEYS.flatMap((p) => (fits[p]?.pts || []).map((q) => q.st.id))).size, learnt = (data?.stations || []).filter((st) => KEYS.some((p) => st.series?.[p]?.length)).length;
     const near = roadAt(x, y);
-    rows.push(['', near > 0.35 ? 'Junto a rua movimentada: o trânsito pesa muito aqui' : near > 0.12 ? 'Rua com algum trânsito por perto' : 'Longe das vias principais']);
-    card.show({ title: `Ar aqui: ${BANDS[Math.floor(worst)]}`, sub: `estimativa às ${hhmm(s)}`, rows,
-      src: n ? `modelo CAMS ajustado a ${n} estações QualAr a medir agora + trânsito nas ruas` : learnt ? `modelo CAMS calibrado com ${learnt} estações QualAr (últimas 30 h) + trânsito nas ruas` : 'modelo CAMS + trânsito nas ruas (sem estações)' });
+    rows.push(['', near > 0.35 ? $t('Next to a busy street: traffic weighs heavily here') : near > 0.12 ? $t('A street with some traffic nearby') : $t('Away from the main roads')]);
+    card.show({ title: $t`Air here: ${BANDS[Math.floor(worst)]}`, sub: $t`estimate at ${hhmm(s)}`, rows,
+      src: n ? $t`CAMS model fitted to ${n} QualAr stations measuring now + street traffic` : learnt ? $t`CAMS model calibrated with ${learnt} QualAr stations (last 30 h) + street traffic` : $t('CAMS model + street traffic (no stations)') });
   }
 
   // ─── legend ───
   const legend = document.createElement('div'); legend.className = 'wx-legend air-legend';
   legend.addEventListener('click', (e) => { const b = e.target.closest('[data-p]'); if (!b) return; e.stopPropagation(); pol = b.dataset.p; painted = ''; api.tick(); onChange(); });
   function paintLegend() {
-    const chips = [['index', 'Índice'], ...KEYS.map((p) => [p, POLS[p].label])].map(([p, l]) => `<button type="button" data-p="${p}" class="${p === pol ? 'on' : ''}">${l}</button>`).join('');
+    const chips = [['index', $t('Index')], ...KEYS.map((p) => [p, POLS[p].label])].map(([p, l]) => `<button type="button" data-p="${p}" class="${p === pol ? 'on' : ''}">${l}</button>`).join('');
     const bands = BANDS.map((b, i) => `<span style="background:${BAND_CSS[i]}" title="${b}"></span>`).join('');
-    const ends = pol === 'index' ? '<span>Bom</span><span>Extremamente mau</span>' : `<span>0</span><span>${POLS[pol].edges.join(' · ')} µg/m³</span>`;
+    const ends = pol === 'index' ? $t('<span>Good</span><span>Extremely poor</span>') : `<span>0</span><span>${POLS[pol].edges.join(' · ')} µg/m³</span>`;
     const n = new Set(KEYS.flatMap((p) => (fits[p]?.pts || []).map((q) => q.st.id))).size, all = (data?.stations || []).length;
-    const what = pol === 'index' ? 'Índice europeu (EEA): o pior dos quatro poluentes' : `${POLS[pol].name}, média horária`;
+    const what = pol === 'index' ? $t('European index (EEA): the worst of the four pollutants') : $t`${POLS[pol].name}, hourly mean`;
     legend.innerHTML = `<div class="chips">${chips}</div><div class="bands">${bands}</div><div class="ends">${ends}</div>`
-      + `<small>${what} · ${n ? `${n} estações QualAr a medir agora` : all ? `estações QualAr sem dados recentes (a rede publica com atraso), calibração das últimas 30 h` : 'sem estações'}; entre elas, modelo CAMS + trânsito de cada rua. Toque no mapa para ver um sítio.</small>`;
+      + $t`<small>${what} · ${n ? $t`${n} QualAr stations measuring now` : all ? $t`QualAr stations with no recent data (the network publishes late), calibration from the last 30 h` : $t('no stations')}; between them, CAMS model + each street's traffic. Tap the map to see a spot.</small>`;
   }
   paintLegend();
 
@@ -269,7 +270,7 @@ export function createAir({ ground, bounds, labels, card, hud, mobile, box, onCh
     },
     status() {
       if (!on) return '';
-      if (!painted) return err || 'a carregar…';
+      if (!painted) return err || $t('loading…');
       if (!range) return '';
       if (pol === 'index') { const a = Math.floor(range[0]), b = Math.floor(range[1]); return a === b ? BANDS[a] : `${BANDS[a]} a ${BANDS[b].toLowerCase()}`; }
       return `${POLS[pol].label} ${fmt(pol, range[0])}–${fmt(pol, range[1])} µg/m³`;

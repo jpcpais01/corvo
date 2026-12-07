@@ -18,6 +18,7 @@ import { LineGeometry } from 'three/addons/lines/LineGeometry.js';
 import { overlayUniforms as U } from '../materials.js';
 import { registerLayer, geo } from './registry.js';
 import { claimTap } from '../pick.js';
+import { $t } from '../i18n/index.js';
 
 const R_EFF = 6371000 / (1 - 0.13);   // Earth radius with standard refraction
 const RE_K = 1 / (2 * R_EFF);
@@ -379,15 +380,15 @@ export function initSight({ renderer, scene, camera, controls, canvas, ground, m
 
   // ─── the card ───
   const el = document.createElement('section');
-  el.className = 'sight-card'; el.hidden = true; el.setAttribute('aria-label', 'Linha de vista');
-  el.innerHTML = `
-    <header><b class="ti">Linha de vista</b><button type="button" class="x" aria-label="Fechar">×</button></header>
-    <div class="seg" role="tablist"><button type="button" data-m="pano" role="tab">Panorama</button><button type="button" data-m="p2p" role="tab">Ponto a ponto</button></div>
-    <label class="row"><span>Observador</span><input type="range" class="h" min="0" max="1000" step="1" aria-label="Altura do observador"><output class="hv"></output></label>
-    <label class="row tgt"><span>Alvo</span><input type="range" class="th" min="0" max="1000" step="1" aria-label="Altura do alvo"><output class="thv"></output></label>
-    <div class="row rr"><span>Alcance</span><div class="chips">${[500, 1000, 2000, 5000].map((r) => `<button type="button" data-r="${r}">${r < 1000 ? r + ' m' : r / 1000 + ' km'}</button>`).join('')}</div></div>
+  el.className = 'sight-card'; el.hidden = true; el.setAttribute('aria-label', $t('Line of sight'));
+  el.innerHTML = $t`
+    <header><b class="ti">Line of sight</b><button type="button" class="x" aria-label="Close">×</button></header>
+    <div class="seg" role="tablist"><button type="button" data-m="pano" role="tab">Panorama</button><button type="button" data-m="p2p" role="tab">Point to point</button></div>
+    <label class="row"><span>Observer</span><input type="range" class="h" min="0" max="1000" step="1" aria-label="Observer height"><output class="hv"></output></label>
+    <label class="row tgt"><span>Target</span><input type="range" class="th" min="0" max="1000" step="1" aria-label="Target height"><output class="thv"></output></label>
+    <div class="row rr"><span>Range</span><div class="chips">${[500, 1000, 2000, 5000].map((r) => `<button type="button" data-r="${r}">${r < 1000 ? r + ' m' : r / 1000 + ' km'}</button>`).join('')}</div></div>
     <div class="out"></div>
-    <div class="key"><i class="k-vis"></i>visível<i class="k-hid"></i>oculto<span class="ms"></span></div>`;
+    <div class="key"><i class="k-vis"></i>visible<i class="k-hid"></i>hidden<span class="ms"></span></div>`;
   document.body.appendChild(el);
   const $ = (s) => el.querySelector(s);
   // heights: 0.5 m to 300 m on a log scale (a person, a window, a rooftop, a drone, a tower)
@@ -436,19 +437,19 @@ export function initSight({ renderer, scene, camera, controls, canvas, ground, m
     $('.hv').textContent = fmtH(state.h); $('.thv').textContent = fmtH(state.th);
     const out = $('.out'), A = state.A;
     $('.ms').textContent = state.ms ? `${Math.round(state.ms)} ms` : '';
-    if (!A) { out.innerHTML = `<p class="hint">${state.mode === 'p2p' ? 'Toque no mapa no ponto de partida.' : 'Toque no mapa para pôr o observador.'}</p>`; return; }
-    const where = A.roof ? 'no telhado' : 'acima do chão';
+    if (!A) { out.innerHTML = `<p class="hint">${state.mode === 'p2p' ? $t('Tap the map at the starting point.') : $t('Tap the map to place the observer.')}</p>`; return; }
+    const where = A.roof ? 'no telhado' : $t('above the ground');
     let html = '';
     if (state.mode === 'p2p') {
       const r = state.res;
-      if (!r) html = `<p class="hint">Agora toque no alvo.</p>`;
-      else html = `<p class="verdict ${r.blocked ? 'no' : 'ok'}"><b>${r.blocked ? 'Sem linha de vista' : 'À vista'}</b>${r.blocked ? ` · obstáculo a ${fmtD((r.hit / r.d) * r.hd)}` : ''}</p>
-        ${profileSVG(r)}<p class="facts"><span>${fmtD(r.hd)}</span><span>desnível ${r.dz >= 0 ? '+' : '−'}${fmtH(Math.abs(Math.round(r.dz)))}</span><button type="button" class="swap">Trocar A ⇄ B</button></p>`;
+      if (!r) html = $t`<p class="hint">Now tap the target.</p>`;
+      else html = $t`<p class="verdict ${r.blocked ? 'no' : 'ok'}"><b>${r.blocked ? $t('No line of sight') : $t('In view')}</b>${r.blocked ? $t` · obstacle at ${fmtD((r.hit / r.d) * r.hd)}` : ''}</p>
+        ${profileSVG(r)}<p class="facts"><span>${fmtD(r.hd)}</span><span>height difference ${r.dz >= 0 ? '+' : '−'}${fmtH(Math.abs(Math.round(r.dz)))}</span><button type="button" class="swap">Swap A ⇄ B</button></p>`;
     } else if (state.area) {
       const a = state.area;
-      html = `<p class="facts big"><span><b>${Math.round(a.share * 100)} %</b> visível</span><span><b>${nf2.format(a.km2)}</b> km²</span><span>até <b>${fmtD(a.far)}</b></span></p>`;
+      html = $t`<p class="facts big"><span><b>${Math.round(a.share * 100)} %</b> visible</span><span><b>${nf2.format(a.km2)}</b> km²</span><span>up to <b>${fmtD(a.far)}</b></span></p>`;
     }
-    out.innerHTML = html + `<p class="sub">Olhos a ${fmtH(state.h)} ${where} · ${Math.round(A.s + state.h)} m de altitude</p>`;
+    out.innerHTML = html + $t`<p class="sub">Eyes at ${fmtH(state.h)} ${where} · ${Math.round(A.s + state.h)} m altitude</p>`;
     out.querySelector('.swap')?.addEventListener('click', () => { [state.A, state.B] = [state.B, state.A]; [state.h, state.th] = [state.th, state.h]; $('.h').value = toV(state.h); $('.th').value = toV(state.th); save(); compute(true); });
   }
 
@@ -467,7 +468,7 @@ export function initSight({ renderer, scene, camera, controls, canvas, ground, m
 
   const ICON = '<path d="M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.6"/><path d="M12 2v2M12 20v2"/>';
   const handle = registerLayer({
-    id: 'linha-vista', label: 'Linha de vista', group: 'analysis', icon: ICON, exclusive: 'tap-tool',
+    id: 'linha-vista', label: $t('Line of sight'), group: 'analysis', icon: ICON, exclusive: 'tap-tool',
     about: 'Line of sight / viewshed on the 3D city: from an observer (eye height above the ground or roof) every wall, roof and street within the range is coloured visible (warm) or hidden (cool), plus a point-to-point check with an elevation profile. Exact against the drawn model (OSM buildings with DGT 2024 LiDAR heights, Copernicus DEM terrain), Earth curvature and refraction included; trees and street furniture do not block.',
     ask: [{
       name: 'line_of_sight', label: ['a calcular a linha de vista', 'computing line of sight'],
@@ -513,8 +514,8 @@ export function initSight({ renderer, scene, camera, controls, canvas, ground, m
     },
     status: () => {
       if (!state.A) return 'toque no mapa';
-      if (state.mode === 'p2p' && state.res) return state.res.blocked ? 'sem linha de vista' : 'à vista';
-      return state.area ? `${fmtH(state.h)} · ${Math.round(state.area.share * 100)} % visível` : fmtH(state.h);
+      if (state.mode === 'p2p' && state.res) return state.res.blocked ? 'sem linha de vista' : $t('in view');
+      return state.area ? $t`${fmtH(state.h)} · ${Math.round(state.area.share * 100)} % visible` : fmtH(state.h);
     },
   });
   paint();

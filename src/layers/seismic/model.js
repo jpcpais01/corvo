@@ -12,6 +12,7 @@
 //    storey-count modifier), and the beta distribution (t = 8) over the EMS-98 grades D0 none … D5 destruction.
 // The same formulas are written in GLSL in materials.js (seismicGLSL) for the per-building colouring: keep them in step.
 
+import { $t } from '../../i18n/index.js';
 export const AW07 = { c1: 11.72, c2: 2.36, c3: 0.1155, c4: -0.44, c5: -0.002044, c6: 2.31, c7: -0.479, h: 17, Rt: 80 };
 export const SIGMA = 0.8;
 export const VREF = 400, SITE_K = 2.4;
@@ -39,8 +40,8 @@ export const intensityAt = (src, lat, lon, vs30) => Math.max(1, intensityAvg(src
 export const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
 export const roman = (I) => ROMAN[Math.max(1, Math.min(12, Math.round(I)))];
 // EMS-98 short descriptions (European Macroseismic Scale 1998, Grünthal ed.)
-export const EMS = ['', 'Não sentido', 'Raramente sentido', 'Fraco', 'Largamente observado', 'Forte', 'Ligeiramente danoso',
-  'Danoso', 'Gravemente danoso', 'Destruidor', 'Muito destruidor', 'Devastador', 'Completamente devastador'];
+export const EMS = ['', $t('Not felt'), $t('Scarcely felt'), $t('Weak'), $t('Largely observed'), $t('Strong'), $t('Slightly damaging'),
+  $t('Damaging'), $t('Heavily damaging'), $t('Destructive'), $t('Very destructive'), $t('Devastating'), $t('Completely devastating')];
 // ShakeMap's intensity colours (Worden et al.), the ones emergency services already read
 export const MMI_COL = ['#ffffff', '#ffffff', '#bfccff', '#a0e6ff', '#80ffff', '#7aff93', '#ffff00', '#ffc800', '#ff9100', '#ff0000', '#c80000', '#800000', '#500000'];
 
@@ -50,15 +51,15 @@ export const MMI_COL = ['#ffffff', '#ffffff', '#bfccff', '#a0e6ff', '#80ffff', '
 // RC frames before and after the 1983 RSA code; post-1995 design). Types are an estimate where the era is.
 export const TYPES = [
   null,
-  { id: 'vern', name: 'Alvenaria antiga (antes de 1755 / vernácula)', ems: 'A', V: 0.86, mas: true },
-  { id: 'pomb', name: 'Pombalino (gaiola, 1755–1880)', ems: 'B', V: 0.76, mas: true },
-  { id: 'gaio', name: 'Gaioleiro (alvenaria fraca, 1880–1930)', ems: 'A–B', V: 0.84, mas: true },
-  { id: 'placa', name: 'Alvenaria com placa de betão (1930–60)', ems: 'C', V: 0.62, mas: true },
-  { id: 'rc1', name: 'Betão armado sem cálculo sísmico (1955–83)', ems: 'C', V: 0.52 },
-  { id: 'rc2', name: 'Betão armado, RSA 1983 (1975–95)', ems: 'D', V: 0.44 },
-  { id: 'rc3', name: 'Betão armado moderno (depois de 1995)', ems: 'D–E', V: 0.36 },
-  { id: 'church', name: 'Igreja / alvenaria monumental', ems: 'A', V: 0.90, mas: true },
-  { id: 'palace', name: 'Palácio / edifício nobre de alvenaria', ems: 'B', V: 0.80, mas: true },
+  { id: 'vern', name: $t('Old masonry (before 1755 / vernacular)'), ems: 'A', V: 0.86, mas: true },
+  { id: 'pomb', name: $t('Pombaline (gaiola cage, 1755–1880)'), ems: 'B', V: 0.76, mas: true },
+  { id: 'gaio', name: $t('Gaioleiro (weak masonry, 1880–1930)'), ems: 'A–B', V: 0.84, mas: true },
+  { id: 'placa', name: $t('Masonry with concrete slab (1930–60)'), ems: 'C', V: 0.62, mas: true },
+  { id: 'rc1', name: $t('Reinforced concrete without seismic design (1955–83)'), ems: 'C', V: 0.52 },
+  { id: 'rc2', name: $t('Reinforced concrete, RSA 1983 (1975–95)'), ems: 'D', V: 0.44 },
+  { id: 'rc3', name: $t('Modern reinforced concrete (after 1995)'), ems: 'D–E', V: 0.36 },
+  { id: 'church', name: $t('Church / monumental masonry'), ems: 'A', V: 0.90, mas: true },
+  { id: 'palace', name: $t('Palace / noble masonry building'), ems: 'B', V: 0.80, mas: true },
 ];
 // storey modifier ΔV (Giovinazzi & Lagomarsino 2004): masonry low −0.04, mid +0.04, high +0.08; RC by era
 export function vIndex(type, storeys) {
@@ -101,21 +102,21 @@ export function damagePmf(muD) {
   const F = [0, 1, 2, 3, 4, 5, 6].map((k) => ibeta(k / 6, r, t - r));
   return [0, 1, 2, 3, 4, 5].map((k) => Math.max(0, F[k + 1] - F[k]));
 }
-export const GRADES = ['D0 sem dano', 'D1 ligeiro', 'D2 moderado', 'D3 grave', 'D4 muito grave', 'D5 colapso'];
+export const GRADES = [$t('D0 no damage'), $t('D1 slight'), $t('D2 moderate'), $t('D3 heavy'), $t('D4 very heavy'), $t('D5 collapse')];
 export const DMG_COL = ['#3f9b5a', '#a6c94b', '#f2d03b', '#f28c28', '#d7301f', '#7f0000'];
 
 // ── scenarios ──
 // calib: sites where the intensity is historically known; bias = their mean residual (stated on the card; none = raw model)
 export const SCENARIOS = [
-  { id: '1755', name: '1755 · Grande Terramoto', M: 8.5, depth: 20, line: [[36.55, -11.30], [37.35, -9.85]], lat: 36.95, lon: -10.6,
-    note: 'Mw 8.5 (estimativas 8.5–8.7). Fonte ainda debatida: Banco de Gorringe / falha Marquês de Pombal, a ~160–230 km de Lisboa. Na Baixa a intensidade histórica foi X; nas colinas VIII–IX.',
+  { id: '1755', name: $t('1755 · Great Earthquake'), M: 8.5, depth: 20, line: [[36.55, -11.30], [37.35, -9.85]], lat: 36.95, lon: -10.6,
+    note: $t('Mw 8.5 (estimates 8.5–8.7). Source still debated: Gorringe Bank / Marquês de Pombal fault, ~160–230 km from Lisbon. In the Baixa the historical intensity was X; on the hills VIII–IX.'),
     calib: [[38.7105, -9.1380, 10], [38.7175, -9.1310, 9]] },   // Baixa X, Graça hill IX
-  { id: '1531', name: '1531 · Vale do Tejo', M: 6.9, depth: 10, lat: 38.98, lon: -8.92,
-    note: 'Mw ~6.5–7 no Vale Inferior do Tejo (epicentro incerto, perto de Vila Franca/Azambuja). Lisboa sofreu danos graves (VIII–IX).' },
+  { id: '1531', name: $t('1531 · Tagus Valley'), M: 6.9, depth: 10, lat: 38.98, lon: -8.92,
+    note: $t('Mw ~6.5–7 in the Lower Tagus Valley (epicentre uncertain, near Vila Franca/Azambuja). Lisbon suffered heavy damage (VIII–IX).') },
   { id: '1909', name: '1909 · Benavente', M: 6.0, depth: 10, lat: 38.95, lon: -8.82,
-    note: 'Mw ~6.0 a 23 de abril de 1909. Benavente e Samora Correia arrasadas (IX–X); em Lisboa VI–VII.' },
+    note: $t('Mw ~6.0 on 23 April 1909. Benavente and Samora Correia razed (IX–X); in Lisbon VI–VII.') },
   { id: '1969', name: '1969 · Gorringe', M: 7.8, depth: 22, lat: 36.01, lon: -10.57,
-    note: 'Mw 7.8 a 28 de fevereiro de 1969, a ~330 km. Sentido em Lisboa (VI); poucos danos.' },
+    note: $t('Mw 7.8 on 28 February 1969, ~330 km away. Felt in Lisbon (VI); little damage.') },
 ];
 export function scenarioBias(sc, vsAt) {
   if (!sc.calib) return 0;

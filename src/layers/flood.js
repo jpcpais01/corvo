@@ -16,6 +16,7 @@ import * as THREE from 'three';
 import { overlayUniforms } from '../materials.js';
 import { geo } from './registry.js';
 import { decodeFl, createGather, dtMax, sewerNet } from './flood-data.js';
+import { $t } from '../i18n/index.js';
 
 // ─── the water, drawn inside the city's own materials ───────────────────────────────────────────────────────────────
 const FU = {
@@ -223,23 +224,23 @@ void main() {
 // the events of 7–8 and 12–13 Dec 2022): 7 Dec, 44.5 mm in the wettest hour and 64.4 mm in 3 h; 13 Dec, 69.9 mm in 3 h
 // and 89.8 mm in 6 h. The 100-year hour: Lisbon IDF curve (Matos & Silva, region A of DR 23/95).
 export const STORMS = [
-  { id: 'live', label: 'Ao vivo (radar das últimas 2 h)' },
-  { id: 'aguaceiro', label: 'Aguaceiro forte: 25 mm/h, 30 min', seg: [[30, 25]] },
-  { id: 'dez7', label: '7 dez 2022: 64 mm em 3 h', seg: [[40, 9.9], [60, 44.5], [80, 10]] },
-  { id: 'dez13', label: '13 dez 2022: 90 mm em 6 h', seg: [[60, 6], [60, 14], [60, 26], [60, 26], [60, 18]] },
-  { id: 't100', label: 'Hora de 100 anos: 55 mm/h', seg: [[60, 55]] },
-  { id: 'custom', label: 'Personalizada…' },
+  { id: 'live', label: $t('Live (radar of the last 2 h)') },
+  { id: 'aguaceiro', label: $t('Heavy shower: 25 mm/h, 30 min'), seg: [[30, 25]] },
+  { id: 'dez7', label: $t('7 Dec 2022: 64 mm in 3 h'), seg: [[40, 9.9], [60, 44.5], [80, 10]] },
+  { id: 'dez13', label: $t('13 Dec 2022: 90 mm in 6 h'), seg: [[60, 6], [60, 14], [60, 26], [60, 26], [60, 18]] },
+  { id: 't100', label: $t('100-year hour: 55 mm/h'), seg: [[60, 55]] },
+  { id: 'custom', label: $t('Custom…') },
 ];
 const segOf = (st) => (st.storm === 'custom' ? [[st.min, st.mm]] : STORMS.find((x) => x.id === st.storm)?.seg || []);
 const lenOf = (seg) => seg.reduce((s, [m]) => s + m, 0);
 // The Tagus (Cascais 1938 ≈ mean sea level, the datum of the LiDAR heights): Lisbon's spring high water is ≈ +2.0 m,
 // the largest storm surges add ≈ 0.6–0.8 m, and the high-end 2100 projections ≈ +1 m more.
 export const TIDES = [
-  { id: 'live', label: 'Maré de agora' },
-  { id: 'msl', label: 'Nível médio (0 m)', level: 0 },
-  { id: 'pmv', label: 'Preia-mar viva (+2,0 m)', level: 2.0 },
-  { id: 'surge', label: 'Preia-mar + tempestade (+2,7 m)', level: 2.7 },
-  { id: 'y2100', label: '2100, cenário alto (+3,7 m)', level: 3.7 },
+  { id: 'live', label: $t('Tide now') },
+  { id: 'msl', label: $t('Mean level (0 m)'), level: 0 },
+  { id: 'pmv', label: $t('Spring high water (+2.0 m)'), level: 2.0 },
+  { id: 'surge', label: $t('High water + storm surge (+2.7 m)'), level: 2.7 },
+  { id: 'y2100', label: $t('2100, high scenario (+3.7 m)'), level: 3.7 },
 ];
 
 export function createFlood({ renderer, camera, controls, canvas, ground, mobile, rain, card, invalidate = () => {} }) {
@@ -295,7 +296,7 @@ export function createFlood({ renderer, camera, controls, canvas, ground, mobile
     if (!catalog) catalog = await (await fetch('/flood/index.json')).json();
     const s = 1 << w.L, g = createGather({ N, L: w.L, I0: w.I0, J0: w.J0 });
     const names = Object.entries(catalog.areas).filter(([, [i0, j0, W, Hh]]) => !(i0 + W < w.I0 * s || i0 > (w.I0 + N) * s || j0 + Hh < w.J0 * s || j0 > (w.J0 + N) * s)).map(([n]) => n);
-    st.msg = `a carregar o terreno (${names.length} zonas)…`; refresh();
+    st.msg = $t`loading the terrain (${names.length} areas)…`; refresh();
     // nearest first; four downloads at a time
     const mid = [(w.I0 + N / 2) * s, (w.J0 + N / 2) * s];
     names.sort((a, b) => dist2(catalog.areas[a], mid) - dist2(catalog.areas[b], mid));
@@ -304,7 +305,7 @@ export function createFlood({ renderer, camera, controls, canvas, ground, mobile
       while (next < names.length) {
         const n = names[next++];
         try { const a = await loadArea(n); g.add(a); if (w.L === 0) fine.set(n, a); } catch (e) { console.warn('flood', n, e); }
-        done++; st.msg = `a carregar o terreno (${done}/${names.length})…`; refresh();
+        done++; st.msg = $t`loading the terrain (${done}/${names.length})…`; refresh();
       }
     }));
     if (w.L !== 0) fine.clear();
@@ -334,7 +335,7 @@ export function createFlood({ renderer, camera, controls, canvas, ground, mobile
         S = tex; Net = net; H = nH; Q = nQ; W = nW; V = nV; ping = 0; win = { ...w, box }; dRow = 0; zD?.fill(-1e4); if (tD) tD.needsUpdate = true;
         FU.uFlBox.value.copy(box); FU.uFlV.value = V.texture;
         ready = true; st.msg = '';
-      } catch (e) { console.error(e); st.msg = 'terreno indisponível'; }
+      } catch (e) { console.error(e); st.msg = $t('terrain unavailable'); }
       building = null; refresh(); invalidate();
     })();
   }
@@ -413,10 +414,10 @@ export function createFlood({ renderer, camera, controls, canvas, ground, mobile
       st.msg = 'a ler o radar…'; refresh();
       await rain.ensure?.();
       radar = rain.radar?.() || null;
-      if (!radar || !radar.fields.length) { st.msg = 'radar indisponível: escolha uma chuvada'; st.live = false; refresh(); return; }
+      if (!radar || !radar.fields.length) { st.msg = $t('radar unavailable: pick a storm'); st.live = false; refresh(); return; }
       const peak = Math.max(...radar.fields.map((f) => f.reduce((a, b) => Math.max(a, b), 0)));
       st.t0 = radar.frames[0].t; st.t = st.t0; st.tEnd = Date.now() / 1000; st.live = true; st.fastF = true;
-      st.msg = peak < 0.2 ? 'sem chuva no radar nas últimas 2 h: as ruas estão secas. Experimente uma chuvada.' : '';
+      st.msg = peak < 0.2 ? $t('no rain on the radar in the last 2 h: the streets are dry. Try a storm.') : '';
     } else {
       const min = lenOf(segOf(st));
       st.t0 = Date.now() / 1000; st.t = st.t0; st.tEnd = st.t0 + (min + 60) * 60; st.live = false; st.fastF = false; st.msg = '';
@@ -457,7 +458,7 @@ export function createFlood({ renderer, camera, controls, canvas, ground, mobile
     get busy() { return st.on && ready && st.playing && (!st.live || st.fastF); },
     set(v) {
       st.on = v; FU.uFlK.value = 0;
-      if (!ok) { st.msg = 'o seu navegador não corre a simulação (WebGL2 float)'; refresh(); return; }
+      if (!ok) { st.msg = $t('your browser can\'t run the simulation (WebGL2 float)'); refresh(); return; }
       if (v) {
         if (st.storm === 'live' && rain.busy === false && !rain.radar?.()?.fields?.length) { /* first run: try the radar */ }
         move(wantWindow());
@@ -553,7 +554,7 @@ export function createFlood({ renderer, camera, controls, canvas, ground, mobile
       st.speed = saved;
       const out = hotspots({ lat, lon, radius_m });
       return { storm: STORMS.find((s) => s.id === st.storm)?.label, tagus_level_m: +tideAt(st.t).toFixed(2), simulated_min: Math.round((st.t - st.t0) / 60), ...out,
-        source: 'iLisboa Cheias simulation; ground DGT LiDAR 2024; rain ' + (st.storm === 'live' ? 'RainViewer radar' : 'IPMA records / Lisbon IDF'), note: st.msg || undefined };
+        source: $t('CORVO flood simulation; ground DGT LiDAR 2024; rain ') + (st.storm === 'live' ? 'RainViewer radar' : 'IPMA records / Lisbon IDF'), note: st.msg || undefined };
     },
   };
   api.hotspots = hotspots;
@@ -566,16 +567,16 @@ export function createFlood({ renderer, camera, controls, canvas, ground, mobile
   }
 
   // ─── the legend: scenario, Tagus, drains, play ───
-  legend.innerHTML = `
-    <label class="fl-row"><span>Chuva</span><select data-k="storm">${STORMS.map((s) => `<option value="${s.id}">${s.label}</option>`).join('')}</select></label>
+  legend.innerHTML = $t`
+    <label class="fl-row"><span>Rain</span><select data-k="storm">${STORMS.map((s) => `<option value="${s.id}">${s.label}</option>`).join('')}</select></label>
     <div class="fl-custom" hidden>
-      <label class="fl-row"><span>Intensidade</span><input type="range" min="5" max="120" step="5" data-k="mm"><b data-o="mm"></b></label>
-      <label class="fl-row"><span>Duração</span><input type="range" min="10" max="240" step="10" data-k="min"><b data-o="min"></b></label>
+      <label class="fl-row"><span>Intensity</span><input type="range" min="5" max="120" step="5" data-k="mm"><b data-o="mm"></b></label>
+      <label class="fl-row"><span>Duration</span><input type="range" min="10" max="240" step="10" data-k="min"><b data-o="min"></b></label>
     </div>
-    <label class="fl-row"><span>Tejo</span><select data-k="tide">${TIDES.map((s) => `<option value="${s.id}">${s.label}</option>`).join('')}</select></label>
-    <label class="fl-row"><span>Sarjetas</span><input type="range" min="0" max="60" step="5" data-k="drain"><b data-o="drain"></b></label>
-    <div class="fl-row fl-ctl"><button type="button" data-a="play" aria-label="Pausa">❚❚</button><button type="button" data-a="again" aria-label="Recomeçar">↺</button>
-      <button type="button" data-a="mode" class="fl-mode">Profundidade</button><span class="fl-clock"></span></div>
+    <label class="fl-row"><span>River</span><select data-k="tide">${TIDES.map((s) => `<option value="${s.id}">${s.label}</option>`).join('')}</select></label>
+    <label class="fl-row"><span>Drains</span><input type="range" min="0" max="60" step="5" data-k="drain"><b data-o="drain"></b></label>
+    <div class="fl-row fl-ctl"><button type="button" data-a="play" aria-label="Pause">❚❚</button><button type="button" data-a="again" aria-label="Restart">↺</button>
+      <button type="button" data-a="mode" class="fl-mode">Depth</button><span class="fl-clock"></span></div>
     <div class="bar fl-bar" hidden style="background:linear-gradient(90deg,#9ed9ff 0 16%,#4da8fa 16% 33%,#1f6be6 33% 50%,#5433c7 50% 67%,#9e1f94 67% 84%,#d91a40 84%)"></div>
     <div class="ends fl-bar" hidden><span>5</span><span>15</span><span>30</span><span>50</span><span>100 cm</span></div>
     <small class="fl-note"></small>`;
@@ -608,7 +609,7 @@ export function createFlood({ renderer, camera, controls, canvas, ground, mobile
     for (const b of legend.querySelectorAll('.fl-bar')) b.hidden = st.mode !== 1;
     $('.fl-clock').textContent = st.on ? clockLabel() : '';
     const lv = tideAt(st.t);
-    $('.fl-note').textContent = `Tejo a ${lv >= 0 ? '+' : ''}${lv.toFixed(1)} m${st.tide === 'live' && !tideSeries ? ' (sem maré ao vivo)' : ''} · terreno LiDAR DGT 2024, ${win ? win.c : 4} m · esgotos estimados: subestima a zona ribeirinha · toque para ver a água num ponto`;
+    $('.fl-note').textContent = $t`River at ${lv >= 0 ? '+' : ''}${lv.toFixed(1)} m${st.tide === 'live' && !tideSeries ? $t(' (no live tide)') : ''} · terrain DGT LiDAR 2024, ${win ? win.c : 4} m · sewers estimated: underestimates the riverfront · tap to see the water at a point`;
     handle?.refresh();
   }
   let handle = null;
@@ -631,14 +632,14 @@ export function createFlood({ renderer, camera, controls, canvas, ground, mobile
       for (let it = 0; it < 4; it++) { t = (h - o.y) / d.y; h = Math.max(0, ground.at(o.x + d.x * t, -(o.z + d.z * t))); }
       const x = o.x + d.x * t, y = -(o.z + d.z * t), p = api.probe(x, y); if (!p) return;
       window.__claimTap?.('flood');
-      card.show({ title: p.depth > 0.01 ? `${fmtD(p.depth)} de água` : 'Seco', sub: p.phi < 0 ? 'Tejo' : p.phi === 0 ? 'quarteirão (a água corre à volta)' : `terreno a ${p.z.toFixed(1)} m`, rows: rowsOf(p), src: 'Simulação iLisboa · LiDAR DGT 2024 · ' + (st.storm === 'live' ? 'radar RainViewer' : 'chuvada de projeto (IDF Lisboa)') });
+      card.show({ title: p.depth > 0.01 ? $t`${fmtD(p.depth)} of water` : $t('Dry'), sub: p.phi < 0 ? $t('River') : p.phi === 0 ? $t('block (the water flows around it)') : `terreno a ${p.z.toFixed(1)} m`, rows: rowsOf(p), src: $t('CORVO simulation · DGT LiDAR 2024 · ') + (st.storm === 'live' ? $t('RainViewer radar') : $t('design storm (local IDF)')) });
     }, 0);
   });
   const fmtD = (m) => (m < 1 ? `${Math.round(m * 100)} cm` : `${m.toFixed(2).replace('.', ',')} m`);
   function rowsOf(p) {
-    const hz = p.hazard, cls = hz < 0.75 ? 'baixo' : hz < 1.25 ? 'moderado: perigo para crianças e idosos' : hz < 2 ? 'significativo: perigo para a maioria' : 'extremo: perigo para todos';
-    return [['Agora', fmtD(p.depth)], ['Máximo até agora', fmtD(p.peak)], ['Corrente', `${p.speed.toFixed(1).replace('.', ',')} m/s`], ['Perigo para pessoas', cls],
-      ['', p.peak > 0.3 ? 'A partir de ~30 cm a água arrasta um carro ligeiro.' : 'Profundidade e velocidade da simulação, célula de ' + win.c + ' m.']];
+    const hz = p.hazard, cls = hz < 0.75 ? 'baixo' : hz < 1.25 ? $t('moderate: danger for children and the elderly') : hz < 2 ? $t('significant: danger for most people') : $t('extreme: danger for everyone');
+    return [[$t('Now'), fmtD(p.depth)], [$t('Peak so far'), fmtD(p.peak)], [$t('Current'), `${p.speed.toFixed(1).replace('.', ',')} m/s`], [$t('Danger to people'), cls],
+      ['', p.peak > 0.3 ? $t('From ~30 cm the water carries off a small car.') : $t('Simulation depth and velocity, cell of ') + win.c + ' m.']];
   }
   return api;
 }

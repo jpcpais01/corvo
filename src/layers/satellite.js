@@ -10,6 +10,7 @@ import * as THREE from 'three';
 import { createIndexOverlay } from './overlay.js';
 import { ramp, rampCss } from './palette.js';
 import { geo } from './registry.js';
+import { $t } from '../i18n/index.js';
 
 const BASE = '/layers/analise/';
 // diverging: cool parks and water blue, the city's median a neutral cream (no tint), hot roofs and tarmac red
@@ -54,7 +55,7 @@ export function createSatellite({ ground, camera, canvas, card }) {
   function rasterLayer(name, { nearest, k, onLoad, legendHtml, pick, status }) {
     let meta = null, ov = null, loading = null, on = false, err = '';
     const legend = document.createElement('div'); legend.className = 'wx-legend sat-legend';
-    legend.innerHTML = '<small>a carregar…</small>';
+    legend.innerHTML = $t('<small>loading…</small>');
     const L = {
       get on() { return on; }, get meta() { return meta; }, get ov() { return ov; }, legend,
       async load() {
@@ -65,7 +66,7 @@ export function createSatellite({ ground, camera, canvas, card }) {
           ov = createIndexOverlay(meta.box, W, H, { nearest });
           ov.data.set(data); ov.upload();
           onLoad(L); legendHtml(L);
-        })().catch((e) => { err = 'sem dados'; legend.innerHTML = '<small>Não foi possível carregar os dados de satélite.</small>'; console.error(e); throw e; });
+        })().catch((e) => { err = 'sem dados'; legend.innerHTML = $t('<small>Couldn\'t load the satellite data.</small>'); console.error(e); throw e; });
         return loading;
       },
       set(v, after) {
@@ -73,7 +74,7 @@ export function createSatellite({ ground, camera, canvas, card }) {
         if (!v) { ov?.hide(L); if (selected === L) { card.hide(); selected = null; } return; }
         L.load().then(() => { if (on) { ov.show(L, { k }); after?.(); } }).catch(() => {});
       },
-      status: () => (on ? (err || (meta ? status(L) : 'a carregar…')) : ''),
+      status: () => (on ? (err || (meta ? status(L) : $t('loading…'))) : ''),
       cell(x, y) {
         if (!ov) return -1;
         const [x0, y0, x1, y1] = meta.box, i = Math.floor((x - x0) / meta.res), j = Math.floor((y - y0) / meta.res);
@@ -87,10 +88,10 @@ export function createSatellite({ ground, camera, canvas, card }) {
   // ───────────── Mudança ─────────────
   // index = 1 + (yi·NC + c)·NM + m: yi = first year the change is seen (meta.years[yi + 1]), c = class, m = strength 0…NM−1
   const CLS = [
-    { id: 'build', label: 'Construção nova', col: '#ff3b6b', long: 'Terreno que era verde ou solo e passou a construído/impermeabilizado (edifícios, estradas, parques de estacionamento, estaleiros que ficaram).' },
-    { id: 'clear', label: 'Terreno limpo', col: '#ffb020', long: 'Vegetação removida: desmatação, terraplanagem ou obra em curso, ainda sem construção visível.' },
-    { id: 'burn', label: 'Área ardida', col: '#a020f0', long: 'Queda brusca do índice de queimada (NBR) num verão: incêndio. A vegetação pode já estar a recuperar.' },
-    { id: 'green', label: 'Vegetação nova', col: '#19c37d', long: 'Solo nu ou construído que ficou verde: parques, jardins, árvores novas, campos que voltaram a crescer.' },
+    { id: 'build', label: $t('New construction'), col: '#ff3b6b', long: $t('Land that was green or bare and became built-up/sealed (buildings, roads, car parks, construction sites that stayed).') },
+    { id: 'clear', label: $t('Cleared land'), col: '#ffb020', long: $t('Vegetation removed: clearing, earthworks or construction under way, no building visible yet.') },
+    { id: 'burn', label: $t('Burnt area'), col: '#a020f0', long: $t('A sharp drop in the burn index (NBR) within one summer: a fire. The vegetation may already be recovering.') },
+    { id: 'green', label: $t('New vegetation'), col: '#19c37d', long: $t('Bare or built-up land that turned green: parks, gardens, new trees, fields growing back.') },
   ];
   const showCls = new Set(CLS.map((c) => c.id));
   let from = 0, to = 0;
@@ -98,7 +99,7 @@ export function createSatellite({ ground, camera, canvas, card }) {
     nearest: true, k: 0.85,
     onLoad(L) { const y = L.meta.years; from = y[0]; to = y[y.length - 1]; },
     legendHtml: (L) => renderChangeLegend(L),
-    status: (L) => (from === L.meta.years[0] && to === L.meta.years.at(-1) ? `desde ${from}` : `${from} → ${to}`),
+    status: (L) => (from === L.meta.years[0] && to === L.meta.years.at(-1) ? $t`since ${from}` : `${from} → ${to}`),
     pick(L, x, y) {
       const c = L.cell(x, y); if (c < 0) return false;
       const v = L.ov.data[c]; if (!v) return false;
@@ -106,10 +107,10 @@ export function createSatellite({ ground, camera, canvas, card }) {
       if (yr <= from || yr > to || !showCls.has(CLS[cl].id)) return false;
       const ha = patchArea(L, c, (u) => u && Math.floor((u - 1) / NM) % NC === cl && within(L, u));
       card.show({
-        title: CLS[cl].label, sub: `entre o verão de ${yr - 1} e o de ${yr}`,
-        rows: [['Intensidade', ['fraca', 'fraca', 'média', 'média', 'forte', 'muito forte'][Math.min(5, Math.round((m / (NM - 1)) * 5))]],
-          ['Mancha', ha < 1 ? `${nf(ha * 10000, 0)} m²` : `${nf(ha, ha < 10 ? 1 : 0)} ha`], ['', CLS[cl].long]],
-        src: `Sentinel-2 (Copernicus/ESA) · compósitos anuais de ${years[0]} a ${years.at(-1)} · 20 m`, onClose: () => { selected = null; },
+        title: CLS[cl].label, sub: $t`between the summer of ${yr - 1} and that of ${yr}`,
+        rows: [[$t('Intensity'), ['fraca', 'fraca', $t('medium'), $t('medium'), 'forte', 'muito forte'][Math.min(5, Math.round((m / (NM - 1)) * 5))]],
+          [$t('Patch'), ha < 1 ? `${nf(ha * 10000, 0)} m²` : `${nf(ha, ha < 10 ? 1 : 0)} ha`], ['', CLS[cl].long]],
+        src: $t`Sentinel-2 (Copernicus/ESA) · yearly composites from ${years[0]} to ${years.at(-1)} · 20 m`, onClose: () => { selected = null; },
       });
       return true;
     },
@@ -141,10 +142,10 @@ export function createSatellite({ ground, camera, canvas, card }) {
   function renderChangeLegend(L) {
     const ys = L.meta.years, opt = (sel, list) => list.map((y) => `<option${y === sel ? ' selected' : ''}>${y}</option>`).join('');
     const counts = L.meta.ha || {};
-    L.legend.innerHTML = `<div class="sat-dates"><label>De <select data-k="from">${opt(from, ys.slice(0, -1))}</select></label>`
+    L.legend.innerHTML = $t`<div class="sat-dates"><label>From <select data-k="from">${opt(from, ys.slice(0, -1))}</select></label>`
       + `<label>a <select data-k="to">${opt(to, ys.slice(1))}</select></label></div>`
       + `<div class="sat-cls">${CLS.map((c) => `<button type="button" data-c="${c.id}" aria-pressed="${showCls.has(c.id)}"><i style="background:${c.col}"></i>${c.label}</button>`).join('')}</div>`
-      + `<small>Verões ${ys[0]}–${ys.at(-1)} · Sentinel-2, 20 m · toque no mapa para ver o ano${counts.build ? ` · ${nf(counts.build, 0)} ha construídos no mapa` : ''}</small>`;
+      + $t`<small>Summers ${ys[0]}–${ys.at(-1)} · Sentinel-2, 20 m · tap the map to see the year${counts.build ? $t` · ${nf(counts.build, 0)} ha built on the map` : ''}</small>`;
     for (const s of L.legend.querySelectorAll('select')) s.onchange = () => {
       const v = +s.value;
       if (s.dataset.k === 'from') { from = v; if (to <= from) to = Math.min(ys.at(-1), from + 1); } else { to = v; if (from >= to) from = Math.max(ys[0], to - 1); }
@@ -171,20 +172,20 @@ export function createSatellite({ ground, camera, canvas, card }) {
     legendHtml(L) {
       const m = L.meta;
       L.legend.innerHTML = `<div class="bar" style="background:${rampCss(HEAT_STOPS)}"></div>`
-        + `<div class="ends"><span>${sgn(m.show[0], 0)} °C</span><span>mediana ${nf(m.median, 0)} °C</span><span>${sgn(m.show[1], 0)} °C</span></div>`
-        + `<small>Temperatura da superfície (chão, telhados) ao meio-dia num dia limpo de verão, face à mediana da cidade · Landsat 8/9, ${m.scenes} passagens ${m.span} · toque no mapa</small>`;
+        + $t`<div class="ends"><span>${sgn(m.show[0], 0)} °C</span><span>median ${nf(m.median, 0)} °C</span><span>${sgn(m.show[1], 0)} °C</span></div>`
+        + $t`<small>Surface temperature (ground, roofs) at midday on a clear summer day, against the city median · Landsat 8/9, ${m.scenes} passes ${m.span} · tap the map</small>`;
     },
-    status: (L) => `verão, ${nf(L.meta.median, 0)} °C mediana`,
+    status: (L) => $t`summer, ${nf(L.meta.median, 0)} °C median`,
     pick(L, x, y) {
       const c = L.cell(x, y); if (c < 0) return false;
       const v = L.ov.data[c]; if (!v) return false;
       const m = L.meta, a = m.lo + ((v - 1) / 254) * (m.hi - m.lo);
       const pct = m.cdf ? Math.round(m.cdf[v] * 100) : null;
       card.show({
-        title: a > 0 ? `${sgn(a)} °C mais quente` : `${nf(-a)} °C mais fresco`, sub: 'que a mediana do mapa, ao meio-dia num dia limpo de verão',
-        rows: [['Chão e telhados', `≈ ${nf(m.median + a, 0)} °C`], pct != null ? ['', `mais quente que ${pct} % do mapa`] : null,
-          ['', 'Medida do espaço: é a superfície, não o ar (que varia bem menos).']].filter(Boolean),
-        src: `Landsat 8/9 (USGS/NASA) · ${m.scenes} passagens limpas, ${m.span} · ${m.sharp ? 'afinado a 20 m com Sentinel-2' : 'resolução 30 m'}`, onClose: () => { selected = null; },
+        title: a > 0 ? $t`${sgn(a)} °C warmer` : $t`${nf(-a)} °C cooler`, sub: $t('than the map\'s median, at midday on a clear summer day'),
+        rows: [[$t('Ground and roofs'), `≈ ${nf(m.median + a, 0)} °C`], pct != null ? ['', $t`warmer than ${pct} % of the map`] : null,
+          ['', $t('Measured from space: it\'s the surface, not the air (which varies far less).')]].filter(Boolean),
+        src: $t`Landsat 8/9 (USGS/NASA) · ${m.scenes} clear passes, ${m.span} · ${m.sharp ? $t('refined to 20 m with Sentinel-2') : $t('30 m resolution')}`, onClose: () => { selected = null; },
       });
       return true;
     },
@@ -222,7 +223,7 @@ export function createSatellite({ ground, camera, canvas, card }) {
     }
   }
   const heatTool = {
-    name: 'surface_heat', label: ['a medir o calor do chão por satélite', 'measuring surface heat from satellite'],
+    name: 'surface_heat', label: [$t('measuring ground heat by satellite'), 'measuring surface heat from satellite'],
     description: 'Urban heat islands from the Calor layer: Landsat 8/9 land-SURFACE temperature (ground and roofs, not air) on clear summer middays 2021–2026, as °C above/below the city median, 20–30 m cells. Find the hottest or coolest spots (optionally within radius_m of lat/lon), or read the value at a point.',
     input_schema: { type: 'object', properties: {
       find: { type: 'string', enum: ['hottest', 'coolest', 'at_point'] }, lat: { type: 'number' }, lon: { type: 'number' },
@@ -260,7 +261,7 @@ export function createSatellite({ ground, camera, canvas, card }) {
     },
   };
   const changeTool = {
-    name: 'land_changes', label: ['a procurar mudanças no terreno', 'looking for changes on the ground'],
+    name: 'land_changes', label: [$t('looking for changes on the ground'), 'looking for changes on the ground'],
     description: 'Change detection from the Mudança layer (Sentinel-2 yearly composites, 20 m): new construction/sealed land, cleared land, burn scars and new vegetation, each dated to the year it first appears. Summarise hectares per type and per year, and list the biggest patches with lat/lon, optionally within radius_m of lat/lon and between two years. Also sets the layer\'s year range so the map shows the same.',
     input_schema: { type: 'object', properties: {
       lat: { type: 'number' }, lon: { type: 'number' }, radius_m: { type: 'integer', description: 'default 2000, max 20000; whole map if no point' },

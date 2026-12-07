@@ -12,6 +12,7 @@ import { createOverlay } from '../overlay.js';
 import { createLabels } from '../labels.js';
 import { claimTap } from '../../pick.js';
 import { intensityAvg, intensityAt, epiKm, siteTerm, roman, EMS, MMI_COL, TYPES, vIndex, meanDamage, damagePmf, GRADES, DMG_COL, SCENARIOS, scenarioBias, typeFor, SIGMA } from './model.js';
+import { $t } from '../../i18n/index.js';
 
 // the viewer's local plane (same as api/_lib/geo.js)
 const LAT0 = 38.71375, LON0 = -9.13975, P0 = (LAT0 * Math.PI) / 180;
@@ -49,7 +50,7 @@ export function initSeismic({ scene, camera, controls, canvas, ground, mobile, i
   const panel = document.createElement('div'); panel.className = 'seis-panel quake-panel'; panel.hidden = true; stack.appendChild(panel);
 
   const lisbonI = (q) => (q.mag == null ? null : intensityAvg(q.mag, epiKm(LISBOA[0], LISBOA[1], q), q.depth ?? 10));
-  const ago = (t) => { const s = (Date.now() - t) / 1000; return s < 3600 ? `há ${Math.max(1, Math.round(s / 60))} min` : s < 86400 ? `há ${Math.round(s / 3600)} h` : `há ${Math.round(s / 86400)} d`; };
+  const ago = (t) => { const s = (Date.now() - t) / 1000; return s < 3600 ? $t`${Math.max(1, Math.round(s / 60))} min ago` : s < 86400 ? $t`${Math.round(s / 3600)} h ago` : $t`${Math.round(s / 86400)} d ago`; };
   const when = (t) => new Date(t).toLocaleString('pt-PT', { timeZone: 'Europe/Lisbon', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
   const magCol = (m) => (m == null ? '#999' : m < 2 ? '#8fb3d9' : m < 3 ? '#5b8fd1' : m < 4 ? '#f2b134' : m < 5 ? '#ef7d2d' : '#d7301f');
 
@@ -81,9 +82,9 @@ export function initSeismic({ scene, camera, controls, canvas, ground, mobile, i
       return `<circle data-id="${esc(q.id)}" cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${r.toFixed(2)}" fill="${magCol(q.mag)}" fill-opacity="${op}"${qSel === q ? ' class="sel"' : ''}/>`;
     }).join('');
     const lx = X(LISBOA[1]), ly = Y(LISBOA[0]);
-    return `<svg class="inset" viewBox="${vx.toFixed(1)} ${vy.toFixed(1)} ${vw.toFixed(1)} ${vh.toFixed(1)}" role="img" aria-label="Mapa de sismos">
+    return $t`<svg class="inset" viewBox="${vx.toFixed(1)} ${vy.toFixed(1)} ${vw.toFixed(1)} ${vh.toFixed(1)}" role="img" aria-label="Earthquake map">
       <path class="land" d="${iberia.land}"/><path class="pt" d="${iberia.pt}"/><path class="bd" d="${iberia.borders}"/>${dots}
-      <circle class="lx" cx="${lx}" cy="${ly}" r="0.9"/><text class="lxt" x="${lx + 1.4}" y="${ly - 1}">Lisboa</text></svg>`;
+      <circle class="lx" cx="${lx}" cy="${ly}" r="0.9"/><text class="lxt" x="${lx + 1.4}" y="${ly - 1}">{city}</text></svg>`;
   }
   let qFilter = 'all';
   function renderPanel() {
@@ -92,14 +93,14 @@ export function initSeismic({ scene, camera, controls, canvas, ground, mobile, i
     const ok = qStatus && Object.values(qStatus).filter((v) => typeof v === 'number').length;
     const list = quakes.filter((q) => (qFilter === 'felt' ? q.felt || (q.Ilx ?? 0) >= 2.5 : qFilter === 'pt' ? q.km < 450 : (q.mag ?? 0) >= 2)).slice(0, 60);
     const big = quakes.reduce((b, q) => (q.mag != null && (!b || q.mag > b.mag) ? q : b), null);
-    panel.innerHTML = `<div class="hd"><b>Sismos</b><small>${quakes.length ? `${quakes.length} nos últimos 30 dias${big ? ` · maior M${f1(big.mag)}` : ''}` : qStatus ? 'sem dados' : 'a carregar…'}</small>
-        <button class="fold" type="button" aria-label="Recolher">▾</button><button class="x" type="button" aria-label="Fechar">×</button></div>
+    panel.innerHTML = $t`<div class="hd"><b>Earthquakes</b><small>${quakes.length ? $t`${quakes.length} in the last 30 days${big ? ` · maior M${f1(big.mag)}` : ''}` : qStatus ? 'sem dados' : $t('loading…')}</small>
+        <button class="fold" type="button" aria-label="Collapse">▾</button><button class="x" type="button" aria-label="Close">×</button></div>
       <div class="body">${insetSvg()}
-      <div class="tabs">${[['all', 'M ≥ 2'], ['pt', 'Perto (≤450 km)'], ['felt', 'Sentidos']].map(([k, l]) => `<button type="button" data-f="${k}"${qFilter === k ? ' class="on"' : ''}>${l}</button>`).join('')}</div>
-      <ol class="qlist">${list.map((q) => `<li data-id="${esc(q.id)}"${qSel === q ? ' class="sel"' : ''}><span class="m" style="background:${magCol(q.mag)}">${q.mag != null ? f1(q.mag) : '?'}</span>
-        <span class="pl"><b>${esc(q.place || '—')}</b><small>${ago(q.t)} · ${Math.round(q.depth ?? 0)} km prof. · ${nf(q.km)} km de Lisboa</small></span>
-        <span class="il" title="Intensidade estimada em Lisboa">${q.Ilx != null && q.Ilx >= 1.5 ? roman(q.Ilx) : '·'}</span></li>`).join('') || '<li class="none">Nenhum sismo com estes filtros.</li>'}</ol>
-      <em>${ok ? `IPMA · EMSC · USGS (${Object.entries(qStatus).map(([k, v]) => `${k} ${typeof v === 'number' ? v : '✕'}`).join(', ')})` : 'IPMA · EMSC · USGS'} · a coluna à direita é a intensidade estimada em Lisboa</em></div>`;
+      <div class="tabs">${[['all', 'M ≥ 2'], ['pt', $t('Near (≤450 km)')], ['felt', $t('Felt')]].map(([k, l]) => `<button type="button" data-f="${k}"${qFilter === k ? ' class="on"' : ''}>${l}</button>`).join('')}</div>
+      <ol class="qlist">${list.map((q) => $t`<li data-id="${esc(q.id)}"${qSel === q ? ' class="sel"' : ''}><span class="m" style="background:${magCol(q.mag)}">${q.mag != null ? f1(q.mag) : '?'}</span>
+        <span class="pl"><b>${esc(q.place || '—')}</b><small>${ago(q.t)} · ${Math.round(q.depth ?? 0)} km deep · ${nf(q.km)} km from {city}</small></span>
+        <span class="il" title="Estimated intensity in {city}">${q.Ilx != null && q.Ilx >= 1.5 ? roman(q.Ilx) : '·'}</span></li>`).join('') || $t('<li class="none">No earthquakes with these filters.</li>')}</ol>
+      <em>${ok ? `IPMA · EMSC · USGS (${Object.entries(qStatus).map(([k, v]) => `${k} ${typeof v === 'number' ? v : '✕'}`).join(', ')})` : 'IPMA · EMSC · USGS'} · the right-hand column is the estimated intensity in {city}</em></div>`;
     panel.querySelector('.x').onclick = () => hQ.setOn(false);
     panel.querySelector('.fold').onclick = () => panel.classList.toggle('folded');
     for (const b of panel.querySelectorAll('.tabs button')) b.onclick = () => { qFilter = b.dataset.f; renderPanel(); };
@@ -113,25 +114,25 @@ export function initSeismic({ scene, camera, controls, canvas, ground, mobile, i
     qSel = q || null; paintQuakes(); invalidate();
     document.body.classList.toggle('seis-card-open', !!q);
     if (!q) { qcard.hidden = true; return; }
-    const I = q.Ilx, felt = q.felt ? (typeof q.felt === 'string' ? `sim, grau ${q.felt} (IPMA)` : typeof q.felt === 'number' ? `${nf(q.felt)} relatos (USGS)` : 'sim (IPMA)') : '—';
+    const I = q.Ilx, felt = q.felt ? (typeof q.felt === 'string' ? $t`yes, grade ${q.felt} (IPMA)` : typeof q.felt === 'number' ? `${nf(q.felt)} relatos (USGS)` : $t('yes (IPMA)')) : '—';
     const rows = [
       ['Magnitude', q.mag != null ? `${q.magType || 'M'} ${f1(q.mag)}` : 'por calcular'],
-      ['Hora', `${when(q.t)} (${ago(q.t)})`],
-      ['Profundidade', q.depth != null ? `${Math.round(q.depth)} km` : '—'],
-      ['Distância a Lisboa', `${nf(q.km)} km`],
-      ['Intensidade em Lisboa', I != null && I >= 1.5 ? `${roman(I)} · ${EMS[Math.round(Math.min(12, Math.max(1, I)))].toLowerCase()} (estimada, ±1)` : 'não sentido (estimado)'],
-      ['Sentido', felt],
+      [$t('Time'), `${when(q.t)} (${ago(q.t)})`],
+      [$t('Depth'), q.depth != null ? `${Math.round(q.depth)} km` : '—'],
+      [$t('Distance to {city}'), `${nf(q.km)} km`],
+      [$t('Intensity in {city}'), I != null && I >= 1.5 ? `${roman(I)} · ${EMS[Math.round(Math.min(12, Math.max(1, I)))].toLowerCase()} (estimada, ±1)` : $t('not felt (estimated)')],
+      [$t('Felt'), felt],
     ];
     const alt = (q.alt || []).map((a) => `${a.src} ${a.magType || 'M'} ${f1(a.mag)}`).join(' · ');
-    qcard.innerHTML = `<button type="button" class="x" aria-label="Fechar">×</button><b class="ti">M${q.mag != null ? f1(q.mag) : '?'} · ${esc(q.place || 'sismo')}</b>
-      <small>${esc(q.srcs.join(' + '))}${alt ? ` · também ${esc(alt)}` : ''}</small>
+    qcard.innerHTML = $t`<button type="button" class="x" aria-label="Close">×</button><b class="ti">M${q.mag != null ? f1(q.mag) : '?'} · ${esc(q.place || 'sismo')}</b>
+      <small>${esc(q.srcs.join(' + '))}${alt ? $t` · also ${esc(alt)}` : ''}</small>
       <dl>${rows.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
-      <div class="acts">${q.mag != null && q.mag >= 3 ? '<button type="button" class="sim">Simular em Lisboa</button>' : ''}${q.km < 140 ? '<button type="button" class="go">Ver no mapa</button>' : ''}
+      <div class="acts">${q.mag != null && q.mag >= 3 ? $t('<button type="button" class="sim">Simulate in {city}</button>') : ''}${q.km < 140 ? $t('<button type="button" class="go">View on map</button>') : ''}
       ${Object.entries(q.links || {}).filter(([, u]) => u).map(([k, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(k)} ↗</a>`).join('')}</div>
-      <em>Intensidade em Lisboa: Atkinson &amp; Wald (2007), terreno médio. Hora de Lisboa.</em>`;
+      <em>Intensity in {city}: Atkinson &amp; Wald (2007), average ground. {city} time.</em>`;
     qcard.hidden = false;
     qcard.querySelector('.x').onclick = () => select(null);
-    qcard.querySelector('.sim')?.addEventListener('click', () => { simulate({ id: 'live', name: `M${f1(q.mag)} · ${q.place || 'sismo'}`, M: q.mag, depth: q.depth ?? 10, lat: q.lat, lon: q.lon, note: `Sismo real de ${when(q.t)} (${q.srcs.join(', ')}), repetido como cenário.` }); select(null); });
+    qcard.querySelector('.sim')?.addEventListener('click', () => { simulate({ id: 'live', name: `M${f1(q.mag)} · ${q.place || 'sismo'}`, M: q.mag, depth: q.depth ?? 10, lat: q.lat, lon: q.lon, note: $t`Real earthquake of ${when(q.t)} (${q.srcs.join(', ')}), replayed as a scenario.` }); select(null); });
     qcard.querySelector('.go')?.addEventListener('click', () => flyTo(q.lat, q.lon, Math.max(4000, q.km * 300)));
   }
   function flyTo(lat, lon, range) {
@@ -141,9 +142,9 @@ export function initSeismic({ scene, camera, controls, canvas, ground, mobile, i
     controls.target.copy(t); camera.position.copy(t).add(off); controls.update?.(); invalidate();
   }
   const hQ = registerLayer({
-    id: 'sismos', label: 'Sismos', group: 'live', icon: ICONS.quake,
+    id: 'sismos', label: $t('Earthquakes'), group: 'live', icon: ICONS.quake,
     about: 'Earthquakes around Portugal in the last 30 days (IPMA, EMSC, USGS merged), with the estimated shaking intensity in Lisbon',
-    status: () => (qOn ? (quakes.length ? `${quakes.length} em 30 dias` : qStatus ? 'sem dados' : 'a carregar') : ''),
+    status: () => (qOn ? (quakes.length ? $t`${quakes.length} in 30 days` : qStatus ? 'sem dados' : 'a carregar') : ''),
     set(v) {
       qOn = v; qLabels.show(v);
       if (v) { if (!iberia) fetch('/layers/seismic/iberia.json').then((r) => r.json()).then((j) => { iberia = j; renderPanel(); }).catch(() => {}); fetchQuakes(); clearInterval(qTimer); qTimer = setInterval(fetchQuakes, 120000); }
@@ -151,7 +152,7 @@ export function initSeismic({ scene, camera, controls, canvas, ground, mobile, i
       renderPanel(); invalidate();
     },
     ask: [{
-      name: 'recent_earthquakes', label: ['Sismos recentes', 'Recent earthquakes'],
+      name: 'recent_earthquakes', label: [$t('Recent earthquakes'), 'Recent earthquakes'],
       description: 'Earthquakes around Portugal (mainland, Madeira, Azores, Gulf of Cádiz, Iberia) from IPMA, EMSC and USGS: time, magnitude, depth, place, distance to Lisbon and the estimated intensity felt in Lisbon (Atkinson & Wald 2007, EMS-98 roman).',
       input_schema: { type: 'object', properties: { days: { type: 'number', description: 'look back this many days (1–30), default 30' }, min_magnitude: { type: 'number', description: 'default 2' }, max_km_from_lisbon: { type: 'number' } } },
       async run({ days = 30, min_magnitude = 2, max_km_from_lisbon = 1e9 } = {}) {
@@ -220,29 +221,29 @@ export function initSeismic({ scene, camera, controls, canvas, ground, mobile, i
     const opts = [...SCENARIOS, ...(custom ? [custom] : [])];
     const IL = soil ? Iat(...LISBOA) : null;
     const dist = src.lat != null ? epiKm(LISBOA[0], LISBOA[1], src) : null;
-    spanel.innerHTML = `<div class="hd"><b>Cenário sísmico</b><small>${esc(src.name)}</small><button class="fold" type="button" aria-label="Recolher">▾</button><button class="x" type="button" aria-label="Fechar">×</button></div>
+    spanel.innerHTML = $t`<div class="hd"><b>Earthquake scenario</b><small>${esc(src.name)}</small><button class="fold" type="button" aria-label="Collapse">▾</button><button class="x" type="button" aria-label="Close">×</button></div>
       <div class="body">
-      <label class="row"><span>Sismo</span><select class="sc">${opts.map((o) => `<option value="${esc(o.id)}"${o === src ? ' selected' : ''}>${esc(o.name)}</option>`).join('')}<option value="__new">Novo: toque no mapa…</option></select></label>
-      ${src.id === 'custom' ? `<label class="row"><span>Magnitude <b>${f1(src.M)}</b></span><input class="mag" type="range" min="4" max="9" step="0.1" value="${src.M}"></label>
-        <label class="row"><span>Profundidade <b>${Math.round(src.depth)} km</b></span><input class="dep" type="range" min="2" max="60" step="1" value="${src.depth}"></label>
-        <button type="button" class="move${picking ? ' on' : ''}">${picking ? 'Toque no mapa para pôr o epicentro' : 'Mover epicentro'}</button>` : ''}
-      <div class="seg view">${[['dmg', 'Danos nos edifícios'], ['int', 'Abalo (intensidade)']].map(([k, l]) => `<button type="button" data-v="${k}"${view === k ? ' class="on"' : ''}>${l}</button>`).join('')}</div>
-      <div class="seg unc" title="Incerteza do modelo de abalo (±1 desvio-padrão)">${[[-SIGMA, 'Otimista'], [0, 'Central'], [SIGMA, 'Pessimista']].map(([k, l]) => `<button type="button" data-s="${k}"${Math.abs(shift - k) < 1e-6 ? ' class="on"' : ''}>${l}</button>`).join('')}</div>
-      <div class="kpi"><div><b style="color:${MMI_COL[Math.round(Math.min(12, Math.max(1, (IL ?? 0) + shift)))]}">${IL != null ? roman(IL + shift) : '…'}</b><small>na Baixa</small></div>
-        <div><b>${dist != null ? nf(dist) : '—'} km</b><small>de Lisboa</small></div><div><b>M${f1(src.M)}</b><small>${Math.round(src.depth)} km prof.</small></div></div>
-      ${view === 'dmg' ? `<div class="bar dmg">${DMG_COL.map((c, k) => `<span style="background:${c}" title="${GRADES[k]}">D${k}</span>`).join('')}</div><small class="cap">dano médio esperado (EMS-98): D0 nenhum … D5 colapso · toque num edifício</small>`
-        : `<div class="bar mmi">${[4, 5, 6, 7, 8, 9, 10, 11].map((k) => `<span style="background:${MMI_COL[k]}">${roman(k)}</span>`).join('')}</div><small class="cap">intensidade EMS-98 / MMI, cores ShakeMap · linhas a cada grau</small>`}
-      <p class="note">${esc(src.note || '')}${src.bias ? ` Modelo ajustado ${src.bias > 0 ? '+' : ''}${f1(src.bias)} graus para coincidir com as intensidades observadas.` : ''}</p>
-      <em>Estimativa de rastreio, não uma avaliação estrutural. Abalo: Atkinson &amp; Wald 2007 + solo (Vs30 do relevo, Wald &amp; Allen 2007). Danos: método macrossísmico (Lagomarsino &amp; Giovinazzi 2006) por época e altura de cada edifício (época estimada quando não há dados).</em></div>`;
+      <label class="row"><span>Earthquake</span><select class="sc">${opts.map((o) => `<option value="${esc(o.id)}"${o === src ? ' selected' : ''}>${esc(o.name)}</option>`).join('')}<option value="__new">New: tap the map…</option></select></label>
+      ${src.id === 'custom' ? $t`<label class="row"><span>Magnitude <b>${f1(src.M)}</b></span><input class="mag" type="range" min="4" max="9" step="0.1" value="${src.M}"></label>
+        <label class="row"><span>Depth <b>${Math.round(src.depth)} km</b></span><input class="dep" type="range" min="2" max="60" step="1" value="${src.depth}"></label>
+        <button type="button" class="move${picking ? ' on' : ''}">${picking ? $t('Tap the map to place the epicentre') : $t('Move epicentre')}</button>` : ''}
+      <div class="seg view">${[['dmg', $t('Building damage')], ['int', $t('Shaking (intensity)')]].map(([k, l]) => `<button type="button" data-v="${k}"${view === k ? ' class="on"' : ''}>${l}</button>`).join('')}</div>
+      <div class="seg unc" title="Shaking model uncertainty (±1 standard deviation)">${[[-SIGMA, $t('Optimistic')], [0, 'Central'], [SIGMA, $t('Pessimistic')]].map(([k, l]) => `<button type="button" data-s="${k}"${Math.abs(shift - k) < 1e-6 ? ' class="on"' : ''}>${l}</button>`).join('')}</div>
+      <div class="kpi"><div><b style="color:${MMI_COL[Math.round(Math.min(12, Math.max(1, (IL ?? 0) + shift)))]}">${IL != null ? roman(IL + shift) : '…'}</b><small>in the Baixa</small></div>
+        <div><b>${dist != null ? nf(dist) : '—'} km</b><small>from {city}</small></div><div><b>M${f1(src.M)}</b><small>${Math.round(src.depth)} km deep</small></div></div>
+      ${view === 'dmg' ? $t`<div class="bar dmg">${DMG_COL.map((c, k) => `<span style="background:${c}" title="${GRADES[k]}">D${k}</span>`).join('')}</div><small class="cap">expected mean damage (EMS-98): D0 none … D5 collapse · tap a building</small>`
+        : $t`<div class="bar mmi">${[4, 5, 6, 7, 8, 9, 10, 11].map((k) => `<span style="background:${MMI_COL[k]}">${roman(k)}</span>`).join('')}</div><small class="cap">EMS-98 / MMI intensity, ShakeMap colours · lines every grade</small>`}
+      <p class="note">${esc(src.note || '')}${src.bias ? $t` Model adjusted ${src.bias > 0 ? '+' : ''}${f1(src.bias)} grades to match the observed intensities.` : ''}</p>
+      <em>Screening estimate, not a structural assessment. Shaking: Atkinson &amp; Wald 2007 + soil (Vs30 from the terrain, Wald &amp; Allen 2007). Damage: macroseismic method (Lagomarsino &amp; Giovinazzi 2006) by era and height of each building (era estimated where there is no data).</em></div>`;
     spanel.querySelector('.x').onclick = () => hS.setOn(false);
     spanel.querySelector('.fold').onclick = () => spanel.classList.toggle('folded');
     spanel.querySelector('.sc').onchange = (e) => {
       const v = e.target.value;
-      if (v === '__new') { picking = true; custom = { id: 'custom', name: 'Personalizado', M: 6.5, depth: 10, lat: 38.85, lon: -9.0, note: 'Sismo à sua escolha. Toque no mapa para mover o epicentro.' }; src = custom; painted = ''; paint().then(show); renderScen(); return; }
+      if (v === '__new') { picking = true; custom = { id: 'custom', name: $t('Custom'), M: 6.5, depth: 10, lat: 38.85, lon: -9.0, note: $t('An earthquake of your choice. Tap the map to move the epicentre.') }; src = custom; painted = ''; paint().then(show); renderScen(); return; }
       src = opts.find((o) => o.id === v) || SCENARIOS[0]; picking = false; painted = ''; paint().then(show);
     };
     const live = (sel, f) => { const el = spanel.querySelector(sel); if (!el) return; el.oninput = () => { f(+el.value); el.previousElementSibling.querySelector('b').textContent = sel === '.mag' ? f1(+el.value) : `${el.value} km`; }; el.onchange = () => { painted = ''; paint().then(show); }; };
-    live('.mag', (v) => { src.M = v; src.name = `Personalizado · M${f1(v)}`; });
+    live('.mag', (v) => { src.M = v; src.name = $t`Custom · M${f1(v)}`; });
     live('.dep', (v) => { src.depth = v; });
     spanel.querySelector('.move')?.addEventListener('click', () => { picking = !picking; renderScen(); });
     for (const b of spanel.querySelectorAll('.view button')) b.onclick = () => { view = b.dataset.v; show(); renderScen(); };
@@ -288,14 +289,14 @@ export function initSeismic({ scene, camera, controls, canvas, ground, mobile, i
     const vs = soil.at(la, lo), I = intensityAt(src, la, lo, vs) + shift, mu = meanDamage(I, V), p = damagePmf(mu);
     const lo4 = damagePmf(meanDamage(I - SIGMA, V)), hi4 = damagePmf(meanDamage(I + SIGMA, V));
     const heavy = (q) => q[4] + q[5];
-    bcard.innerHTML = `<button type="button" class="x" aria-label="Fechar">×</button><b class="ti">${esc(T.name)}</b>
-      <small>${b.storeys} piso${b.storeys > 1 ? 's' : ''} · ~${Math.round(b.h)} m · classe EMS-98 ${T.ems} · V = ${V.toFixed(2)}${b.known ? '' : ' · época estimada pelo estilo'}</small>
-      <dl><div><dt>Solo (Vs30)</dt><dd>${vs ? `${vs} m/s · ${vs < 180 ? 'muito brando' : vs < 360 ? 'brando' : vs < 760 ? 'rijo' : 'rocha'}` : '—'}</dd></div>
-      <div><dt>Intensidade aqui</dt><dd>${roman(I)} (${f1(I)} ± ${f1(SIGMA)})</dd></div>
-      <div><dt>Dano médio esperado</dt><dd>${f1(mu)} · ${GRADES[Math.min(5, Math.round(mu))].slice(3)}</dd></div>
-      <div><dt>Dano muito grave ou colapso</dt><dd>${Math.round(heavy(p) * 100)}% (${Math.round(heavy(lo4) * 100)}–${Math.round(heavy(hi4) * 100)}%)</dd></div></dl>
+    bcard.innerHTML = $t`<button type="button" class="x" aria-label="Close">×</button><b class="ti">${esc(T.name)}</b>
+      <small>${b.storeys} floor${b.storeys > 1 ? 's' : ''} · ~${Math.round(b.h)} m · EMS-98 class ${T.ems} · V = ${V.toFixed(2)}${b.known ? '' : $t(' · era estimated from the style')}</small>
+      <dl><div><dt>Soil (Vs30)</dt><dd>${vs ? `${vs} m/s · ${vs < 180 ? 'muito brando' : vs < 360 ? 'brando' : vs < 760 ? 'rijo' : 'rocha'}` : '—'}</dd></div>
+      <div><dt>Intensity here</dt><dd>${roman(I)} (${f1(I)} ± ${f1(SIGMA)})</dd></div>
+      <div><dt>Expected mean damage</dt><dd>${f1(mu)} · ${GRADES[Math.min(5, Math.round(mu))].slice(3)}</dd></div>
+      <div><dt>Very heavy damage or collapse</dt><dd>${Math.round(heavy(p) * 100)}% (${Math.round(heavy(lo4) * 100)}–${Math.round(heavy(hi4) * 100)}%)</dd></div></dl>
       <div class="pmf">${p.map((x, k) => `<div><span style="height:${Math.max(2, x * 100)}%;background:${DMG_COL[k]}"></span><small>D${k}</small><b>${Math.round(x * 100)}%</b></div>`).join('')}</div>
-      <em>${esc(src.name)} · probabilidades por grau de dano (distribuição beta, Lagomarsino &amp; Giovinazzi 2006). Entre parênteses: ±1σ no abalo.</em>`;
+      <em>${esc(src.name)} · probabilities per damage grade (beta distribution, Lagomarsino &amp; Giovinazzi 2006). In brackets: ±1σ in shaking.</em>`;
     bcard.hidden = false; document.body.classList.add('seis-card-open'); bcard.querySelector('.x').onclick = () => { bcard.hidden = true; document.body.classList.remove('seis-card-open'); };
   }
   let down = null;
@@ -317,7 +318,7 @@ export function initSeismic({ scene, camera, controls, canvas, ground, mobile, i
   });
 
   const hS = registerLayer({
-    id: 'cenario', label: 'Cenário sísmico', group: 'analysis', icon: ICONS.scen, exclusive: 'map',
+    id: 'cenario', label: $t('Earthquake scenario'), group: 'analysis', icon: ICONS.scen, exclusive: 'map',
     about: 'Earthquake scenario (1755, 1531, 1909, 1969 or a custom one): shaking intensity everywhere on the map from magnitude, distance and soil, and each building coloured by its expected damage grade (EMS-98 macroseismic method by era and height). Tap a building for its damage odds.',
     status: () => (sOn ? src.name : ''),
     set(v) {
@@ -327,7 +328,7 @@ export function initSeismic({ scene, camera, controls, canvas, ground, mobile, i
       epiLabel.show(v); renderScen(); invalidate();
     },
     ask: [{
-      name: 'earthquake_scenario_at', label: ['Cenário sísmico num local', 'Earthquake scenario at a place'],
+      name: 'earthquake_scenario_at', label: [$t('Earthquake scenario at a place'), 'Earthquake scenario at a place'],
       description: 'Shaking and expected building damage at a place in the Lisbon area for a historical or custom earthquake. Scenarios: 1755 (Great Lisbon earthquake, Mw 8.5 offshore), 1531 (Lower Tagus, Mw ~6.9), 1909 (Benavente, Mw 6.0), 1969 (Gorringe, Mw 7.8), or custom (give magnitude, epicentre lat/lon, depth). Returns EMS-98 intensity ±1σ, soil Vs30, and the probability of very heavy damage/collapse (D4–D5) per building type and height. Screening-level estimate.',
       input_schema: { type: 'object', properties: { lat: { type: 'number' }, lon: { type: 'number' }, scenario: { type: 'string', enum: ['1755', '1531', '1909', '1969', 'custom'] }, magnitude: { type: 'number' }, epicentre_lat: { type: 'number' }, epicentre_lon: { type: 'number' }, depth_km: { type: 'number' } }, required: ['lat', 'lon'] },
       async run({ lat, lon, scenario = '1755', magnitude, epicentre_lat, epicentre_lon, depth_km = 10 }) {

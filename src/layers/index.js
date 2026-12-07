@@ -21,6 +21,7 @@ import { createCrowds } from './crowds.js';
 import { createSatellite } from './satellite.js';
 import { initPattern } from '../analysis/pattern.js';
 import { initSeismic } from './seismic/index.js';
+import { $t } from '../i18n/index.js';
 
 const ICON = {
   temp: '<path d="M10 14.5V5a2 2 0 1 1 4 0v9.5a4 4 0 1 1-4 0z"/><path d="M12 11v6"/>',
@@ -60,32 +61,32 @@ export function initLayers({ renderer, scene, camera, controls, canvas, ground, 
 
   const h = {};
   const reg = (id, label, group, icon, l, extra = {}) => { h[id] = registerLayer({ id, label, group, icon, set: (v) => { l.set(v); invalidate(); }, status: l.status, legend: l.legend, ...extra }); };
-  reg('temperatura', 'Temperatura', 'weather', ICON.temp, temp, { exclusive: 'map', about: 'Air temperature across the city as a colour map with values (Open-Meteo model grid; the slider hour)', ask: [fieldTool(weather, ground, box)] });
-  reg('humidade', 'Humidade', 'weather', ICON.hum, hum, { exclusive: 'map', about: 'Relative humidity across the city as a colour map (Open-Meteo model grid)' });
-  reg('vento', 'Vento', 'weather', ICON.wind, wind, { about: 'Wind as animated streaks over the city, speed and direction (Open-Meteo)' });
-  reg('chuva', 'Chuva', 'weather', ICON.rain, rain, { exclusive: 'map', about: 'Rain: precipitation radar/forecast over the city, with falling rain where it rains' });
-  reg('ar', 'Ar', 'weather', ICON.air, air, { exclusive: 'map', about: 'Live air quality (NO2, PM2.5, PM10, O3 and the European AQI) down to street level: CAMS Europe model (Copernicus) fitted hour by hour to the measured QualAr/APA stations, plus a traffic plume from every street of the road graph. Stations are measured, the rest estimated. Tap the map for the estimate at a spot.', ask: [airTool(air, ground)] });
-  reg('nomes', 'Nomes', 'city', ICON.names, places);
-  reg('freguesias', 'Freguesias', 'city', ICON.frg, regions.freguesias, { about: 'Parish (freguesia) and municipality borders with their names' });
-  reg('vegetacao', 'Vegetação', 'analysis', ICON.veg, veg.vegetacao, { exclusive: 'map', about: veg.vegetacao.about, ask: veg.vegetacao.ask });
-  reg('ndvi', 'Vigor (NDVI)', 'analysis', ICON.ndvi, veg.ndvi, { exclusive: 'map', about: veg.ndvi.about, ask: veg.ndvi.ask });
-  reg('densidade', 'Densidade', 'city', ICON.dens, regions.densidade, { exclusive: 'map', about: 'Population density per parish (INE Census 2021) as a colour map with values' });
+  reg('temperatura', $t('Temperature'), 'weather', ICON.temp, temp, { exclusive: 'map', about: 'Air temperature across the city as a colour map with values (Open-Meteo model grid; the slider hour)', ask: [fieldTool(weather, ground, box)] });
+  reg('humidade', $t('Humidity'), 'weather', ICON.hum, hum, { exclusive: 'map', about: 'Relative humidity across the city as a colour map (Open-Meteo model grid)' });
+  reg('vento', $t('Wind'), 'weather', ICON.wind, wind, { about: 'Wind as animated streaks over the city, speed and direction (Open-Meteo)' });
+  reg('chuva', $t('Rain'), 'weather', ICON.rain, rain, { exclusive: 'map', about: 'Rain: precipitation radar/forecast over the city, with falling rain where it rains' });
+  reg('ar', $t('Air'), 'weather', ICON.air, air, { exclusive: 'map', about: 'Live air quality (NO2, PM2.5, PM10, O3 and the European AQI) down to street level: CAMS Europe model (Copernicus) fitted hour by hour to the measured QualAr/APA stations, plus a traffic plume from every street of the road graph. Stations are measured, the rest estimated. Tap the map for the estimate at a spot.', ask: [airTool(air, ground)] });
+  reg('nomes', $t('Names'), 'city', ICON.names, places);
+  reg('freguesias', $t('Parishes'), 'city', ICON.frg, regions.freguesias, { about: 'Parish (freguesia) and municipality borders with their names' });
+  reg('vegetacao', $t('Vegetation'), 'analysis', ICON.veg, veg.vegetacao, { exclusive: 'map', about: veg.vegetacao.about, ask: veg.vegetacao.ask });
+  reg('ndvi', $t('Vigour (NDVI)'), 'analysis', ICON.ndvi, veg.ndvi, { exclusive: 'map', about: veg.ndvi.about, ask: veg.ndvi.ask });
+  reg('densidade', $t('Density'), 'city', ICON.dens, regions.densidade, { exclusive: 'map', about: 'Population density per parish (INE Census 2021) as a colour map with values' });
   const emg = initEmergency({ scene, ground, camera, canvas, bounds, mobile, card, invalidate });   // Análise: Emergência
-  reg('pessoas', 'Pessoas', 'analysis', ICON.crowd, crowds, { exclusive: 'map', ask: crowds.ask,
+  reg('pessoas', $t('People'), 'analysis', ICON.crowd, crowds, { exclusive: 'map', ask: crowds.ask,
     about: 'Estimated people present per 156 m block now or at the slider hour (a model: census residents + building floor area by use + shops, bars, stations, sights; hourly rhythms learned from Vodafone phone counts published by Lisbon council; ±11 % per freguesia). Tap a block for its breakdown and typical day.' });
   const sat = createSatellite({ ground, camera, canvas, card });
-  reg('mudanca', 'Mudança', 'analysis', ICON.change, sat.change, { exclusive: 'map', about: 'Change detection from Sentinel-2 yearly composites 2017–2026: new construction, cleared land, burn scars and new vegetation, each with the year it appeared; the user picks the year range', ask: sat.ask.mudanca });
-  reg('calor', 'Calor', 'analysis', ICON.heat, sat.calor, { exclusive: 'map', about: 'Urban heat islands: Landsat 8/9 summer midday land-surface temperature, as degrees above/below the city median (surface, not air temperature)', ask: sat.ask.calor });
+  reg('mudanca', $t('Change'), 'analysis', ICON.change, sat.change, { exclusive: 'map', about: 'Change detection from Sentinel-2 yearly composites 2017–2026: new construction, cleared land, burn scars and new vegetation, each with the year it appeared; the user picks the year range', ask: sat.ask.mudanca });
+  reg('calor', $t('Heat'), 'analysis', ICON.heat, sat.calor, { exclusive: 'map', about: 'Urban heat islands: Landsat 8/9 summer midday land-surface temperature, as degrees above/below the city median (surface, not air temperature)', ask: sat.ask.calor });
   sat.hooks(invalidate, () => { h.mudanca.refresh(); h.calor.refresh(); });
   window.__sat = sat;
   const pat = initPattern({ scene, ground, camera, canvas, bounds, mobile, invalidate });   // Análise: Padrões (pattern of life)
   // Habitação shows up once its data exists (public/layers/housing.json, written by the fetch-housing Action)
   regions.habitacao.load().then((ok) => {
     if (!ok) return;
-    reg('habitacao', 'Habitação', 'city', ICON.hab, regions.habitacao, { exclusive: 'map', about: 'Housing prices per parish: median € per m² of homes sold and of new rental contracts over the last 12 months (INE), as a colour map with values; tap a parish for its card and Comparar to set two side by side', ask: [regions.habitacao.tool] });
+    reg('habitacao', $t('Housing'), 'city', ICON.hab, regions.habitacao, { exclusive: 'map', about: 'Housing prices per parish: median € per m² of homes sold and of new rental contracts over the last 12 months (INE), as a colour map with values; tap a parish for its card and Comparar to set two side by side', ask: [regions.habitacao.tool] });
     regions.habitacao.onChange(() => { h.habitacao.refresh(); invalidate(); });
   });
-  reg('cheias', 'Cheias', 'analysis', ICON.flood, flood, { about: 'Flood runoff: a live shallow-water simulation of where rain runs and pools on the real ground (DGT 2024 LiDAR, 4–16 m cells; roofs drain to the street, drains take ~30 mm/h), driven by the radar of the last 2 h or a design/historic storm, with the Tagus level (tide, surge, 2100 sea-level rise). Sewers are inferred (pipes follow the ground to tide-gated outfalls, sized for the design rate), so riverside/Baixa flooding from undersized old collectors is underestimated: say so', ask: [flood.tool] });
+  reg('cheias', $t('Floods'), 'analysis', ICON.flood, flood, { about: 'Flood runoff: a live shallow-water simulation of where rain runs and pools on the real ground (DGT 2024 LiDAR, 4–16 m cells; roofs drain to the street, drains take ~30 mm/h), driven by the radar of the last 2 h or a design/historic storm, with the Tagus level (tide, surge, 2100 sea-level rise). Sewers are inferred (pipes follow the ground to tide-gated outfalls, sized for the design rate), so riverside/Baixa flooding from undersized old collectors is underestimated: say so', ask: [flood.tool] });
   flood.bind(h.cheias); window.__flood = flood;
   weather.on(() => { for (const k in h) h[k].refresh(); });
   const seismic = initSeismic({ scene, camera, controls, canvas, ground, mobile, invalidate, registerLayer });
@@ -148,7 +149,7 @@ function createCard() {
     // html: trusted markup the layer built (and escaped) itself (a chart, a table); rows: [[k, v]] as text; actions: [{ label, run, on? }]
     show({ title, sub, rows = [], html = '', note = '', actions = [], src, onClose: oc }) {
       onClose = oc;
-      el.innerHTML = `<button type="button" class="x" aria-label="Fechar">×</button><b class="ti">${esc(title)}</b><small>${esc(sub || '')}</small>`
+      el.innerHTML = $t`<button type="button" class="x" aria-label="Close">×</button><b class="ti">${esc(title)}</b><small>${esc(sub || '')}</small>`
         + html + (rows.length ? `<dl>${rows.map(([k, v]) => `<div${k ? '' : ' class="note"'}><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>` : '')
         + (note ? `<p class="card-note">${esc(note)}</p>` : '')
         + (actions.length ? `<div class="card-acts">${actions.map((a, i) => `<button type="button" data-i="${i}"${a.on ? ' class="on"' : ''}>${esc(a.label)}</button>`).join('')}</div>` : '')

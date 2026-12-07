@@ -5,6 +5,7 @@
 // The map paints the chosen measure; a tap gives the freguesia's card (trend since 2019, change in a year, what a T2
 // costs, gross yield, rank on the map, how many deals the median rests on) and "Comparar" sets two side by side.
 import { ramp, rampCss } from './palette.js';
+import { $t } from '../i18n/index.js';
 
 export const HAB_STOPS = ['#f6f1e1', '#ebe2b4', '#d3d58f', '#98c47e', '#4fa785', '#2a8090', '#2b5a8f', '#2d3577'];
 const RANGE = { sale: [1000, 9000], rent: [6, 26] };   // log scale ends until the data sets them (2nd percentile to the dearest parish on the map)
@@ -70,12 +71,12 @@ export function createHousing() {
   function paintLegend() {
     const [a, b] = RANGE[metric], mid = Math.sqrt(a * b);
     const hasRent = !data || !!P.rent?.length;   // the switch only once INE's rent series is in
-    legend.innerHTML = (hasRent ? `<div class="hab-seg" role="group" aria-label="Medida">`
-      + `<button type="button" data-m="sale" aria-pressed="${metric === 'sale'}">Compra</button>`
-      + `<button type="button" data-m="rent" aria-pressed="${metric === 'rent'}">Arrendamento</button></div>` : '')
+    legend.innerHTML = (hasRent ? $t`<div class="hab-seg" role="group" aria-label="Measure">`
+      + $t`<button type="button" data-m="sale" aria-pressed="${metric === 'sale'}">Buy</button>`
+      + $t`<button type="button" data-m="rent" aria-pressed="${metric === 'rent'}">Rent</button></div>` : '')
       + `<div class="bar" style="background:${rampCss(HAB_STOPS)}"></div>`
-      + `<div class="ends"><span>${nf(a)}</span><span>${metric === 'sale' ? nf(Math.round(mid / 100) * 100) : nf(mid, 1)}</span><span>${nf(b)} ${metric === 'sale' ? '€/m²' : '€/m²·mês'}</span></div>`
-      + `<small>${metric === 'sale' ? 'mediana das vendas nos últimos 12 meses' : 'mediana das rendas de novos contratos nos últimos 12 meses'} · INE${data ? ` · ${P[metric]?.at(-1)?.short || ''}` : ''}</small>`;
+      + `<div class="ends"><span>${nf(a)}</span><span>${metric === 'sale' ? nf(Math.round(mid / 100) * 100) : nf(mid, 1)}</span><span>${nf(b)} ${metric === 'sale' ? '€/m²' : $t('€/m²·month')}</span></div>`
+      + `<small>${metric === 'sale' ? $t('median of sales in the last 12 months') : $t('median rent of new contracts in the last 12 months')} · INE${data ? ` · ${P[metric]?.at(-1)?.short || ''}` : ''}</small>`;
     for (const b of legend.querySelectorAll('button')) b.onclick = (e) => { e.stopPropagation(); setMetric(b.dataset.m); };
   }
   function setMetric(m) { if (m === metric) return; metric = m; paintLegend(); onMetric(m); }
@@ -90,14 +91,14 @@ export function createHousing() {
     const d = pts.map(([i, v], q) => `${q ? 'L' : 'M'}${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join(''), [li, lv] = pts.at(-1);
     const y0 = P[k]?.[pts[0][0]]?.y;
     return `<svg class="hab-spark" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" aria-hidden="true"><path d="${d}" /><circle cx="${X(li).toFixed(1)}" cy="${Y(lv).toFixed(1)}" r="2.6"/></svg>`
-      + `<span class="hab-since">desde ${y0 || ''}: ${pts[0][1] ? `${lv / pts[0][1] >= 1 ? '+' : ''}${nf((lv / pts[0][1] - 1) * 100)} %` : ''}</span>`;
+      + $t`<span class="hab-since">since ${y0 || ''}: ${pts[0][1] ? `${lv / pts[0][1] >= 1 ? '+' : ''}${nf((lv / pts[0][1] - 1) * 100)} %` : ''}</span>`;
   }
-  const yoy = (s) => (s?.yoy == null ? '' : `<span class="hab-yoy ${s.yoy >= 0 ? 'up' : 'down'}">${s.yoy >= 0 ? '▲' : '▼'} ${nf(Math.abs(s.yoy) * 100, 1)} % num ano</span>`);
+  const yoy = (s) => (s?.yoy == null ? '' : $t`<span class="hab-yoy ${s.yoy >= 0 ? 'up' : 'down'}">${s.yoy >= 0 ? '▲' : '▼'} ${nf(Math.abs(s.yoy) * 100, 1)} % in a year</span>`);
   function tile(f, k, title) {
     const s = stat(f, k);
-    if (!s) return `<div class="hab-tile"><span class="k">${title}</span><b>—</b><span class="hab-n">sem dados INE</span></div>`;
-    return `<div class="hab-tile${k === metric ? ' on' : ''}"><span class="k">${title}</span><b>${k === 'sale' ? nf(s.v) : nf(s.v, 1)}<i> €/m²${k === 'rent' ? '/mês' : ''}</i></b>${yoy(s)}${spark(s.series, k)}`
-      + `${s.n ? `<span class="hab-n">${nf(s.n)} ${k === 'sale' ? 'vendas em 12 meses' : `novos contratos em ${s.period}`}</span>` : ''}</div>`;
+    if (!s) return $t`<div class="hab-tile"><span class="k">${title}</span><b>—</b><span class="hab-n">no INE data</span></div>`;
+    return `<div class="hab-tile${k === metric ? ' on' : ''}"><span class="k">${title}</span><b>${k === 'sale' ? nf(s.v) : nf(s.v, 1)}<i> €/m²${k === 'rent' ? $t('/month') : ''}</i></b>${yoy(s)}${spark(s.series, k)}`
+      + `${s.n ? `<span class="hab-n">${nf(s.n)} ${k === 'sale' ? $t('sales in 12 months') : $t`new contracts in ${s.period}`}</span>` : ''}</div>`;
   }
   function rank(f, all, k = metric) {
     const s = stat(f, k); if (!s?.own) return null;
@@ -113,15 +114,15 @@ export function createHousing() {
   function card(f, all) {
     const sa = stat(f, 'sale'), re = stat(f, 'rent'), rk = rank(f, all);
     const rows = [];
-    if (sa || re) rows.push(`<div class="hab-t2"><span>Um T2 de ${T2} m²</span><b>${sa ? `≈ ${nf(Math.round((sa.v * T2) / 1000) * 1000)} €` : ''}${sa && re ? ' · ' : ''}${re ? `≈ ${nf(Math.round((re.v * T2) / 10) * 10)} €/mês` : ''}</b></div>`);
+    if (sa || re) rows.push($t`<div class="hab-t2"><span>A 2-bed flat of ${T2} m²</span><b>${sa ? `≈ ${nf(Math.round((sa.v * T2) / 1000) * 1000)} €` : ''}${sa && re ? ' · ' : ''}${re ? $t`≈ ${nf(Math.round((re.v * T2) / 10) * 10)} €/month` : ''}</b></div>`);
     // rents and sales can be published for different years: say which rent year the yield uses when they differ
     const ry = (s) => +(String(s?.period).match(/\d{4}/)?.[0] || 0);
-    if (sa && re) rows.push(`<div><span>Rendibilidade bruta${ry(re) !== ry(sa) ? ` (rendas ${re.period})` : ''}</span><b>${nf(((re.v * 12) / sa.v) * 100, 1)} % ao ano</b></div>`);
-    if (rk) rows.push(`<div><span>${metric === 'sale' ? 'Compra' : 'Renda'}</span><b>${rk.r}.ª mais cara de ${rk.n} no mapa</b></div>`);
+    if (sa && re) rows.push($t`<div><span>Gross yield${ry(re) !== ry(sa) ? ` (rendas ${re.period})` : ''}</span><b>${nf(((re.v * 12) / sa.v) * 100, 1)} % a year</b></div>`);
+    if (rk) rows.push($t`<div><span>${metric === 'sale' ? $t('Buy') : $t('Rent')}</span><b>${rk.r}th most expensive of ${rk.n} on the map</b></div>`);
     const s = stat(f); if (s) { const v = vsRef(s.v, metric); if (v) rows.push(`<div><span></span><b class="dim">${v}</b></div>`); }
     const own = (sa || re)?.own;
-    return `<div class="hab-tiles${P.rent?.length ? '' : ' one'}">${tile(f, 'sale', 'Compra')}${P.rent?.length ? tile(f, 'rent', 'Arrendamento') : ''}</div>`
-      + (own === false ? `<p class="hab-warn">O INE não publica esta freguesia (poucas transações ou limites novos): valores do concelho de ${esc(f.mun)}.</p>` : '')
+    return `<div class="hab-tiles${P.rent?.length ? '' : ' one'}">${tile(f, 'sale', $t('Buy'))}${P.rent?.length ? tile(f, 'rent', $t('Rental')) : ''}</div>`
+      + (own === false ? $t`<p class="hab-warn">INE doesn't publish this parish (few transactions or new boundaries): values for the municipality of ${esc(f.mun)}.</p>` : '')
       + `<div class="hab-rows">${rows.join('')}</div>`;
   }
   // two freguesias side by side
@@ -136,18 +137,18 @@ export function createHousing() {
     const yld = (f) => { const x = stat(f, 'sale'), y = stat(f, 'rent'); return x && y ? `${nf(((y.v * 12) / x.v) * 100, 1)} %` : '—'; };
     const t2 = (f) => { const x = stat(f, 'sale'); return x ? `${nf(Math.round((x.v * T2) / 1000))} mil €` : '—'; };
     return `<table class="hab-cmp"><thead><tr><th></th><th>${esc(a.name)}</th><th>${esc(b.name)}</th><th></th></tr></thead><tbody>`
-      + line('Compra €/m²', 'sale', (v) => nf(v)) + cmpYoy('num ano', 'sale')
-      + (P.rent?.length ? line('Renda €/m²', 'rent', (v) => nf(v, 1)) + cmpYoy('num ano', 'rent') : '')
+      + line($t('Buy €/m²'), 'sale', (v) => nf(v)) + cmpYoy('num ano', 'sale')
+      + (P.rent?.length ? line($t('Rent €/m²'), 'rent', (v) => nf(v, 1)) + cmpYoy('num ano', 'rent') : '')
       + `<tr><th>T2 ${T2} m²</th><td>${t2(a)}</td><td>${t2(b)}</td><td></td></tr>`
-      + (P.rent?.length ? `<tr><th>Rend. bruta</th><td>${yld(a)}</td><td>${yld(b)}</td><td></td></tr>` : '')
+      + (P.rent?.length ? $t`<tr><th>Gross yield</th><td>${yld(a)}</td><td>${yld(b)}</td><td></td></tr>` : '')
       + `</tbody></table>`
-      + (P.rent?.length && P.sale?.length ? `<p class="hab-warn">Compra até ${P.sale.at(-1).short} · renda até ${P.rent.at(-1).short} (últimos dados de rendas por freguesia do INE).</p>` : '')
-      + ((stat(a)?.own === false || stat(b)?.own === false) ? '<p class="hab-warn">Uma delas usa o valor do concelho (o INE não a publica).</p>' : '');
+      + (P.rent?.length && P.sale?.length ? $t`<p class="hab-warn">Buy up to ${P.sale.at(-1).short} · rent up to ${P.rent.at(-1).short} (INE's latest rent data per parish).</p>` : '')
+      + ((stat(a)?.own === false || stat(b)?.own === false) ? $t('<p class="hab-warn">One of them uses the municipality\'s value (INE doesn\'t publish it).</p>') : '');
   }
   const source = () => {
     const ps = P[metric]?.at(-1)?.short;
-    return metric === 'sale' ? `INE · Preços da Habitação ao nível local · medianas a 12 meses${ps ? ` até ${ps}` : ''}`
-      : `INE · Rendas da Habitação ao nível local · medianas a 12 meses${ps ? ` até ${ps}` : ''}`;
+    return metric === 'sale' ? $t`INE · Local housing prices · 12-month medians${ps ? $t` up to ${ps}` : ''}`
+      : $t`INE · Local housing rents · 12-month medians${ps ? $t` up to ${ps}` : ''}`;
   };
   const label = (f) => { const s = stat(f); return s?.own ? `<b>${metric === 'sale' ? nf(s.v) : nf(s.v, 1)} €</b><span>${esc(f.name)}</span>` : null; };
 
@@ -156,6 +157,6 @@ export function createHousing() {
     get ready() { return !!data; },
     get metric() { return metric; },
     onMetric(cb) { onMetric = cb; },
-    status: () => (data ? `${metric === 'sale' ? 'Compra' : 'Renda'} · ${P[metric]?.at(-1)?.short || 'INE'}` : ''),
+    status: () => (data ? `${metric === 'sale' ? $t('Buy') : $t('Rent')} · ${P[metric]?.at(-1)?.short || 'INE'}` : ''),
   };
 }

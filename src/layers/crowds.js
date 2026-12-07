@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import { createOverlay } from './overlay.js';
 import { ramp, rampCss } from './palette.js';
 import { geo } from './registry.js';
+import { $t } from '../i18n/index.js';
 
 export const CROWD_STOPS = ['#2f6f9f', '#3f9fb0', '#7cc8a0', '#e6e07a', '#f6b24c', '#ee6a3a', '#d42e4b', '#9c0f5c'];   // calm blue → hot magenta
 const HA = 0.156 * 0.156 * 100;                                  // hectares per cell (2.43)
@@ -83,7 +84,7 @@ export function createCrowds({ ground, camera, canvas, labels, card, hud, mobile
     for (const e of evList()) { const p = presence(e, ts); if (p > 0.02) out.push({ kind: 'event', e, add: e.n * p, label: `${e.t} · +${nf(rnd(e.n * p))}` }); }
     const w = window.__weather, live = (hud?.live?.() ?? true) && Math.abs((hud?.hour?.() ?? t.h) - (lisbonNow().getHours() + lisbonNow().getMinutes() / 60)) < 0.5;
     const mm = live ? +(w?.current?.precipitation ?? w?.current?.rain ?? 0) : 0;
-    if (mm >= 0.3) out.push({ kind: 'rain', k: Math.min(1, mm / 2), label: `chuva ${mm.toFixed(1)} mm/h · menos gente ao ar livre` });
+    if (mm >= 0.3) out.push({ kind: 'rain', k: Math.min(1, mm / 2), label: $t`rain ${mm.toFixed(1)} mm/h · fewer people outdoors` });
     return out;
   }
   function compute(t, out = people) {
@@ -143,15 +144,15 @@ export function createCrowds({ ground, camera, canvas, labels, card, hud, mobile
     const mx = Math.max(...day, 1), f = fid[i] ? meta.fr[fid[i] - 1] : null;
     const spark = `<svg class="cr-spark" viewBox="0 0 240 44" preserveAspectRatio="none"><path d="M0 44 ${day.map((v, h) => `L${(h / 23) * 240} ${44 - (v / mx) * 40}`).join(' ')} L240 44Z"/><line x1="${(t.h / 23) * 240}" x2="${(t.h / 23) * 240}" y1="0" y2="44"/></svg><div class="cr-ax"><span>0h</span><span>6h</span><span>12h</span><span>18h</span><span>24h</span></div>`;
     card.show({
-      title: `≈ ${nf(rnd(tot))} pessoas`, sub: `neste quarteirão de 156 m · ${nf(rnd(tot / HA))}/ha · ${t.type === 'util' ? 'dia útil' : t.type === 'sabado' ? 'sábado' : 'domingo/feriado'} ${String(Math.floor(t.h)).padStart(2, '0')}h${String(Math.round((t.h % 1) * 60)).padStart(2, '0')}`,
+      title: $t`≈ ${nf(rnd(tot))} people`, sub: $t`in this 156 m block · ${nf(rnd(tot / HA))}/ha · ${t.type === 'util' ? $t('weekday') : t.type === 'sabado' ? $t('Saturday') : 'domingo/feriado'} ${String(Math.floor(t.h)).padStart(2, '0')}h${String(Math.round((t.h % 1) * 60)).padStart(2, '0')}`,
       rows: [
         ...parts.filter((p) => p[1] / tot > 0.04).sort((a, b) => b[1] - a[1]).map((p) => [p[0], `${Math.round((p[1] / tot) * 100)} %`]),
-        f && frTot ? ['Freguesia agora', `${nf(rnd(frTot[fid[i]]))} · ${f.name}`] : null,
+        f && frTot ? [$t('Parish now'), `${nf(rnd(frTot[fid[i]]))} · ${f.name}`] : null,
         f?.pop ? ['', `${nf(f.pop)} residentes (Censos 2021)`] : null,
-        ...lastCorr.filter((c) => c.kind === 'rain' || Math.hypot(c.e.x - cellXY(Math.floor(i / meta.W), i % meta.W)[0], c.e.y - cellXY(Math.floor(i / meta.W), i % meta.W)[1]) < 3 * (40 + 2.5 * Math.sqrt(c.e.n))).map((c) => ['Ao vivo', c.label]),
+        ...lastCorr.filter((c) => c.kind === 'rain' || Math.hypot(c.e.x - cellXY(Math.floor(i / meta.W), i % meta.W)[0], c.e.y - cellXY(Math.floor(i / meta.W), i % meta.W)[1]) < 3 * (40 + 2.5 * Math.sqrt(c.e.n))).map((c) => [$t('Live'), c.label]),
       ].filter(Boolean),
       html: spark,
-      src: 'Estimativa ao vivo · modelo horário calibrado com contagens Vodafone/CML (2022, ±11 % por freguesia), corrigido por eventos e meteorologia de agora',
+      src: $t('Live estimate · hourly model calibrated with Vodafone/CML counts (2022, ±11 % per parish), corrected for events and the weather right now'),
       onClose: () => { sel = null; },
     });
   }
@@ -180,12 +181,12 @@ export function createCrowds({ ground, camera, canvas, labels, card, hud, mobile
   });
 
   const legend = document.createElement('div'); legend.className = 'wx-legend';
-  legend.innerHTML = `<div class="bar" style="background:${rampCss(CROWD_STOPS)}"></div><div class="ends"><span>5</span><span>70</span><span>1 000 pessoas/ha</span></div><small>estimativa por hora: censos, edifícios e locais, calibrada com telemóveis (CML/Vodafone)</small>`;
+  legend.innerHTML = $t`<div class="bar" style="background:${rampCss(CROWD_STOPS)}"></div><div class="ends"><span>5</span><span>70</span><span>1 000 people/ha</span></div><small>hourly estimate: census, buildings and venues, calibrated with phones (CML/Vodafone)</small>`;
   let lastTick = 0;
   return {
     legend,
     get on() { return on; },
-    status: () => { if (!on || !meta) return ''; const t = when(); return `ao vivo (estimado)${lastCorr.length ? ` · ${lastCorr.length} correção(ões)` : ''} · ${t.type === 'util' ? 'dia útil' : t.type === 'sabado' ? 'sábado' : 'domingo'} ${Math.floor(t.h)}h`; },
+    status: () => { if (!on || !meta) return ''; const t = when(); return $t`live (estimated)${lastCorr.length ? $t` · ${lastCorr.length} correction(s)` : ''} · ${t.type === 'util' ? $t('weekday') : t.type === 'sabado' ? $t('Saturday') : 'domingo'} ${Math.floor(t.h)}h`; },
     set(v) {
       on = v;
       if (v) load().then(() => { if (!on) return; painted = ''; paint(); ov.show(owner, { k: 0.72, mode: 1 }); labels.show(true); });
