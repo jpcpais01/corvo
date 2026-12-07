@@ -26,20 +26,26 @@ const emit = (id) => { for (const f of subs) try { f(id); } catch (e) { console.
 const persist = () => { try { localStorage.setItem(KEY, JSON.stringify([...layers.values()].filter((l) => l.on).map((l) => l.id))); } catch { /* private mode */ } };
 
 // CORVO groups the layers by what an analyst is doing, not by data source: sensors (what is moving now), intel (what the
-// sensors mean: anomalies, interference, crowds, reach, sight lines), environment, and the base map. Civic layers
-// (housing prices, floods, solar) are not part of CORVO and stay out of the dock, the palette and the analyst.
-export const GROUPS = { sensores: 'Sensores', intel: 'Intel', ambiente: 'Ambiente', mapa: 'Mapa' };
+// engines conclude: anomalies, deception, jamming, intent, crowds), analysis tools (sight lines, reach, replay), environment
+// and the base map. Civic layers (housing prices, floods, solar) are not part of CORVO and stay out of the dock, the
+// palette and the analyst.
+export const GROUPS = { sensores: 'Sensores', intel: 'Intel', analise: 'Análise', ambiente: 'Ambiente', mapa: 'Mapa' };
 const FROM = { live: 'sensores', weather: 'ambiente', city: 'mapa', analysis: 'intel' };
 const CORVO = {
+  // sensors: what is moving now
   traffic: { group: 'sensores', rank: 1 }, transit: { group: 'sensores', rank: 2, on: true }, planes: { group: 'sensores', rank: 3, label: 'Aeronaves' },
-  cams: { group: 'sensores', rank: 4 }, sismos: { group: 'sensores', rank: 5 }, stops: { group: 'mapa', rank: 4, on: false },
-  padroes: { group: 'intel', rank: 1, label: 'Padrões de vida' }, gnss: { group: 'intel', rank: 2 }, pessoas: { group: 'intel', rank: 3, label: 'Multidões' },
-  events: { group: 'intel', rank: 4, on: false }, infra: { group: 'intel', rank: 5 }, 'linha-vista': { group: 'intel', rank: 6 },
-  alcance: { group: 'intel', rank: 7 }, emergencia: { group: 'intel', rank: 8 }, mudanca: { group: 'intel', rank: 9 }, cenario: { group: 'intel', rank: 10 },
-  medir: { group: 'intel', rank: 11 },
+  cams: { group: 'sensores', rank: 4 }, sismos: { group: 'sensores', rank: 5 },
+  // intel: judgements the engines draw from the sensors
+  padroes: { group: 'intel', rank: 1, label: 'Padrões' }, engano: { group: 'intel', rank: 2 }, gnss: { group: 'intel', rank: 3, label: 'Jamming GPS' },
+  intencao: { group: 'intel', rank: 4 }, horizonte: { group: 'intel', rank: 5 }, atividade: { group: 'intel', rank: 6, label: 'Atividade' },
+  pessoas: { group: 'intel', rank: 7, label: 'Multidões' }, orbitas: { group: 'intel', rank: 8 }, apagoes: { group: 'intel', rank: 9, label: 'Apagões' },
+  events: { group: 'intel', rank: 10, on: false },
+  // analysis: tools the analyst points at a place or a time
+  'linha-vista': { group: 'analise', rank: 1 }, alcance: { group: 'analise', rank: 2 }, replay: { group: 'analise', rank: 3 }, infra: { group: 'analise', rank: 4 },
+  emergencia: { group: 'analise', rank: 5 }, mudanca: { group: 'analise', rank: 6 }, cenario: { group: 'analise', rank: 7, label: 'Simular sismo' }, medir: { group: 'analise', rank: 8 },
   temperatura: { group: 'ambiente', rank: 1 }, vento: { group: 'ambiente', rank: 2 }, chuva: { group: 'ambiente', rank: 3 }, ar: { group: 'ambiente', rank: 4 },
   humidade: { group: 'ambiente', rank: 5 }, calor: { group: 'ambiente', rank: 6 }, vegetacao: { group: 'ambiente', rank: 7 }, ndvi: { group: 'ambiente', rank: 8 },
-  nomes: { group: 'mapa', rank: 1 }, freguesias: { group: 'mapa', rank: 2 }, densidade: { group: 'mapa', rank: 3 }, rapido: { group: 'mapa', rank: 9 },
+  nomes: { group: 'mapa', rank: 1 }, freguesias: { group: 'mapa', rank: 2 }, densidade: { group: 'mapa', rank: 3 }, stops: { group: 'mapa', rank: 4, on: false }, rapido: { group: 'mapa', rank: 9 },
   habitacao: { hide: true }, cheias: { hide: true }, sol: { hide: true }, solar: { hide: true },
 };
 

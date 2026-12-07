@@ -86,8 +86,16 @@ html .m-corvo { width: 100%; height: 100%; } html .m-corvo .rv-b { fill: var(--a
 html .alf-bird .m-corvo { filter: drop-shadow(0 0 6px rgba(127, 231, 255, 0.45)); }
 html .alf-panel { font-size: 13px; }
 html .alf-name small { font: 500 10px/1.2 var(--mono); letter-spacing: 0.14em; color: var(--muted); text-transform: uppercase; }
-html .alf-m.assistant, html .alf-m.bot { background: rgba(127, 231, 255, 0.04) !important; border: 1px solid rgba(127, 231, 255, 0.08) !important; border-radius: 4px !important; color: var(--ink) !important; }
-html .alf-m.user { background: var(--acc-dim) !important; color: #eaf6fa !important; border-radius: 4px !important; }
+html .alf-panel, html body.night .alf-panel { background: var(--glass-2) !important; border-color: var(--line-2) !important; border-radius: var(--r) !important; box-shadow: 0 24px 70px rgba(0, 0, 0, 0.65) !important; }
+html .alf-head { padding-top: 12px; } html .alf-head::before { display: none; }
+html .alf-bird.perched { opacity: 0; pointer-events: none; }
+html .alf-name b { color: var(--hi); font: 600 12px/1.1 var(--mono); letter-spacing: 0.32em; }
+html .alf-m.a, html body.night .alf-m.a { background: rgba(127, 231, 255, 0.04); border: 1px solid rgba(127, 231, 255, 0.1); border-radius: 2px 6px 6px 6px; color: var(--ink); }
+html .alf-m.u, html body.night .alf-m.u { background: var(--acc-dim); border: 1px solid var(--line-2); color: var(--hi); border-radius: 6px 6px 2px 6px; }
+html .alf-m a { color: var(--acc); } html .alf-m code { background: rgba(127, 231, 255, 0.08); font-family: var(--mono); }
+html .alf-rail::before { background: radial-gradient(circle, rgba(127, 231, 255, 0.4) 0.7px, transparent 1px) 0 0 / 1px 5px repeat-y; }
+html .alf-rail i { background: var(--acc); box-shadow: none; }
+html .alf-retry { background: var(--acc); color: #05070A; border-radius: 3px; font-family: var(--mono); font-size: 11px; letter-spacing: 0.08em; }
 html .alf-form { border-top: 1px solid var(--line) !important; background: transparent !important; }
 html .alf-form textarea { color: #eaf6fa !important; font-family: var(--sans); background: rgba(127, 231, 255, 0.04) !important; border: 1px solid var(--line) !important; border-radius: 4px !important; }
 html .alf-send { background: var(--acc) !important; color: #05070A !important; border-radius: 4px !important; }
@@ -141,6 +149,7 @@ html .hud-picks select { color: var(--ink); border-radius: 3px; font-family: var
 .cv-ops .cv-clock small { font-size: 8.5px; color: var(--faint); letter-spacing: 0.16em; }
 .cv-ops .cv-segs { display: flex; }
 .cv-ops .seg { gap: 7px; padding: 0 12px; } .cv-ops .seg span { text-transform: uppercase; }
+.cv-ops .seg.dp { padding: 0 9px; } .cv-ops .seg.dp span { display: none; } .cv-ops .seg.dp::before { content: attr(data-s); font-size: 9px; color: var(--faint); } .cv-ops .seg.dp b { order: 2; }
 .cv-ops .seg + .seg { border-left: 1px solid rgba(127, 231, 255, 0.07); }
 .cv-ops .seg b { color: var(--faint); font-weight: 600; font-size: 11.5px; letter-spacing: 0; font-variant-numeric: tabular-nums; min-width: 1ch; text-align: right; }
 .cv-ops .seg.s0 b { color: var(--ink); } .cv-ops .seg.s1 b { color: var(--amb); } .cv-ops .seg.s2 b { color: var(--red); }
@@ -268,6 +277,7 @@ html .alf-nest { border-radius: 50% !important; }
   .cv-ops { left: max(10px, env(safe-area-inset-left)); right: calc(max(10px, env(safe-area-inset-right)) + 58px); transform: none; top: calc(max(10px, env(safe-area-inset-top)) + 50px); height: 34px; }
   .cv-ops .cv-state { min-width: 0; padding: 0 10px; flex: none; } .cv-ops .cv-segs { flex: 1; } .cv-ops .seg { flex: 1; justify-content: center; padding: 0 4px; }
   .cv-ops .seg::before { font-size: 8px; letter-spacing: 0.08em; }
+  .cv-ops .seg.dp.s-1, .cv-ops .seg.dp.s0 { display: none; }
   .cv-alerts { top: calc(max(10px, env(safe-area-inset-top)) + 90px); max-height: calc(100vh - 220px); }
   .cv-alerts .al { grid-template-columns: 3px 70px 1fr 10px; gap: 0 9px; }
   .cv-alerts footer span + span { display: none; }
@@ -277,3 +287,5 @@ html .alf-nest { border-radius: 50% !important; }
   .cv-pal { padding-top: max(16px, env(safe-area-inset-top)); } .cv-pal footer { display: none; } .cv-pal .res { max-height: 60vh; }
   html .sun { height: 40px; }
 }
+/* hidden means hidden, whatever display a panel's own rule sets */
+[hidden] { display: none !important; }

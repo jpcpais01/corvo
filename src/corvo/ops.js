@@ -110,7 +110,7 @@ export function initOps({ marks, alf }) {
       return `<button type="button" class="seg s${watch.length ? hi : -1}" data-k="${k}" data-s="${SHORT[k]}" title="${arr.length} no total, ${watch.length} em vigia ou alerta"><b>${watch.length}</b><span>${label}</span></button>`;
     }).join('') + Object.entries(DEEP).filter(([k]) => n(k).length).map(([k, [label, sh]]) => {
       const arr = n(k), watch = arr.filter((a) => a.sev >= 1), hi = Math.max(-1, ...arr.map((a) => a.sev));
-      return `<button type="button" class="seg s${watch.length ? hi : -1}" data-k="${k}" data-s="${sh}" title="${arr.length} no total, ${watch.length} em vigia ou alerta"><b>${arr.length}</b><span>${label}</span></button>`;
+      return `<button type="button" class="seg dp s${watch.length ? hi : -1}" data-k="${k}" data-s="${sh}" title="${label}: ${arr.length} no total, ${watch.length} em vigia ou alerta"><b>${arr.length}</b><span>${label}</span></button>`;
     }).join('');
     if (hit) strike(top);
     if (!list.hidden) paintList();
