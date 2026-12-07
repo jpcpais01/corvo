@@ -95,7 +95,7 @@ void main() {
   gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);
 }`;
   const frag = /* glsl */ `
-uniform sampler2D uTrans, uMap, uNrm, uLit, uCld;
+uniform sampler2D uTrans, uMap, uNrm, uLit, uCld; uniform vec4 uMapBox;
 uniform vec4 uNrmBox, uLitBox, uCldBox;
 uniform vec3 uSun, uCamP, uAxis, uMatchL, uMatchW, uMatchBL, uMatchBW, uMatchC; uniform vec2 uMatchR; uniform float uSunI, uExposure, uGrade, uCloudK, uLightK, uCap, uTac, uCoastK, uMatchK, uProbe;
 varying vec3 vP, vIns, vT; varying vec2 vUv;
@@ -111,8 +111,9 @@ void main() {
   n = normalize(mix(n, up, sea));
   // the ground's colour: graded like the city's far ground near Lisbon (contrast 0.6 about the local mean, warmer), plain
   // satellite colour from orbit
-  vec3 tex = texture2D(uMap, vUv).rgb;
-  if (uGrade > 0.) { vec3 mn = textureLod(uMap, vUv, 4.5).rgb; tex = mix(tex, max(mn + (tex - mn) * .6, 0.) * vec3(.9, .93, .78), uGrade); }
+  vec2 mUv = uMapBox.xy + vUv * uMapBox.zw;   // (the tile's own picture, or a sub-rectangle of its parent's when its own can't be had)
+  vec3 tex = texture2D(uMap, mUv).rgb;
+  if (uGrade > 0.) { vec3 mn = textureLod(uMap, mUv, 4.5).rgb; tex = mix(tex, max(mn + (tex - mn) * .6, 0.) * vec3(.9, .93, .78), uGrade); }
   vec3 alb = lin(tex);
   vec3 d = normalize(p - uCamP);
   // sunlight here, the sky's light, the planet's shadow
@@ -136,7 +137,7 @@ void main() {
   vec4 c4 = texture2D(uCld, uCldBox.xy + vUv * uCldBox.zw);
   vec3 cc = c4.rgb;
   float lo = min(cc.r, min(cc.g, cc.b)), hi = max(cc.r, max(cc.g, cc.b)), Lo = dot(cc, vec3(.3, .55, .15));
-  vec3 base = textureLod(uMap, vUv, 3.).rgb; float Lb = dot(base, vec3(.3, .55, .15));
+  vec3 base = textureLod(uMap, mUv, 3.).rgb; float Lb = dot(base, vec3(.3, .55, .15));
   float seen = smoothstep(.008, .02, lo);   // (the day pass has data here)
   float ca = clamp((Lo - Lb - .06) / max(.82 - Lb, .12), 0., 1.) * (1. - smoothstep(.07, .2, hi - lo)) * (1. - smoothstep(.45, .7, Lb)) * seen;
   ca = max(smoothstep(0., 1., ca), (1. - seen) * smoothstep(.55, .95, c4.a) * .8);
@@ -202,9 +203,9 @@ void main() {
   gl_FragColor = vec4(c, 1.);
 }`;
   const ATM_PX = /[?&]gatm=px\b/.test(location.search);   // (?gatm=px: the air per pixel, for A/B checks)
-  const mat = (map, nrm, nBox, lit, lBox, cld, cBox, tileP, cap = 0) => new THREE.ShaderMaterial({
+  const mat = (map, nrm, nBox, lit, lBox, cld, cBox, tileP, cap = 0, mBox = new THREE.Vector4(0, 0, 1, 1)) => new THREE.ShaderMaterial({
     vertexShader: vert, fragmentShader: frag, defines: ATM_PX ? { ATM_PX: 1 } : {},
-    uniforms: { ...shared, uMap: { value: map }, uNrm: { value: nrm }, uNrmBox: { value: nBox }, uLit: { value: lit }, uLitBox: { value: lBox }, uCld: { value: cld }, uCldBox: { value: cBox }, uTileP: { value: tileP }, uCap: { value: cap } },
+    uniforms: { ...shared, uMap: { value: map }, uMapBox: { value: mBox }, uNrm: { value: nrm }, uNrmBox: { value: nBox }, uLit: { value: lit }, uLitBox: { value: lBox }, uCld: { value: cld }, uCldBox: { value: cBox }, uTileP: { value: tileP }, uCap: { value: cap } },
   });
 
   // ─── image layers (shared between tiles: a coarse layer's tile serves all its descendants) ───
@@ -312,7 +313,10 @@ void main() {
   }
   async function build(t) {
     const { z, x, y } = t;
-    const L = { img: { p: texOf('img', z, x, y) }, dem: layerFor('dem', ZMAX_DEM, z, x, y), lit: layerFor('lit', ZMAX_LIT, z, x, y), cld: layerFor('cld', ZMAX_CLD, z, x, y) };
+    // (a picture that won't come (EOX refused or timed out twice) is stood in for by the parent's, so the tile still
+    // becomes ready: one tile's failure must not hold a whole area at a coarser level, which is what got stuck blurry)
+    const own = texOf('img', z, x, y), up = z > Z0 && t.fails >= 2 ? layerFor('img', z - 1, z, x, y) : null;
+    const L = { img: { p: up ? own.catch(() => up.p) : own, box: null }, dem: layerFor('dem', ZMAX_DEM, z, x, y), lit: layerFor('lit', ZMAX_LIT, z, x, y), cld: layerFor('cld', ZMAX_CLD, z, x, y) };
     const [img, dem, lit, cld] = await Promise.all([L.img.p, L.dem.p, L.lit.p.catch(() => null), L.cld.p.catch(() => null)]);
     if (t.dead) return;
     // vertices: a grid in mercator, heights off the DEM (the sea flat at 0), skirts down the edges
@@ -339,7 +343,8 @@ void main() {
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setIndex(idx);
     const tileP = t.c.clone().sub(frame.center).multiplyScalar(0.001);
     for (const l of [img, dem, lit, cld]) if (l) l.users++;
-    const m = mat(img.tex, dem.tex, L.dem.box, lit?.tex || black, L.lit.box, cld?.tex || none, L.cld.box, tileP);
+    const mBox = up && img.k !== `img/${z}/${x}/${y}` ? up.box : undefined;
+    const m = mat(img.tex, dem.tex, L.dem.box, lit?.tex || black, L.lit.box, cld?.tex || none, L.cld.box, tileP, 0, mBox);
     const mesh = new THREE.Mesh(g, m);
     mesh.position.copy(t.c); mesh.updateMatrix(); mesh.matrixAutoUpdate = false; mesh.frustumCulled = false; mesh.visible = false;
     mesh.name = `gt_${t.k}`;
@@ -365,11 +370,12 @@ void main() {
   const queue = []; let inflight = 0, frameN = 0;
   // K: a tile splits once its texels exceed K screen pixels (João Dec 7: sharper from high up too: 1.15 → 0.7 on desktop,
   // about one zoom level more at every height; CAP grows to match)
-  const MAXQ = mobile ? 8 : 24, K = mobile ? 1.2 : 0.7, CAP = mobile ? 340 : 960;
+  const MAXQ = mobile ? 8 : 16, K = mobile ? 1.2 : 0.7, CAP = mobile ? 340 : 960;
   const frustum = new THREE.Frustum(), _m = new THREE.Matrix4(), _s = new THREE.Sphere();
-  let keepNow = false, nowT = 0;   // (keep: a preload's tiles are loaded and kept for 30 s even while no frame shows them)
+  let keepNow = false, applyNow = true, nowT = 0;   // (keep: a preload's tiles are loaded and kept for 30 s even while no frame shows them)
   const request = (t, pri) => { if (keepNow) pri += 1e9;   // (a preload's tiles wait behind everything the screen needs)
-    if (!t.built && !t.loading && t.fails < 3) { if (!t.queued) { t.queued = true; t.pri = pri; queue.push(t); } else t.pri = Math.min(t.pri, pri); } };   // (the most urgent need wins)
+    if (!t.built && !t.loading && !(t.retryAt > nowT)) {   // (a failed tile is asked again after 2, 4, 8… s, never given up on)
+      if (!t.queued) { t.queued = true; t.pri = pri; queue.push(t); } else t.pri = Math.min(t.pri, pri); } };   // (the most urgent need wins)
   const show = [];
   let cam = null, camR = 0, camD = new THREE.Vector3(), focal = 1000;
   function visible(t) {
@@ -391,10 +397,12 @@ void main() {
     t.used = frameN; if (keepNow) t.keep = nowT + 30000;
     if (!visible(t)) return true;
     const d = Math.max(1, cam.position.distanceTo(t.c) - t.rad * 0.7), px = (t.size / 256) * focal / d;
-    t.split = t.z < ZMAX_IMG && px > (t.split ? K * 0.7 : K);
+    const split = t.z < ZMAX_IMG && px > (t.split ? K * 0.7 : K);
+    if (!keepNow && applyNow) t.split = split;   // (the hysteresis remembers the screen's view only: a preload's camera must not reset it)
+    t.splitNow = split;
     if (t.ready) rz = t.z;
-    if (t.split && !t.ready && rz >= 0 && t.z - rz >= LOOK) { request(t, d * 1e-3); return false; }
-    if (t.split) {
+    if (t.splitNow && !t.ready && rz >= 0 && t.z - rz >= LOOK) { request(t, d * 1e-3); return false; }
+    if (t.splitNow) {
       const sub = []; let ok = true;
       for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) ok = visit(tileOf(t.z + 1, t.x * 2 + i, t.y * 2 + j), sub, rz) && ok;
       if (ok) { for (const c of sub) out.push(c); return true; }
@@ -413,7 +421,7 @@ void main() {
       const t = queue.shift(); t.queued = false;
       if (t.built || t.loading || (frameN - t.used > 3 && t.z > Z0 && !(t.keep >= nowT))) continue;
       t.loading = true; inflight++;
-      build(t).catch((e) => { t.fails++; if (t.fails >= 3) console.warn('globe tile', t.k, e.message); }).finally(() => { t.loading = false; inflight--; pump(); });
+      build(t).catch((e) => { t.fails++; t.retryAt = performance.now() + Math.min(30000, 1000 * 2 ** t.fails); if (t.fails === 4) console.warn('globe tile', t.k, e.message); }).finally(() => { t.loading = false; inflight--; pump(); });
     }
   }
   function release(l) { if (l && --l.users <= 0) { l.tex.image?.close?.(); l.tex.dispose(); cache.delete(l.k); if (l.k.startsWith('dem/')) heights.delete(l.k.slice(4)); } }
@@ -433,7 +441,7 @@ void main() {
   // pull the tiles a view needs (also used to preload the hand-over view before the city leaves the screen)
   let lastKey = '';
   function update(camera, f, apply = true, keep = false) {
-    frameN++; cam = camera; focal = f; keepNow = keep; nowT = performance.now();
+    frameN++; cam = camera; focal = f; keepNow = keep; applyNow = apply; nowT = performance.now();
     camera.updateMatrixWorld();
     _m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); frustum.setFromProjectionMatrix(_m);
     camR = camera.position.distanceTo(frame.center); camD.copy(camera.position).sub(frame.center).normalize();
