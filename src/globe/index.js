@@ -156,17 +156,25 @@ export function initGlobe({ renderer, camera, controls, canvas, origin, sunDir, 
       out.h = a.h * (1 - sstep(0, 0.3, q));
     } else {
       // in / glide: the point glides (mostly early), the range follows an arc in log space over the distance travelled
-      slerpLL(a, b, f.kind === 'in' ? sstep(0, 0.72, u) : s, out);
+      slerpLL(a, b, f.kind === 'in' ? sstep(0, 0.45, u) : s, out);   // (in: aim at the city first, done while still high)
       // (a far trip lifts the camera so the glide reads as a flight over the globe, not a slide across it)
       const la = LOG(a.range), lb = LOG(b.range), bump = Math.max(0, LOG(Math.max(1, f.arc) * 1.25) - Math.max(la, lb));
       const k = f.kind === 'in' ? sstep(0, 1, Math.pow(u, 0.85)) : s;
       out.range = Math.exp(la + (lb - la) * k + bump * 4 * k * (1 - k));
-      // (in: the view turns to the landing view's own tilt and heading before the city's frame shows (~u 0.6), so the last
-      // part is a straight dolly down its line of sight: the frame is seen as it was taken, never stretched from above)
-      const tw = f.kind === 'in' ? sstep(0.32, 0.68, u) : s;
-      out.tilt = a.tilt + (b.tilt - a.tilt) * tw;
-      out.head = a.head + wrap(b.head - a.head) * (f.kind === 'in' ? sstep(0.25, 0.62, u) : s);
-      out.h = (a.h || 0) + ((b.h || 0) - (a.h || 0)) * sstep(0.6, 1, u);
+      if (f.kind === 'in') {
+        // tilt, heading and height follow the descent itself (by log range, from ~300× the landing range to 6×), not the
+        // clock: the view leans into the landing angle evenly as it zooms, with no late swing round the city, and is on the
+        // landing view's own line of sight before the city's frame shows (from ~12×), so that frame is never seen stretched
+        const w = sstep(LOG(b.range * 300), LOG(b.range * 6), LOG(out.range));
+        out.tilt = a.tilt + (b.tilt - a.tilt) * w;
+        out.head = a.head + wrap(b.head - a.head) * w;
+        out.h = (a.h || 0) + ((b.h || 0) - (a.h || 0)) * w;
+        if (u >= 1) { out.tilt = b.tilt; out.head = b.head; out.h = b.h || 0; }
+      } else {
+        out.tilt = a.tilt + (b.tilt - a.tilt) * s;
+        out.head = a.head + wrap(b.head - a.head) * s;
+        out.h = (a.h || 0) + ((b.h || 0) - (a.h || 0)) * s;
+      }
     }
     return out;
   }
