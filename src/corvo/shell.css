@@ -312,6 +312,9 @@ html .cx-time .co-ll { gap: 10px; font: 500 11px/1 var(--mono); color: var(--ink
 html .cx-time .co-sub { font: 500 10px/1 var(--mono); color: var(--muted); gap: 6px; } html .cx-time .co-alt { color: var(--muted); }
 html .cx-time .co-ok { color: var(--hi); font: 600 10px/1 var(--mono); letter-spacing: 0.16em; text-transform: uppercase; }
 html .cx-time .co-sheet { bottom: calc(100% + 6px); right: 0; }
+/* docked in the time bar the readout never needs to step aside (src/ui/yield.js counted the bar itself as a panel and hid the
+   sources sheet: the ⓘ did nothing) */
+html .cx-time .coords.yield .co-sheet:not([hidden]) { display: block; }
 html .co-sheet h3 { font: 600 12px/1 var(--serif); letter-spacing: 0.22em; text-transform: uppercase; color: var(--hi); margin-bottom: 12px; }
 html .co-sheet em { color: var(--hi); font-family: var(--mono); font-style: normal; }
 .cx-north { width: 40px; height: 100%; border-left: 1px solid var(--line-2); }

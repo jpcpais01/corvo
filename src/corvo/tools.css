@@ -366,3 +366,12 @@ html body .live-card .exit svg { width: 13px; height: 13px; stroke: currentColor
 }
 html.cx-dragging, html.cx-dragging * { user-select: none !important; -webkit-user-select: none !important; }
 html.cx-dragging [data-cx-geo] { transition: none !important; }
+
+/* ═════════ data sources sheet (ⓘ in the time bar) ═════════ */
+html body .co-sheet { padding: 18px 20px 16px !important; width: 380px; }
+html body .co-sheet h3 { font: 600 12px/1 var(--serif) !important; letter-spacing: 0.24em !important; text-transform: uppercase; color: var(--hi) !important; margin: 0 0 16px !important; }
+html body .co-sheet ul { gap: 11px !important; }
+html body .co-sheet li { font-size: 12px !important; color: var(--ink) !important; }
+html body .co-sheet small { font: 500 9px/1.5 var(--mono) !important; letter-spacing: 0.18em !important; color: var(--faint) !important; }
+html body .co-sheet em { font: 500 10px/1.5 var(--mono) !important; font-style: normal !important; letter-spacing: 0.06em !important; color: var(--hi) !important; }
+html .cx-time .co-i[aria-expanded='true'] { background: var(--hi) !important; color: var(--bg) !important; }
