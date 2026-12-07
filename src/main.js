@@ -39,6 +39,7 @@ import { view } from './corvo/view.js';
 import { settle, reveal } from './corvo/boot.js';
 import { initDeep } from './intel/deep/index.js';
 import { deriveVaryings } from './perf/derive.js';
+import { tacticalSkip } from './perf/tactskip.js';
 import { createFaceTable, FACETAB } from './perf/facetab.js';
 import { createVisBuf, VISBUF } from './perf/visbuf.js';
 import { createMeshlets } from './perf/meshlets.js';
@@ -69,6 +70,7 @@ const camera = new THREE.PerspectiveCamera(32, innerWidth / innerHeight, 4, 1500
 // Sky, sun, ambient light and haze all come from one physical atmosphere (src/sky.js), re-solved when the clock moves.
 const Q = new URLSearchParams(location.search);
 const sky = createSky(renderer, scene, { mobile: isMobile });
+tacticalSkip();   // tactical view: no light loop where the plate would multiply it by zero (src/perf/tactskip.js; ?tactskip=0: off)
 const DERIVE = deriveVaryings();   // lit shaders rebuild shadow/view/haze coordinates per pixel from the world position (src/perf/derive.js; ?derive=0: off)
 if (Q.has('clouds')) sky.clouds = +Q.get('clouds');
 renderer.toneMapping = THREE.CustomToneMapping;   // the grade in src/sky.js
