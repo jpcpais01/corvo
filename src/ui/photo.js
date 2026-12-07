@@ -55,7 +55,8 @@ export function initPhoto({ renderer, camera, canvas, controls, mobile, hooks })
   for (const ev of ['pointerdown', 'pointermove', 'wheel', 'keydown']) addEventListener(ev, wake, { passive: true });
 
   function enter() {
-    if (on) return; on = true; loadPlaces();   // (small: names and outlines, ready by the time a shot is taken)
+    if (on || window.__globe?.owns()) return;   // (a city tool: on the globe the city isn't drawn, so a shot would wait forever)
+    on = true; loadPlaces();   // (small: names and outlines, ready by the time a shot is taken)
     document.body.classList.add('photo'); ui.hidden = false; paintSizes();
     ui.classList.remove('hinted'); void ui.offsetWidth; ui.classList.add('hinted');
     btn.setActive(true); wake(); hooks.invalidate();

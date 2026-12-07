@@ -102,6 +102,7 @@ export function initGlobe({ renderer, camera, controls, canvas, origin, sunDir, 
   let prep = null;
   function toGlobe() {
     if (mode !== 'city' || prep) return;
+    if (document.body.classList.contains('photo')) dispatchEvent(new Event('photo'));   // (photo mode is the city's: it steps out)
     const from = cityPose(); saved = from;
     const to = { lat: from.lat, lon: from.lon, h: 0, range: fitRange(), head: 0, tilt: 0 };
     prep = { t0: performance.now(), f: { kind: 'out', from, to, u: 0, dur: 3.6, snap: 1, rs: from.range }, i: 0, ok: new Set() };
