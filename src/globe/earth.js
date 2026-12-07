@@ -65,6 +65,7 @@ export function createEarth({ frame, mobile, invalidate, sun }) {
   const group = new THREE.Group(); group.name = 'globe-earth';
   const trans = transmittanceLUT();
   const black = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); black.needsUpdate = true;
+  const none = new THREE.DataTexture(new Uint8Array([0, 0, 0, 0]), 1, 1); none.needsUpdate = true;   // (no clouds: neither pass)
   const flat = new THREE.DataTexture(new Uint8Array([128, 128, 255, 255]), 1, 1); flat.needsUpdate = true;   // up, land
   const ice = new THREE.DataTexture(new Uint8Array([214, 222, 228, 255]), 1, 1); ice.colorSpace = THREE.SRGBColorSpace; ice.needsUpdate = true;
   const shared = {
@@ -338,7 +339,7 @@ void main() {
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setIndex(idx);
     const tileP = t.c.clone().sub(frame.center).multiplyScalar(0.001);
     for (const l of [img, dem, lit, cld]) if (l) l.users++;
-    const m = mat(img.tex, dem.tex, L.dem.box, lit?.tex || black, L.lit.box, cld?.tex || black, L.cld.box, tileP);
+    const m = mat(img.tex, dem.tex, L.dem.box, lit?.tex || black, L.lit.box, cld?.tex || none, L.cld.box, tileP);
     const mesh = new THREE.Mesh(g, m);
     mesh.position.copy(t.c); mesh.updateMatrix(); mesh.matrixAutoUpdate = false; mesh.frustumCulled = false; mesh.visible = false;
     mesh.name = `gt_${t.k}`;
@@ -355,7 +356,7 @@ void main() {
     for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) { const a = j * (cols + 1) + i, b = a + 1, c = a + cols + 1, d = c + 1; if (s > 0) idx.push(a, b, c, b, d, c); else idx.push(a, c, b, b, c, d); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
     const tileP = frame.center.clone().multiplyScalar(-0.001);   // (positions are absolute: the "tile centre" is the scene origin)
-    const cap = new THREE.Mesh(g, mat(ice, flat, new THREE.Vector4(0, 0, 1, 1), black, new THREE.Vector4(0, 0, 1, 1), black, new THREE.Vector4(0, 0, 1, 1), tileP, 1));
+    const cap = new THREE.Mesh(g, mat(ice, flat, new THREE.Vector4(0, 0, 1, 1), black, new THREE.Vector4(0, 0, 1, 1), none, new THREE.Vector4(0, 0, 1, 1), tileP, 1));
     cap.frustumCulled = false; cap.name = s > 0 ? 'gt_arctic' : 'gt_antarctic'; group.add(cap);
   }
   const roots = []; for (let y = 0; y < 2 ** Z0; y++) for (let x = 0; x < 2 ** Z0; x++) roots.push([x, y]);
