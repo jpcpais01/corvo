@@ -152,12 +152,35 @@ void main() {
 #else
   col = col * vT + vIns; lights *= vT;
 #endif
-  vec3 c0 = aTone(col * uExposure), c = aTone((col + lights) * uExposure);
-  if (uTac > .5) c = cvTac(c0) + (c - c0);
-  // instruments, drawn on the ground itself: the coast as a hairline (the land mask's edge) and the graticule every 15°
+  vec3 c = aTone((col + lights) * uExposure);
   float land = nm.a, fl = fwidth(land);
   float coast = (1. - smoothstep(.0, 1.2, abs(land - .5) / max(fl, 1e-4))) * step(.02, fl) * (1. - uCap);
-  c = mix(c, vec3(.957, .957, .922), coast * uCoastK);
+  if (uTac > .5) {
+    // TÁTICA: the Earth as the city's tactical plate (src/sky.js corvoPlate) continued to the whole planet: an ink chart under
+    // a fixed drafting light from the north-west (the same at noon and at night), relief as hillshade, the sea as a nautical
+    // chart (deeper is darker, isobaths every 1000 m and at the 200 m shelf), the shoreline as one line, clouds a faint veil.
+    // The day/night line stays as information from orbit only; near the city the plate is time-free, like the city.
+    vec3 Ld = normalize(east * -.46 + north * .49 + up * .74);
+    vec3 nl = normalize(east * nt.x + north * nt.y + up * max(nt.z, .05));
+    float lam = max(dot(nl, Ld), 0.), aL = dot(lin(tex), vec3(.2126, .7152, .0722)), green = smoothstep(.01, .06, tex.g - max(tex.r, tex.b) + .02);
+    vec3 pl = mix(vec3(.0040, .0056, .0080), vec3(.0116, .0168, .0225), smoothstep(.02, .3, aL));   // #0D1115 → #1C232A by the ground's value
+    pl = mix(pl, vec3(.0065, .0137, .0091), green * .8);                                             // vegetation recedes (#132019)
+    pl *= .62 + .62 * lam;
+    float dep = nm.r * nm.r * 8000., fwD = fwidth(dep) + 1e-3;
+    vec3 sea0 = mix(vec3(.0052, .0123, .0185), vec3(.0018, .0037, .0049), smoothstep(0., 4500., dep));   // #0F1D26 → #060B0F
+    float iso = (1. - smoothstep(.5 * fwD, 1.4 * fwD, abs(fract(dep / 1000. + .5) - .5) * 1000.)) * step(400., dep)
+              + (1. - smoothstep(.5 * fwD, 1.4 * fwD, abs(dep - 200.))) * .8;
+    sea0 = mix(sea0, vec3(.042, .082, .115), clamp(iso, 0., 1.) * .5 * (1. - smoothstep(60., 400., fwD)));
+    pl = mix(pl, sea0, sea * (1. - uCap));
+    pl = mix(pl, vec3(.62, .70, .75) * .35, uCap);   // the ice caps: pale
+    pl = mix(pl, vec3(.62, .71, .76), ca * .22);       // clouds: a faint ice veil
+    float far = (1. - exp(-length(p - uCamP) / 16.)) * .85 * (1. - smoothstep(30., 250., length(uCamP) - RG));
+    pl = mix(pl, vec3(.0052, .0091, .0130), far);       // close to the city the far ground sinks into the horizon's ink (#101820)
+    float nk = night * smoothstep(250., 2500., length(uCamP) - RG);
+    pl *= 1. - .45 * nk;
+    c = pow(max(pl, 0.), vec3(1. / 2.2)) + (aTone(lights * uExposure)) * .9;
+    c = mix(c, vec3(.616, .698, .749), coast * uCoastK);   // shoreline #9DB2BF
+  } else c = mix(c, vec3(.957, .957, .922), coast * uCoastK);
   gl_FragColor = vec4(c, 1.);
 }`;
   const ATM_PX = /[?&]gatm=px\b/.test(location.search);   // (?gatm=px: the air per pixel, for A/B checks)
@@ -211,6 +234,7 @@ void main() {
       const gx = land ? ((b - a) / (2 * px)) * ex : 0, gy = land ? ((c - e) / (2 * px)) * ex : 0;   // (north is up the image)
       const L = Math.hypot(gx, gy, 1);
       out[k * 4] = Math.round((-gx / L * 0.5 + 0.5) * 255); out[k * 4 + 1] = Math.round((-gy / L * 0.5 + 0.5) * 255); out[k * 4 + 2] = Math.round((1 / L * 0.5 + 0.5) * 255);
+      if (!land) out[k * 4] = Math.round(Math.min(1, Math.sqrt(Math.max(0, -h[k]) / 8000)) * 255);   // the sea is flat: red carries its depth (√, to 8 km) for the chart
       out[k * 4 + 3] = land ? 255 : 0;
     }
     const tex = new THREE.DataTexture(out, 256, 256, THREE.RGBAFormat); tex.flipY = false;

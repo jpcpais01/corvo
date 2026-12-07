@@ -189,6 +189,29 @@ void main() {
     L.borders.st = { state: 'ok', n: j.features.length, t: 0 }; paintLayers(); invalidate();
   }).catch((e) => { L.borders.st = { state: 'err', n: 0, note: e.message }; paintLayers(); });
 
+  // ─── the coastline (hairline, from orbit: Natural Earth 1:110m is smooth where the relief's land mask would show its
+  // steps; below ~2,000 km the mask's own, finer coast takes over in the ground shader) ───
+  const coastLn = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.ShaderMaterial({
+    uniforms: { uA: { value: 0 }, uC: { value: new THREE.Color(0.616, 0.698, 0.749) } }, transparent: true, depthWrite: false,
+    vertexShader: 'void main() { gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+    fragmentShader: 'uniform float uA; uniform vec3 uC; void main() { gl_FragColor = vec4(uC, uA); }',
+  }));
+  coastLn.frustumCulled = false; coastLn.renderOrder = 4; group.add(coastLn);
+  fetch(NE + 'ne_110m_coastline.geojson').then((r) => r.json()).then((j) => {
+    const v = [];
+    for (const f of j.features) {
+      const lines = f.geometry.type === 'MultiLineString' ? f.geometry.coordinates : [f.geometry.coordinates];
+      for (const ln of lines) for (let i = 1; i < ln.length; i++) {
+        const [a, b] = [ln[i - 1], ln[i]], k = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 1.5));
+        for (let s = 0; s < k; s++) {
+          frame.pos(a[1] + ((b[1] - a[1]) * s) / k, a[0] + ((b[0] - a[0]) * s) / k, 1500, _p); v.push(_p.x, _p.y, _p.z);
+          frame.pos(a[1] + ((b[1] - a[1]) * (s + 1)) / k, a[0] + ((b[0] - a[0]) * (s + 1)) / k, 1500, _p); v.push(_p.x, _p.y, _p.z);
+        }
+      }
+    }
+    coastLn.geometry.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); invalidate();
+  }).catch(() => {});
+
   // ─── data ───
   const D = { cities: [], air: [], sea: [], mkt: [], news: [], airT: 0, seaT: 0 };
   const getJ = async (u) => { const r = await fetch(u); if (!r.ok) throw new Error(`HTTP ${r.status}`); const j = await r.json(); if (j.error) throw new Error(j.error); return j; };
@@ -398,6 +421,8 @@ void main() {
     seaPts.material.uniforms.uSize.value = 11 - 7.5 * far; seaPts.material.uniforms.uFar.value = far; airPts.material.uniforms.uFar.value = far * 0.6;
     airPts.material.uniforms.uSize.value = range > 1.2e7 ? 12 : 15;
     borders.material.uniforms.uA.value = 0.32 * (1 - Math.min(1, Math.max(0, (8e5 - range) / 6e5)) * 0.6);
+    const sst = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+    coastLn.material.uniforms.uA.value = (uniforms.uTac.value > 0.5 ? 0.75 : 0.3) * sst(1.2e6, 3e6, range);
     void pr;
   }
 
