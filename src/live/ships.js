@@ -407,9 +407,9 @@ export function createShips(ctx) {
       const dur = (sec) => { const m = Math.round(sec / 60); return m < 60 ? `${m} min` : m < 2880 ? `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}` : `${Math.round(m / 1440)} dias`; };
       const nowS = Date.now() / 1000;
       if (v.stopSince) lines.push(`${v.stopPlace === 'fundeado' ? 'fundeado' : v.stopPlace ? 'atracado' : 'parado'} há ${dur(nowS - v.stopSince)}${v.stopPlace && v.stopPlace !== 'fundeado' ? ` · ${v.stopPlace}` : ''}`);
-      else lines.push(sp);
+      else lines.push(v.sog <= 0.3 && v.sogR > 0.4 && !v.lost ? `seguia a ${(v.sogR * 3.6).toFixed(0)} km/h (${(v.sogR / 0.5144).toFixed(1)} nós) no último sinal` : sp);
       const ago = nowS - (v.fixAt || nowS);
-      if (ago > 90) lines.push(v.sogR > 0.4 && !v.stopSince ? `última posição AIS há ${dur(ago)} · ${v.sog > 0 || ago < DR_MAX ? 'posição estimada pelo rumo e velocidade' : 'estimativa parada (sem novo sinal)'}` : `última posição AIS há ${dur(ago)}`);
+      if (ago > 90) lines.push(v.sogR > 0.4 && !v.stopSince ? `última posição AIS há ${dur(ago)} · posição estimada pelo rumo e velocidade${v.sog > 0 ? '' : ' (parada na margem ou no limite de 10 min)'}` : `última posição AIS há ${dur(ago)}`);
       if (v.dest) lines.push(`destino: ${v.dest}`);
       for (const f of (v.flags || '').split(' ').filter(Boolean)) {
         const [k, sec] = f.split(':');
