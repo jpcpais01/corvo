@@ -15,15 +15,16 @@ import * as THREE from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
 import { registerLayer } from './layers/registry.js';
 import { claimTap } from './pick.js';
+import { $t } from './i18n/index.js';
 
 const ICON = '<path d="M3.5 16.5 16.5 3.5l4 4-13 13z"/><path d="m7 13 1.8 1.8M10 10l1.8 1.8M13 7l1.8 1.8"/>';
 const PICK = /^(terrain|buildings|ft_|fb_|fx_)/;
 const GROUND = /^(terrain|ft_)/;
-const MODES = { d: 'Distância', a: 'Área', h: 'Altura' };
+const MODES = { d: $t('Distance'), a: $t('Area'), h: $t('Height') };
 const HINT = {
-  d: ['Toque no mapa para o primeiro ponto', 'Toque no ponto seguinte', 'Toque para juntar pontos · arraste para acertar'],
-  a: ['Toque no primeiro canto', 'Toque no canto seguinte', 'Mais um canto para fechar a área', 'Toque no primeiro ponto para fechar'],
-  h: ['Toque num edifício ou no chão', 'Toque noutro edifício para comparar'],
+  d: [$t('Tap the map for the first point'), $t('Tap the next point'), $t('Tap to add points · drag to adjust')],
+  a: [$t('Tap the first corner'), $t('Tap the next corner'), $t('One more corner to close the area'), $t('Tap the first point to close')],
+  h: [$t('Tap a building or the ground'), $t('Tap another building to compare')],
 };
 
 // ─── numbers, the Portuguese way ───
@@ -152,7 +153,7 @@ export function initMeasure({ scene, camera, canvas, farHidden = () => false, gr
   }
 
   // the point under the pointer: the surface hit, snapped to a corner of its face or to one of our own points
-  const KIND = { roof: 'Telhado', wall: 'Fachada', ground: 'Chão', water: 'Água', corner: 'Esquina', point: 'Ponto' };
+  const KIND = { roof: $t('Roof'), wall: $t('Façade'), ground: $t('Ground'), water: $t('Water'), corner: $t('Corner'), point: $t('Point') };
   function hit(cx, cy, touch = false, skip = -1) {
     const ray = screenRay(cx, cy);
     let h = cast(ray);
@@ -367,13 +368,13 @@ export function initMeasure({ scene, camera, canvas, farHidden = () => false, gr
 
   // ─── the panel ───
   const panel = document.createElement('section');
-  panel.className = 'measure'; panel.hidden = true; panel.setAttribute('aria-label', 'Medir');
-  panel.innerHTML = `<header><div class="ms-modes" role="tablist">${Object.entries(MODES).map(([k, v]) => `<button type="button" role="tab" data-m="${k}">${v}</button>`).join('')}</div>
-    <button type="button" class="x" aria-label="Fechar">×</button></header>
+  panel.className = 'measure'; panel.hidden = true; panel.setAttribute('aria-label', $t('Measure'));
+  panel.innerHTML = $t`<header><div class="ms-modes" role="tablist">${Object.entries(MODES).map(([k, v]) => `<button type="button" role="tab" data-m="${k}">${v}</button>`).join('')}</div>
+    <button type="button" class="x" aria-label="Close">×</button></header>
     <div class="ms-head"><b class="ms-val"></b><span class="ms-unit"></span></div><small class="ms-hint"></small>
     <dl class="ms-rows"></dl>
     <div class="ms-prof" hidden><svg preserveAspectRatio="none"></svg><div class="ms-read"></div></div>
-    <footer><button type="button" data-a="undo" title="Desfazer (⌫)">Desfazer</button><button type="button" data-a="clear" title="Limpar (Esc)">Limpar</button><button type="button" data-a="copy" class="pri">Copiar</button></footer>`;
+    <footer><button type="button" data-a="undo" title="Undo (⌫)">Undo</button><button type="button" data-a="clear" title="Clear (Esc)">Clear</button><button type="button" data-a="copy" class="pri">Copy</button></footer>`;
   document.body.appendChild(panel);
   const $ = (s) => panel.querySelector(s);
   const profEl = $('.ms-prof'), profSvg = profEl.querySelector('svg'), readEl = $('.ms-read');
@@ -389,33 +390,33 @@ export function initMeasure({ scene, camera, canvas, farHidden = () => false, gr
   function render() {
     panel.querySelectorAll('[data-m]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.m === mode)));
     const hs = HINT[mode], n = mode === 'h' ? heights.length : pts.length;
-    $('.ms-hint').textContent = done ? (mode === 'a' ? 'Área fechada · toque para começar outra' : 'Toque para começar outra medição') : hs[Math.min(n, hs.length - 1)];
+    $('.ms-hint').textContent = done ? (mode === 'a' ? $t('Area closed · tap to start another') : $t('Tap to start another measurement')) : hs[Math.min(n, hs.length - 1)];
     $('[data-a="undo"]').disabled = !n; $('[data-a="clear"]').disabled = !n; $('[data-a="copy"]').disabled = !n || (mode === 'd' && n < 2) || (mode === 'a' && n < 3);
     let profOn = false;
     if (mode === 'h') {
       const H = heights[heights.length - 1];
       if (!H) { head('—'); rows([]); }
-      else if (H.ground) { head(nf(H.top, 1), 'm de altitude'); rows([['Chão', 'sem edifício neste ponto']]); }
+      else if (H.ground) { head(nf(H.top, 1), 'm de altitude'); rows([[$t('Ground'), $t('no building at this point')]]); }
       else {
         head(nf(H.top - H.base, 1), 'm de altura');
-        const r = [['Topo', `${nf(H.top, 1)} m alt.`], ['Base', `${nf(H.base, 1)} m alt.`]];
-        if (heights.length > 1) { const P = heights[heights.length - 2]; r.push(['vs. anterior', sgn((H.top - H.base) - (P.top - P.base))], ['Distância', lenS(Math.hypot(H.foot.x - P.foot.x, H.foot.z - P.foot.z))]); }
+        const r = [[$t('Top'), `${nf(H.top, 1)} m alt.`], [$t('Base'), `${nf(H.base, 1)} m alt.`]];
+        if (heights.length > 1) { const P = heights[heights.length - 2]; r.push(['vs. anterior', sgn((H.top - H.base) - (P.top - P.base))], [$t('Distance'), lenS(Math.hypot(H.foot.x - P.foot.x, H.foot.z - P.foot.z))]); }
         rows(r);
       }
     } else {
       const st = stats();
       if (mode === 'a') {
-        if (pts.length < 3) { head(pts.length ? '…' : '—'); rows(pts.length === 2 ? [['Lado', lenS(st.segs[0].h)]] : []); }
-        else { const [v, u] = area(st.area); head(v, u); rows([['Perímetro', lenS(st.per)], ...(st.area >= 10000 ? [['Em m²', `${nf(st.area)} m²`]] : []), ['Cantos', String(pts.length)]]); }
+        if (pts.length < 3) { head(pts.length ? '…' : '—'); rows(pts.length === 2 ? [[$t('Side'), lenS(st.segs[0].h)]] : []); }
+        else { const [v, u] = area(st.area); head(v, u); rows([[$t('Perimeter'), lenS(st.per)], ...(st.area >= 10000 ? [[$t('In m²'), `${nf(st.area)} m²`]] : []), [$t('Corners'), String(pts.length)]]); }
       } else if (pts.length < 2) {
         head(pts.length ? nf(pts[0].p.y, 1) : '—', pts.length ? 'm de altitude' : ''); rows([]);
       } else {
         const [v, u] = len(st.d3); head(v, u);
         const a = pts[0].p, b = pts[pts.length - 1].p, dz = b.y - a.y, r = [['Horizontal', lenS(st.dh)]];
-        if (profile) r.push(['Pelo chão', lenS(profile.ground)]);
-        r.push(['Desnível', sgn(dz)]);
-        if (st.segs.length === 1 && st.dh > 0.5) r.push(['Declive', `${pct(dz / st.dh)} · ${deg(dz / st.dh)}`]);
-        if (profile) { const z = (v) => (v < 0.05 ? '0 m' : lenS(v)); r.push(['Sobe / desce', `+${z(profile.up)} / −${z(profile.down)}`]); if (profile.total > 10) r.push(['Declive máx.', `${pct(Math.abs(profile.maxG))} · ${deg(profile.maxG)}`]); }
+        if (profile) r.push([$t('Along the ground'), lenS(profile.ground)]);
+        r.push([$t('Height difference'), sgn(dz)]);
+        if (st.segs.length === 1 && st.dh > 0.5) r.push([$t('Slope'), `${pct(dz / st.dh)} · ${deg(dz / st.dh)}`]);
+        if (profile) { const z = (v) => (v < 0.05 ? '0 m' : lenS(v)); r.push([$t('Up / down'), `+${z(profile.up)} / −${z(profile.down)}`]); if (profile.total > 10) r.push([$t('Max slope'), `${pct(Math.abs(profile.maxG))} · ${deg(profile.maxG)}`]); }
         rows(r); profOn = !!profile;
       }
     }
@@ -503,19 +504,19 @@ export function initMeasure({ scene, camera, canvas, farHidden = () => false, gr
     const L = [];
     const ll = (p) => { const [la, lo] = toLL(p); return `${la.toFixed(6)}, ${lo.toFixed(6)}`; };
     if (mode === 'h') {
-      heights.forEach((H, i) => L.push(H.ground ? `Ponto ${i + 1}: altitude ${nf(H.top, 1)} m (${ll(H.foot)})` : `Edifício ${i + 1}: ${nf(H.top - H.base, 1)} m de altura (topo ${nf(H.top, 1)} m, base ${nf(H.base, 1)} m de altitude) · ${ll(H.foot)}`));
+      heights.forEach((H, i) => L.push(H.ground ? $t`Point ${i + 1}: altitude ${nf(H.top, 1)} m (${ll(H.foot)})` : $t`Building ${i + 1}: ${nf(H.top - H.base, 1)} m tall (top ${nf(H.top, 1)} m, base ${nf(H.base, 1)} m altitude) · ${ll(H.foot)}`));
     } else {
       const st = stats();
-      if (mode === 'a') L.push(`Área: ${areaS(st.area)} (${nf(st.area)} m²) · perímetro ${lenS(st.per)}`);
+      if (mode === 'a') L.push($t`Area: ${areaS(st.area)} (${nf(st.area)} m²) · perimeter ${lenS(st.per)}`);
       else {
         const dz = pts[pts.length - 1].p.y - pts[0].p.y;
-        L.push(`Distância: ${lenS(st.d3)} (horizontal ${lenS(st.dh)}${profile ? `, pelo chão ${lenS(profile.ground)}` : ''})`);
-        L.push(`Desnível: ${sgn(dz)}${st.dh > 0.5 ? ` · declive médio ${pct(dz / st.dh)}` : ''}${profile ? ` · sobe ${lenS(profile.up)}, desce ${lenS(profile.down)} · declive máx. ${pct(Math.abs(profile.maxG))}` : ''}`);
+        L.push($t`Distance: ${lenS(st.d3)} (horizontal ${lenS(st.dh)}${profile ? $t`, along the ground ${lenS(profile.ground)}` : ''})`);
+        L.push($t`Height difference: ${sgn(dz)}${st.dh > 0.5 ? $t` · mean slope ${pct(dz / st.dh)}` : ''}${profile ? $t` · up ${lenS(profile.up)}, down ${lenS(profile.down)} · max slope ${pct(Math.abs(profile.maxG))}` : ''}`);
       }
-      L.push('Pontos (lat, lon, altitude):');
+      L.push($t('Points (lat, lon, altitude):'));
       pts.forEach((q, i) => L.push(`  ${i + 1}. ${ll(q.p)} · ${nf(q.p.y, 1)} m`));
     }
-    L.push('Alturas: LiDAR DGT 2024, metros acima do nível médio do mar (aprox.)');
+    L.push($t('Heights: DGT LiDAR 2024, metres above mean sea level (approx.)'));
     L.push(link());
     return L.join('\n');
   }
@@ -527,7 +528,7 @@ export function initMeasure({ scene, camera, canvas, farHidden = () => false, gr
       try { ok = document.execCommand('copy'); } catch { /* nothing else to try */ } ta.remove();
     }
     window.__measureCopied = t;
-    b.textContent = ok ? 'Copiado ✓' : 'Não deu'; setTimeout(() => { b.textContent = 'Copiar'; }, 1600);
+    b.textContent = ok ? $t('Copied ✓') : $t('Didn\'t work'); setTimeout(() => { b.textContent = $t('Copy'); }, 1600);
   }
 
   // ─── pointer: tap to add, drag a point to move it, hover to preview (mouse) ───
@@ -680,10 +681,10 @@ export function initMeasure({ scene, camera, canvas, farHidden = () => false, gr
   }
 
   layer = registerLayer({
-    id: 'medir', label: 'Medir', group: 'analysis', icon: ICON, set: setOn, exclusive: 'tap-tool',   // one tap tool at a time (Medir · Alcance · Linha de vista)
+    id: 'medir', label: $t('Measure'), group: 'analysis', icon: ICON, set: setOn, exclusive: 'tap-tool',   // one tap tool at a time (Medir · Alcance · Linha de vista)
     about: 'Measuring tool on the 3D city: distances (straight, horizontal, along the ground), rise/fall and slopes with an elevation profile, plan areas and perimeters, building heights. Taps snap to the drawn LiDAR-height buildings and terrain.',
     ask: [{
-      name: 'measure_on_map', label: ['a medir no mapa 3D', 'measuring on the 3D map'],
+      name: 'measure_on_map', label: [$t('measuring on the 3D map'), 'measuring on the 3D map'],
       description: 'Measure on the 3D city model and draw the measurement on screen for the user (opens the Medir tool). kind "distance": 2+ points along a path → straight 3D, horizontal and along-the-ground length, rise, climb/descent, mean and max ground slope (good for "how steep is this street", "how far from A to B as the crow flies"). kind "area": 3+ corners → plan area and perimeter. kind "height": 1+ points → height of the building standing there (LiDAR) and ground/top altitudes; a point on open ground returns its altitude. Give lat/lon you are confident of (landmarks, street ends); points are snapped onto the model.',
       input_schema: { type: 'object', properties: {
         kind: { type: 'string', enum: ['distance', 'area', 'height'] },

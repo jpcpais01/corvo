@@ -6,8 +6,9 @@
 import * as THREE from 'three';
 import './coords.css';
 import { yieldToPanels } from './yield.js';
+import { lang } from '../i18n/index.js';
 
-const PT = !/^en/i.test(navigator.language || 'pt');
+const PT = lang === 'pt';   // the app's language (src/i18n)
 const L = PT
   ? { copy: 'Copiar posição e link', copied: 'Copiado', fail: 'Não deu para copiar', info: 'Fontes dos dados', north: 'Apontar a norte', alt: 'Altitude', head: 'rumo', tilt: 'inclinação', credits: 'Dados e licenças', pts: ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'] }
   : { copy: 'Copy position and link', copied: 'Copied', fail: "Couldn't copy", info: 'Data sources', north: 'Face north', alt: 'Altitude', head: 'heading', tilt: 'tilt', credits: 'Data & licences', pts: ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'] };

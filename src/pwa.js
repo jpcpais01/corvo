@@ -1,5 +1,6 @@
 // Home-screen app behaviour: service worker, status-bar colour that follows day/night,
 // an install hint (Android prompt or iOS "Adicionar ao ecrã principal"), and an honest offline screen.
+import { $t } from './i18n/index.js';
 const root = document.documentElement;
 const standalone = matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches || navigator.standalone === true;
 root.classList.toggle('standalone', standalone);
@@ -18,7 +19,7 @@ for (const ev of ['gesturestart', 'gesturechange']) document.addEventListener(ev
 // offline: the shell opens, but the city streams from the network — say so instead of spinning forever
 const loading = document.getElementById('loading');
 const note = loading.querySelector('span');
-const offline = () => { if (!loading.classList.contains('done')) { loading.classList.add('offline'); note.textContent = 'Sem ligação. O CORVO precisa de internet para carregar a cidade.'; } };
+const offline = () => { if (!loading.classList.contains('done')) { loading.classList.add('offline'); note.textContent = $t('Offline. CORVO needs the internet to load the city.'); } };
 if (!navigator.onLine) offline();
 addEventListener('offline', offline);
 // a failed first fetch (index.json) while still loading means no network, whatever navigator.onLine says
@@ -42,10 +43,10 @@ const SHARE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7.5
 function hint() {
   if (standalone || !touch || seen() || (!ios && !deferred)) return;
   const el = document.createElement('div');
-  el.className = 'install'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Instalar iLisboa');
-  el.innerHTML = `<img src="/icons/icon-96.png" alt="" width="40" height="40"><div><b>Instalar iLisboa</b><small>${
-    ios ? `Toca em ${SHARE} e depois em <em>Adicionar ao ecrã principal</em>.` : 'Abre como uma app, em ecrã inteiro.'}</small></div>${
-    ios ? '' : '<button class="go" type="button">Instalar</button>'}<button class="x" type="button" aria-label="Fechar">×</button>`;
+  el.className = 'install'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', $t('Install CORVO'));
+  el.innerHTML = $t`<img src="/icons/icon-96.png" alt="" width="40" height="40"><div><b>Install CORVO</b><small>${
+    ios ? $t`Tap ${SHARE} and then <em>Add to Home Screen</em>.` : $t('Opens like an app, full screen.')}</small></div>${
+    ios ? '' : $t('<button class="go" type="button">Install</button>')}<button class="x" type="button" aria-label="Close">×</button>`;
   const close = () => { remember(); el.classList.remove('in'); setTimeout(() => el.remove(), 400); };
   el.querySelector('.x').onclick = close;
   el.querySelector('.go')?.addEventListener('click', async () => { deferred.prompt(); await deferred.userChoice.catch(() => {}); deferred = null; close(); });

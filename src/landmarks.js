@@ -9,8 +9,9 @@
 import * as THREE from 'three';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { claimTap, tapClaimed, setProbe } from './pick.js';
+import { lang } from './i18n/index.js';
 
-const PT = /^pt/i.test((navigator.languages && navigator.languages[0]) || navigator.language || 'pt');
+const PT = lang === 'pt';   // the app's language (src/i18n)
 const T = PT
   ? { read: 'Ler na Wikipédia', loading: 'A carregar…', none: 'Sem artigo na Wikipédia', close: 'Fechar', wd: 'Ver no Wikidata', src: 'Wikipédia · CC BY-SA' }
   : { read: 'Read on Wikipedia', loading: 'Loading…', none: 'No Wikipedia article', close: 'Close', wd: 'View on Wikidata', src: 'Wikipedia · CC BY-SA' };

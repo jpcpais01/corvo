@@ -8,6 +8,7 @@ import { registerAction } from '../layers/registry.js';
 import './photo.css';
 import { captureDepth, prepare, enhance, fidelity } from './aiphoto.js';
 import { loadPlaces, describe } from './place.js';
+import { $t } from '../i18n/index.js';
 
 const SIZES = [{ id: '1080p', s: 1080 }, { id: '2K', s: 1440 }, { id: '4K', s: 2160 }];   // short side, as in "1080p"
 const ICON = '<path d="M3 8.5h3l2-2.5h8l2 2.5h3V19H3z"/><circle cx="12" cy="13" r="3.4"/><path d="M18 11h.01"/>';
@@ -17,27 +18,27 @@ export function initPhoto({ renderer, camera, canvas, controls, mobile, hooks })
   let on = false, busy = null, fadeT = 0;
   const ui = document.createElement('div');
   ui.className = 'photo-ui'; ui.hidden = true;
-  ui.innerHTML = `
-    <div class="ph-hint">Modo fotografia · enquadre a vista</div>
-    <div class="ph-bar" role="toolbar" aria-label="Fotografia">
+  ui.innerHTML = $t`
+    <div class="ph-hint">Photo mode · frame the view</div>
+    <div class="ph-bar" role="toolbar" aria-label="Photo">
       ${SIZES.map((z) => `<button type="button" class="ph-go" data-s="${z.s}" data-id="${z.id}"><b>${z.id}</b><small></small></button>`).join('')}
-      <button type="button" class="ph-vw" aria-label="Vistas guardadas" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M7 3.5h10a1 1 0 0 1 1 1v16l-6-4-6 4v-16a1 1 0 0 1 1-1z"/></svg><i class="ph-n" hidden></i></button>
-      <button type="button" class="ph-x" aria-label="Sair do modo fotografia"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+      <button type="button" class="ph-vw" aria-label="Saved views" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M7 3.5h10a1 1 0 0 1 1 1v16l-6-4-6 4v-16a1 1 0 0 1 1-1z"/></svg><i class="ph-n" hidden></i></button>
+      <button type="button" class="ph-x" aria-label="Leave photo mode"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     </div>
     <div class="ph-views" hidden>
-      <header><b>Vistas guardadas</b><button type="button" class="pv-add"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Guardar esta vista</button></header>
+      <header><b>Saved views</b><button type="button" class="pv-add"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Save this view</button></header>
       <ol class="pv-list"></ol>
-      <p class="pv-empty">Enquadre a cidade, escolha a hora e o tempo, e guarde: volta a esta vista exata quando quiser.</p>
+      <p class="pv-empty">Frame the city, pick the time and weather, and save: come back to this exact view whenever you like.</p>
       <p class="pv-toast" hidden></p>
     </div>
-    <div class="ph-work" hidden><i class="ph-spin"></i><span class="ph-msg"></span><button type="button" class="ph-cancel">Cancelar</button></div>
+    <div class="ph-work" hidden><i class="ph-spin"></i><span class="ph-msg"></span><button type="button" class="ph-cancel">Cancel</button></div>
     <div class="ph-done" hidden>
-      <div class="ph-pic"><img alt="" /><span class="ph-badge" hidden title="Quanto da geometria real (arestas tiradas do mapa de profundidade exato da cena) se mantém na imagem da IA"></span></div>
+      <div class="ph-pic"><img alt="" /><span class="ph-badge" hidden title="How much of the real geometry (edges taken from the scene's exact depth map) survives in the AI image"></span></div>
       <div class="ph-seg" role="tablist" hidden><button type="button" data-v="0" role="tab">Original</button><button type="button" data-v="1" role="tab">Neural</button></div>
       <div class="ph-info"><b></b><small></small></div>
-      <div class="ph-airow"><button type="button" class="ph-ai"><svg viewBox="0 0 24 24"><path d="M12 3l1.8 4.9L19 9.7l-5.2 1.8L12 16.5l-1.8-5L5 9.7l5.2-1.8zM18.5 15l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z"/></svg><span>Melhoramento neural</span></button>
-        <button type="button" class="ph-real" aria-pressed="false" title="Lugar real: diz à IA onde estamos (coordenadas, direção, freguesia, monumentos à vista) para desenhar o sítio como ele é, de memória. Pode afastar-se da geometria."><svg viewBox="0 0 24 24"><path d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg><span>Lugar real</span></button></div>
-      <div class="ph-acts"><button type="button" class="ph-save">Guardar</button><button type="button" class="ph-share" hidden>Partilhar</button><button type="button" class="ph-back">Fechar</button></div>
+      <div class="ph-airow"><button type="button" class="ph-ai"><svg viewBox="0 0 24 24"><path d="M12 3l1.8 4.9L19 9.7l-5.2 1.8L12 16.5l-1.8-5L5 9.7l5.2-1.8zM18.5 15l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z"/></svg><span>Neural enhancement</span></button>
+        <button type="button" class="ph-real" aria-pressed="false" title="Real place: tells the AI where we are (coordinates, direction, parish, landmarks in view) so it draws the place as it is, from memory. It may drift from the geometry."><svg viewBox="0 0 24 24"><path d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg><span>Real place</span></button></div>
+      <div class="ph-acts"><button type="button" class="ph-save">Save</button><button type="button" class="ph-share" hidden>Share</button><button type="button" class="ph-back">Close</button></div>
     </div>`;
   document.body.appendChild(ui);
   const $ = (s) => ui.querySelector(s);
@@ -63,7 +64,7 @@ export function initPhoto({ renderer, camera, canvas, controls, mobile, hooks })
     if (!on) return; cancel(); closeDone(); showViews(false); on = false;
     document.body.classList.remove('photo'); ui.hidden = true; btn.setActive(false); hooks.invalidate();
   }
-  const btn = registerAction({ id: 'photo', label: 'Fotografia', key: 'P', icon: ICON, run: () => (on ? exit() : enter()) });
+  const btn = registerAction({ id: 'photo', label: $t('Photo'), key: 'P', icon: ICON, run: () => (on ? exit() : enter()) });
   addEventListener('photo', () => (on ? exit() : enter()));   // other UI (the drive HUD) asks for it with an event
   addEventListener('resize', () => on && paintSizes());
   addEventListener('keydown', (e) => {
@@ -101,7 +102,7 @@ export function initPhoto({ renderer, camera, canvas, controls, mobile, hooks })
       while (!job.cancelled) {
         const p = hooks.pending(), n = p.n ?? p, key = (p.list || []).join('|'), now = performance.now();
         if (key !== lastKey) { lastKey = key; since = now; }   // progress = the set of things waited on changed
-        msg.textContent = n ? `a carregar detalhe · ${n}` : 'a assentar a luz…';
+        msg.textContent = n ? $t`loading detail · ${n}` : 'a assentar a luz…';
         calm = n ? 0 : calm + 1;
         if (calm >= 6) break;   // nothing wanted or in flight for ~0.6 s: shadows have redrawn over the new tiles
         if (n && (now - since > STALL || now - t0 > CAP)) { missing = p.list || []; console.warn('photo: shooting without', missing); break; }
@@ -126,7 +127,7 @@ export function initPhoto({ renderer, camera, canvas, controls, mobile, hooks })
       showDone(result);
     } catch (e) {
       console.error(e);
-      msg.textContent = 'Não foi possível criar a fotografia.';
+      msg.textContent = $t('Couldn\'t create the photo.');
       await new Promise((r) => setTimeout(r, 2200));
     } finally {
       hooks.end(); controls.enabled = was;
@@ -142,10 +143,10 @@ export function initPhoto({ renderer, camera, canvas, controls, mobile, hooks })
   function show(r, v) {   // v: the picture on show (the original or the AI version); save and share follow it
     done.querySelector('img').src = v.url;
     done.querySelector('.ph-info b').textContent = `${v.W} × ${v.H}`;
-    done.querySelector('.ph-info small').textContent = `${(v.blob.size / 1048576).toFixed(1).replace('.', ',')} MB · JPEG${v === r.ai ? ' · neural' : ''}${r.missing?.length ? ` · sem ${r.missing.length} ${r.missing.length > 1 ? 'pormenores' : 'pormenor'} (rede lenta)` : ''}`;
+    done.querySelector('.ph-info small').textContent = `${(v.blob.size / 1048576).toFixed(1).replace('.', ',')} MB · JPEG${v === r.ai ? ' · neural' : ''}${r.missing?.length ? $t` · without ${r.missing.length} ${r.missing.length > 1 ? 'pormenores' : 'pormenor'} (slow network)` : ''}`;
     const badge = $('.ph-badge');
     badge.hidden = v !== r.ai || r.ai.score == null;
-    if (!badge.hidden) { badge.textContent = `${r.ai.score}% fiel à geometria`; badge.dataset.q = r.ai.score >= 80 ? 'hi' : r.ai.score >= 70 ? 'mid' : 'lo'; }
+    if (!badge.hidden) { badge.textContent = $t`${r.ai.score}% true to the geometry`; badge.dataset.q = r.ai.score >= 80 ? 'hi' : r.ai.score >= 70 ? 'mid' : 'lo'; }
     for (const b of ui.querySelectorAll('.ph-seg button')) b.setAttribute('aria-selected', String((+b.dataset.v === 1) === (v === r.ai)));
     const file = new File([v.blob], v.name, { type: 'image/jpeg' });
     const share = $('.ph-share'), canShare = mobile && !!navigator.canShare?.({ files: [file] });
@@ -156,7 +157,7 @@ export function initPhoto({ renderer, camera, canvas, controls, mobile, hooks })
   function showDone(r) {
     show(r, r);
     $('.ph-seg').hidden = true;
-    const ai = $('.ph-ai'); ai.hidden = !r.depth; ai.disabled = false; ai.classList.remove('busy', 'err'); ai.querySelector('span').textContent = 'Melhoramento neural';
+    const ai = $('.ph-ai'); ai.hidden = !r.depth; ai.disabled = false; ai.classList.remove('busy', 'err'); ai.querySelector('span').textContent = $t('Neural enhancement');
     ai.onclick = () => (aiJob ? aiJob.abort() : makeReal(r));
     const real = $('.ph-real'); real.hidden = !r.depth || !r.place; real.disabled = false; real.setAttribute('aria-pressed', String(realMode));
     real.onclick = () => { realMode = !realMode; real.setAttribute('aria-pressed', String(realMode)); try { localStorage.setItem(REAL, realMode ? '1' : '0'); } catch {} };
@@ -167,11 +168,11 @@ export function initPhoto({ renderer, camera, canvas, controls, mobile, hooks })
   }
 
   // ─── the AI version: sent to /api/aiphoto, then scored against this frame's exact depth (no retries: the number tells) ───
-  const AI_ERR = { not_configured: 'A IA ainda não está configurada.', rate_limited: 'Limite de fotografias IA atingido. Tente mais tarde.', refused: 'A IA recusou esta imagem.', timeout: 'A IA demorou demasiado. Tente outra vez.' };
+  const AI_ERR = { not_configured: $t('The AI isn\'t configured yet.'), rate_limited: $t('AI photo limit reached. Try later.'), refused: $t('The AI refused this image.'), timeout: $t('The AI took too long. Try again.') };
   async function makeReal(r) {
     const ai = $('.ph-ai'), label = ai.querySelector('span'), ac = new AbortController(), t0 = performance.now();
     aiJob = ac; ai.classList.add('busy'); ai.classList.remove('err');
-    const tick = setInterval(() => { label.textContent = `A processar · ${Math.round((performance.now() - t0) / 1000)} s · tocar para cancelar`; }, 250);
+    const tick = setInterval(() => { label.textContent = $t`Processing · ${Math.round((performance.now() - t0) / 1000)} s · tap to cancel`; }, 250);
     label.textContent = 'A processar…';
     try {
       const prep = await prepare(r.blob, r.depth);   // cropped to the model's exact shape: sent, scored and shown as "Original"
@@ -189,9 +190,9 @@ export function initPhoto({ renderer, camera, canvas, controls, mobile, hooks })
       r.ai.real = realMode && !!r.place;
       show(r, r.ai);
     } catch (e) {
-      if (ac.signal.aborted) { label.textContent = 'Melhoramento neural'; return; }
+      if (ac.signal.aborted) { label.textContent = $t('Neural enhancement'); return; }
       console.error('aiphoto', e);
-      ai.classList.add('err'); label.textContent = AI_ERR[e.code] || 'Não foi possível. Tocar para tentar outra vez.';
+      ai.classList.add('err'); label.textContent = AI_ERR[e.code] || $t('Couldn\'t do it. Tap to try again.');
     } finally {
       clearInterval(tick); $('.ph-real').disabled = false; ai.classList.remove('busy'); if (aiJob === ac) aiJob = null;
     }
@@ -216,14 +217,14 @@ export function initPhoto({ renderer, camera, canvas, controls, mobile, hooks })
   function paintViews() {
     count.hidden = !views.length; count.textContent = views.length;
     $('.pv-empty').hidden = views.length > 0;
-    list.innerHTML = views.map((v) => `<li data-id="${v.id}">
-      <button type="button" class="pv-go" aria-label="Ir para ${esc(v.name)}">${v.img ? `<img src="${v.img}" alt="">` : ''}</button>
-      <div class="pv-tx"><input class="pv-name" value="${esc(v.name)}" maxlength="40" readonly aria-label="Nome da vista"><small>${hhmm(v.hour)} · ${v.mes ? MONTHS[v.mes - 1] : 'hoje'}${v.tempo ? ' · ' + esc(hooks.hud.picks?.[v.tempo] || v.tempo) : ''}</small></div>
+    list.innerHTML = views.map((v) => $t`<li data-id="${v.id}">
+      <button type="button" class="pv-go" aria-label="Go to ${esc(v.name)}">${v.img ? `<img src="${v.img}" alt="">` : ''}</button>
+      <div class="pv-tx"><input class="pv-name" value="${esc(v.name)}" maxlength="40" readonly aria-label="View name"><small>${hhmm(v.hour)} · ${v.mes ? MONTHS[v.mes - 1] : 'hoje'}${v.tempo ? ' · ' + esc(hooks.hud.picks?.[v.tempo] || v.tempo) : ''}</small></div>
       <div class="pv-acts">
-        <button type="button" class="pv-ren" aria-label="Mudar o nome"><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg></button>
-        <button type="button" class="pv-link" aria-label="Copiar link"><svg viewBox="0 0 24 24"><path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1 1"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1-1"/></svg></button>
-        <button type="button" class="pv-del" aria-label="Apagar"><svg viewBox="0 0 24 24"><path d="M5 7h14M10 7V4.5h4V7M7 7l1 13h8l1-13"/></svg></button>
-      </div></li>`).join('') + (undo ? `<li class="pv-undo"><span>«${esc(undo.v.name)}» apagada</span><button type="button">Desfazer</button></li>` : '');
+        <button type="button" class="pv-ren" aria-label="Rename"><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg></button>
+        <button type="button" class="pv-link" aria-label="Copy link"><svg viewBox="0 0 24 24"><path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1 1"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1-1"/></svg></button>
+        <button type="button" class="pv-del" aria-label="Delete"><svg viewBox="0 0 24 24"><path d="M5 7h14M10 7V4.5h4V7M7 7l1 13h8l1-13"/></svg></button>
+      </div></li>`).join('') + (undo ? $t`<li class="pv-undo"><span>«${esc(undo.v.name)}» deleted</span><button type="button">Undo</button></li>` : '');
   }
   const byId = (id) => views.find((v) => v.id === id);
   list.addEventListener('click', (e) => {
@@ -253,15 +254,15 @@ export function initPhoto({ renderer, camera, canvas, controls, mobile, hooks })
   }
   $('.pv-add').onclick = async () => {
     if (busy) return;
-    const v = { id: Math.random().toString(36).slice(2, 10), name: `Vista ${views.reduce((n, x) => Math.max(n, +(/^Vista (\d+)$/.exec(x.name)?.[1] || 0)), 0) + 1}`, at: Date.now(), ...snapshot(), img: '' };
+    const v = { id: Math.random().toString(36).slice(2, 10), name: $t`View ${views.reduce((n, x) => Math.max(n, +(/^Vista (\d+)$/.exec(x.name)?.[1] || 0)), 0) + 1}`, at: Date.now(), ...snapshot(), img: '' };
     try {   // the thumbnail is the photo pipeline at 320 px: the view itself, without the UI
       const a = canvas.clientWidth / Math.max(1, canvas.clientHeight), W = a >= 1 ? 320 : Math.round(320 * a), H = a >= 1 ? Math.round(320 / a) : 320;
       const c = await new Promise((res, rej) => hooks.shoot(() => { try { res(render(W, H)); } catch (e) { rej(e); } }));
       v.img = c.toDataURL('image/jpeg', 0.78); c.width = c.height = 0;
     } catch (e) { console.error(e); }
     views.unshift(v);
-    if (!store()) { v.img = ''; if (!store()) { views.shift(); toast('Sem espaço para mais vistas neste aparelho'); return paintViews(); } }
-    paintViews(); toast('Vista guardada');
+    if (!store()) { v.img = ''; if (!store()) { views.shift(); toast($t('No room for more views on this device')); return paintViews(); } }
+    paintViews(); toast($t('View saved'));
   };
 
   // back to a view: a short flight to the exact camera, the light set at once
@@ -292,7 +293,7 @@ export function initPhoto({ renderer, camera, canvas, controls, mobile, hooks })
   async function shareView(v) {
     const url = linkOf(v);
     if (mobile && navigator.share) { try { await navigator.share({ title: `${v.name} · Lisboa`, url }); return; } catch (e) { if (e.name === 'AbortError') return; } }
-    try { await navigator.clipboard.writeText(url); toast('Link copiado'); } catch { toast(url); }
+    try { await navigator.clipboard.writeText(url); toast($t('Link copied')); } catch { toast(url); }
   }
   paintViews();
 

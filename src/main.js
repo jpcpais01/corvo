@@ -45,6 +45,7 @@ import { createVisBuf, VISBUF } from './perf/visbuf.js';
 import { createMeshlets } from './perf/meshlets.js';
 import './corvo/tools.css';   // last: the tools' panels in the console's language (after every layer's own sheet)
 import { cvClass, CV } from './corvo/plate.js';
+import { $t } from './i18n/index.js';
 
 const isMobile = matchMedia('(pointer: coarse)').matches || Math.min(screen.width, screen.height) < 700;
 const BENCH = new URLSearchParams(location.search).has('bench');   // ?bench: fixed-view benchmark (src/bench.js); pins dpr + detail
@@ -1207,9 +1208,9 @@ const shell = createShell();
 const hud = initHud({ mount: shell.slots, onTime: (h, now, d) => { sunDay = d.doy; sunUtc = d.offset; setTime(h, now); }, onWeather: (fx) => { wxTarget = fx; } }); window.__hud = hud;
 // "Modo rápido" (opt-in, off by default): the screen-space LOD of ?lodv=2 — far blocks for buildings under ~2.5 px, thinned far
 // trees. ~1.5× fps at 8 km on João's laptop (29 → 43), but distant buildings read simpler, so never on unless chosen. Reloads.
-registerLayer({ id: 'rapido', label: 'Modo rápido', group: 'city', on: false,
+registerLayer({ id: 'rapido', label: $t('Fast mode'), group: 'city', on: false,
   icon: '<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>',
-  status: () => FAST ? 'mais fluido, prédios distantes simplificados' : 'detalhe máximo (padrão)',
+  status: () => FAST ? $t('smoother, distant buildings simplified') : $t('maximum detail (default)'),
   about: 'Performance mode: distant buildings are drawn as simple blocks and far trees thinned, for ~1.5x smoother views from high up. Off by default (full detail). Switching reloads the page.',
   set: (v) => { if (v === FAST) return; try { localStorage.setItem('ilisboa.fast', v ? '1' : '0'); } catch { /* private mode */ } location.reload(); } });
 // Shaders compile in the background before anything first draws with them (?warmadd=0: off). A program compiled at first draw
@@ -1486,7 +1487,7 @@ try {
   window.__settle = BENCH ? { bench: true } : await settle({ pending }); reveal();
 } catch (err) {
   console.error(err);
-  document.querySelector('#loading span').textContent = 'Lisboa não carregou. Recarregue a página.';
+  document.querySelector('#loading span').textContent = $t('{city} didn\'t load. Reload the page.');
 }
 window.__ready = true;
 if (BENCH) import('./bench.js').then((b) => b.runBench({ renderer, scene, camera, controls, ll, t0: 0 })).catch((e) => console.error('bench', e));

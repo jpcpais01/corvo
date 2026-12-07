@@ -1,6 +1,7 @@
 // Where a photo-mode shot stands in the real world: camera lat/lon, height, heading and tilt, the freguesia it looks
 // at and the named landmarks in frame. Sent with "Lugar real" so the model can draw the actual place from what it knows.
 import * as THREE from 'three';
+import { $t } from '../i18n/index.js';
 
 let data = null, loading = null;
 export function loadPlaces() {
@@ -59,7 +60,7 @@ export function describe(camera, target) {
     target: [+tlat.toFixed(5), +tlon.toFixed(5)], area: fr ? fr.name : null, inLisbon: !!fr && !muni, landmarks: names,
     text: `Camera at ${lat.toFixed(5)}° N, ${Math.abs(lon).toFixed(5)}° W, ${Math.round(p.y)} m above sea level, looking ${compass} (heading ${Math.round(heading)}°), `
       + `${Math.round(tilt)}° below the horizon, vertical field of view ${Math.round(camera.fov)}°, centred on ${tlat.toFixed(5)}° N, ${Math.abs(tlon).toFixed(5)}° W`
-      + (fr ? ` in ${fr.name}${fr.lvl === 8 ? ', Lisbon' : ''}, Portugal` : ', Lisbon area, Portugal') + '.'
+      + (fr ? ` in ${fr.name}${fr.lvl === 8 ? ', Lisbon' : ''}, Portugal` : $t(', {city} area')) + '.'
       + (names.length ? ` In view: ${names.join(', ')}.` : ''),
   };
 }

@@ -9,8 +9,9 @@ import { setLayer, listLayers, listAskTools, getAskTool, geo } from '../layers/r
 import { createLabels } from '../layers/labels.js';
 import { MASCOTS, regionAt } from './mascots.js';
 import './assistant.css';
+import { lang } from '../i18n/index.js';
 
-const PT = !/^en/i.test(navigator.language || 'pt');
+const PT = lang === 'pt';   // the app's language (src/i18n), not the browser's
 const T = PT ? {
   title: 'CORVO', sub: 'analista · Lisboa', ph: 'Pergunte ao analista…', hello: 'Analista CORVO. Pergunte o que se passa na cidade: anomalias, trânsito, multidões, voos, interferência GPS, linha de vista.',
   tips: ['Há anomalias na cidade agora?', 'Onde há mais gente neste momento?', 'Há interferência GPS em Portugal?', 'O que se vê do topo do Castelo?', 'Se a Ponte 25 de Abril fechar, o que acontece?'],
@@ -206,7 +207,7 @@ export function initAssistant({ camera, controls, canvas = document.querySelecto
       guide: region,
       live: hud.live(), hour: hud.live() ? null : hhmm(hud.hour()),
       selected: marks.selected?.name || null, following: f ? `${f.key} ${f.id}` : null,
-      layers: listLayers().filter((l) => l.on).map((l) => l.id), lang: navigator.language || 'pt-PT',
+      layers: listLayers().filter((l) => l.on).map((l) => l.id), lang: lang === 'pt' ? 'pt-PT' : 'en',
       catalog: listLayers().map((l) => ({ id: l.id, label: l.label, about: l.about || '', on: l.on, status: safe(l.status) })),
     };
   }

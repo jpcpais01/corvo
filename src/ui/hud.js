@@ -5,6 +5,7 @@
 // The card under the line also holds two pickers, both "Ao vivo" by default: the time of year (the sun of the 15th of any
 // month, ?mes=1…12) and the weather (?tempo=limpo|pouco|parcial|nublado|chuva|nevoeiro), which overrides the real one.
 //   const hud = initHud({ onTime(h, now, L), onWeather(fx) }) → hud.sunDay(), hud.utcOffset(), hud.hour(), hud.weatherPick()
+import { $t } from '../i18n/index.js';
 const TZ = 'Europe/Lisbon';
 const LAT = 38.7223, LON = -9.1393;
 const Q = new URLSearchParams(location.search);
@@ -19,7 +20,7 @@ function lisbon(d = new Date()) {
   const doy = Math.round((Date.UTC(p.year, p.month - 1, p.day) - Date.UTC(p.year, 0, 0)) / 86400000);
   return { ...p, h: p.hour + p.minute / 60 + p.second / 3600, offset, doy, date: new Date(Date.UTC(p.year, p.month - 1, p.day, 12)) };
 }
-const WD = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
+const WD = [$t('Sunday'), $t('Monday'), $t('Tuesday'), $t('Wednesday'), $t('Thursday'), $t('Friday'), $t('Saturday')];
 const MO = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 const dayLabel = (d) => `${WD[d.getUTCDay()].slice(0, 3).toUpperCase()} ${String(d.getUTCDate()).padStart(2, '0')} ${MO[d.getUTCMonth()].toUpperCase()}`;
 const hhmm = (h) => { h = ((h % 24) + 24) % 24; let H = Math.floor(h), M = Math.round((h - H) * 60); if (M === 60) { H = (H + 1) % 24; M = 0; } return `${H}:${String(M).padStart(2, '0')}`; };
@@ -45,20 +46,20 @@ const ICONS = {
 };
 // WMO weather codes → icon + Portuguese words
 function wmo(code) {
-  if (code === 0) return ['clear', 'Céu limpo'];
-  if (code === 1) return ['partly', 'Pouco nublado'];
-  if (code === 2) return ['partly', 'Parcialmente nublado'];
-  if (code === 3) return ['cloudy', 'Nublado'];
-  if (code === 45 || code === 48) return ['fog', 'Nevoeiro'];
-  if (code >= 51 && code <= 57) return ['drizzle', 'Chuvisco'];
-  if (code >= 61 && code <= 67) return ['rain', code >= 65 ? 'Chuva forte' : 'Chuva'];
-  if (code >= 71 && code <= 77) return ['snow', 'Neve'];
-  if (code >= 80 && code <= 82) return ['showers', 'Aguaceiros'];
-  if (code === 85 || code === 86) return ['snow', 'Aguaceiros de neve'];
-  if (code >= 95) return ['storm', 'Trovoada'];
+  if (code === 0) return ['clear', $t('Clear sky')];
+  if (code === 1) return ['partly', $t('Mostly clear')];
+  if (code === 2) return ['partly', $t('Partly cloudy')];
+  if (code === 3) return ['cloudy', $t('Cloudy')];
+  if (code === 45 || code === 48) return ['fog', $t('Fog')];
+  if (code >= 51 && code <= 57) return ['drizzle', $t('Drizzle')];
+  if (code >= 61 && code <= 67) return ['rain', code >= 65 ? $t('Heavy rain') : $t('Rain')];
+  if (code >= 71 && code <= 77) return ['snow', $t('Snow')];
+  if (code >= 80 && code <= 82) return ['showers', $t('Showers')];
+  if (code === 85 || code === 86) return ['snow', $t('Snow showers')];
+  if (code >= 95) return ['storm', $t('Thunderstorm')];
   return ['cloudy', '—'];
 }
-const COMPASS = ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'];
+const COMPASS = ['N', 'NE', 'E', 'SE', 'S', $t('SW'), 'O', $t('NW')];
 
 // an azulejo: glazed white tile, cobalt border, a four-petal flower and quarter-flowers in the corners (they meet the next tile's)
 const TILE = `<svg class="tile" viewBox="0 0 32 32" aria-hidden="true">
@@ -74,14 +75,14 @@ const TILE = `<svg class="tile" viewBox="0 0 32 32" aria-hidden="true">
 
 // the weather picker: cloud cover (%) for the sky and the light, rain (0…1) and fog (0…1) for the scenery, a WMO code for the icon
 const PICKS = {
-  limpo: { label: 'Limpo', cover: 0, rain: 0, fog: 0, code: 0 },
-  pouco: { label: 'Pouco nublado', cover: 22, rain: 0, fog: 0, code: 1 },
-  parcial: { label: 'Parcialmente nublado', cover: 50, rain: 0, fog: 0, code: 2 },
-  nublado: { label: 'Nublado', cover: 96, rain: 0, fog: 0, code: 3 },
-  chuva: { label: 'Chuva', cover: 100, rain: 1, fog: 0.25, code: 63 },
-  nevoeiro: { label: 'Nevoeiro', cover: 88, rain: 0, fog: 1, code: 45 },
+  limpo: { label: $t('Clear'), cover: 0, rain: 0, fog: 0, code: 0 },
+  pouco: { label: $t('Mostly clear'), cover: 22, rain: 0, fog: 0, code: 1 },
+  parcial: { label: $t('Partly cloudy'), cover: 50, rain: 0, fog: 0, code: 2 },
+  nublado: { label: $t('Cloudy'), cover: 96, rain: 0, fog: 0, code: 3 },
+  chuva: { label: $t('Rain'), cover: 100, rain: 1, fog: 0.25, code: 63 },
+  nevoeiro: { label: $t('Fog'), cover: 88, rain: 0, fog: 1, code: 45 },
 };
-const MONTHS = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
+const MONTHS = [$t('January'), $t('February'), $t('March'), $t('April'), $t('May'), $t('June'), $t('July'), $t('August'), $t('September'), $t('October'), $t('November'), $t('December')];
 // what the live weather code means for the scenery
 const fxOf = (code) => ({ rain: code >= 95 || (code >= 80 && code <= 82) || (code >= 61 && code <= 67) ? 1 : code >= 51 && code <= 57 ? 0.45 : 0, fog: code === 45 || code === 48 ? 1 : 0 });
 
@@ -90,15 +91,15 @@ export function initHud({ onTime, onWeather = () => {}, mount = {} }) {
   // slider is the console's timeline (src/corvo/shell.js hands both places in `mount`)
   const el = document.createElement('div');
   el.className = 'cx-envbox';
-  el.innerHTML = `
-    <button type="button" class="hud-line cx-env" aria-expanded="false" aria-label="Tempo em Lisboa">
+  el.innerHTML = $t`
+    <button type="button" class="hud-line cx-env" aria-expanded="false" aria-label="Weather in {city}">
       <span class="hud-day"></span><span class="hud-time" hidden><b></b><em class="live-dot"></em></span>
       <span class="hud-wx" hidden><svg viewBox="0 0 24 24" aria-hidden="true"></svg><b class="hud-temp"></b></span>
     </button>
-    <div class="hud-more cx-pop" hidden><h6 class="cx-cap">AMBIENTE · LISBOA</h6><div class="wx-info"></div>
+    <div class="hud-more cx-pop" hidden><h6 class="cx-cap">ENVIRONMENT · {CITY}</h6><div class="wx-info"></div>
       <div class="hud-picks">
-        <label><span>Época do ano</span><select class="pick-mes"><option value="">Ao vivo</option>${MONTHS.map((m, i) => `<option value="${i + 1}">${m}</option>`).join('')}</select></label>
-        <label><span>Tempo</span><select class="pick-tempo"><option value="">Ao vivo</option>${Object.entries(PICKS).map(([k, p]) => `<option value="${k}">${p.label}</option>`).join('')}</select></label>
+        <label><span>Time of year</span><select class="pick-mes"><option value="">Live</option>${MONTHS.map((m, i) => `<option value="${i + 1}">${m}</option>`).join('')}</select></label>
+        <label><span>Weather</span><select class="pick-tempo"><option value="">Live</option>${Object.entries(PICKS).map(([k, p]) => `<option value="${k}">${p.label}</option>`).join('')}</select></label>
       </div></div>`;
   (mount.env || document.body).appendChild(el);
   const $ = (s) => el.querySelector(s);
@@ -119,8 +120,8 @@ export function initHud({ onTime, onWeather = () => {}, mount = {} }) {
   if (mount.time) mount.time.appendChild(sunBox);
   slider.min = 0; slider.max = 24; slider.step = 1 / 60;
   const nowBtn = document.createElement('button');
-  nowBtn.type = 'button'; nowBtn.className = 'now'; nowBtn.innerHTML = '<i></i><span>Agora</span>';
-  nowBtn.title = 'Voltar ao tempo real';
+  nowBtn.type = 'button'; nowBtn.className = 'now'; nowBtn.innerHTML = $t('<i></i><span>Now</span>');
+  nowBtn.title = $t('Back to real time');
   sunBox.querySelector('#clock')?.replaceWith(nowBtn);
   const track = document.createElement('span'); track.className = 'track';
   slider.replaceWith(track); track.appendChild(slider);
@@ -130,7 +131,7 @@ export function initHud({ onTime, onWeather = () => {}, mount = {} }) {
   let live = !isFinite(pinned), L = lisbon(), hour = live ? L.h : pinned;
   const setLive = (v) => {
     live = v; el.classList.toggle('live', v); sunBox.classList.toggle('live', v);
-    nowBtn.setAttribute('aria-pressed', String(v)); nowBtn.querySelector('span').textContent = v ? 'AO VIVO' : 'VOLTAR AO VIVO';
+    nowBtn.setAttribute('aria-pressed', String(v)); nowBtn.querySelector('span').textContent = v ? $t('LIVE') : $t('BACK TO LIVE');
     document.documentElement.classList.toggle('cx-sim', !v);
   };
   function apply(now) {
@@ -227,18 +228,18 @@ export function initHud({ onTime, onWeather = () => {}, mount = {} }) {
     line.title = words;
     // the expanded card
     const rows = [];
-    const when = P ? 'escolhido abaixo' : useNow ? 'agora' : hour > L.h ? `previsão · hora simulada ${hhmm(Math.round(hour))}` : `hora simulada ${hhmm(Math.round(hour))}`;
+    const when = P ? 'escolhido abaixo' : useNow ? 'agora' : hour > L.h ? $t`forecast · simulated time ${hhmm(Math.round(hour))}` : $t`simulated time ${hhmm(Math.round(hour))}`;
     rows.push(`<p class="cond"><b>${words}</b><span>${when}</span></p>`);
-    if (useNow && c.apparent_temperature != null) rows.push(`<p><span>Sensação</span><b>${Math.round(c.apparent_temperature)}°</b></p>`);
+    if (useNow && c.apparent_temperature != null) rows.push($t`<p><span>Feels like</span><b>${Math.round(c.apparent_temperature)}°</b></p>`);
     const wind = useNow ? c.wind_speed_10m : x.wind;
-    if (wind != null) rows.push(`<p><span>Vento</span><b>${Math.round(wind)} km/h${useNow && c.wind_direction_10m != null ? ' ' + COMPASS[Math.round(c.wind_direction_10m / 45) % 8] : ''}</b></p>`);
-    if (useNow && c.relative_humidity_2m != null) rows.push(`<p><span>Humidade</span><b>${Math.round(c.relative_humidity_2m)}%</b></p>`);
-    if (!useNow && x.pop != null) rows.push(`<p><span>Chuva</span><b>${Math.round(x.pop)}%</b></p>`);
+    if (wind != null) rows.push($t`<p><span>Wind</span><b>${Math.round(wind)} km/h${useNow && c.wind_direction_10m != null ? ' ' + COMPASS[Math.round(c.wind_direction_10m / 45) % 8] : ''}</b></p>`);
+    if (useNow && c.relative_humidity_2m != null) rows.push($t`<p><span>Humidity</span><b>${Math.round(c.relative_humidity_2m)}%</b></p>`);
+    if (!useNow && x.pop != null) rows.push($t`<p><span>Rain</span><b>${Math.round(x.pop)}%</b></p>`);
     const d = W.daily, k = d?.time?.indexOf(`${L.year}-${String(L.month).padStart(2, '0')}-${String(L.day).padStart(2, '0')}`) ?? -1;
     if (k >= 0) {
-      if (d.temperature_2m_max) rows.push(`<p><span>Máx · mín</span><b>${Math.round(d.temperature_2m_max[k])}° · ${Math.round(d.temperature_2m_min[k])}°</b></p>`);
+      if (d.temperature_2m_max) rows.push($t`<p><span>Max · min</span><b>${Math.round(d.temperature_2m_max[k])}° · ${Math.round(d.temperature_2m_min[k])}°</b></p>`);
       const t = (s) => (s ? s.slice(11, 16).replace(/^0/, '') : '—');
-      if (d.sunrise) rows.push(`<p><span>Nascer · pôr do sol</span><b>${t(d.sunrise[k])} · ${t(d.sunset[k])}</b></p>`);
+      if (d.sunrise) rows.push($t`<p><span>Sunrise · sunset</span><b>${t(d.sunrise[k])} · ${t(d.sunset[k])}</b></p>`);
     }
     rows.push('<small>Open-Meteo</small>');
     info.innerHTML = rows.join('');
