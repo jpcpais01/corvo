@@ -1,5 +1,5 @@
 // Intel bus: every CORVO engine (orbits, deception, intent, horizon, …) reports its current alerts here under its own
-// source name; the ops bar (src/corvo/ops.js) merges them with the backend's anomalies. Each report replaces that
+// source name; the console's alert engine (src/corvo/alerts.js) merges them with the backend's anomalies. Each report replaces that
 // source's previous list, so an engine just reports what is true now.
 // alert: { id, sev 0 watch | 1 notable | 2 real alert, kind 'ÓRBITA' …, title, where?, lat?, lon?, x?, y?, t (unix s), layer? }
 const by = new Map(), subs = new Set();

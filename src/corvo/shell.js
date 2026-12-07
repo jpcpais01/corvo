@@ -1,0 +1,266 @@
+// CORVO console: the whole interface around the 3D city, built for one loop: watch → alert → investigate → analyse → brief.
+//
+//   top bar    brand · threat state · command search (⌘K) · Lisbon + Zulu clock · environment · feed health · look · sound · analyst
+//   rail       the five stages of the loop (keys 1–5), then the modes (photo, drive…)
+//   workspace  the open stage's panel, beside the rail: 01 VIGIAR (sensors + layers + feeds) · 02 ALERTAS (triage queue)
+//              · 03 DOSSIÊ (subject + case file) · 04 ANÁLISE (tools) · 05 BRIEFING (situation report, export)
+//   timeline   the clock of the scene (live or scrubbed), the view's coordinates (decimal + MGRS), north
+//   inspector  entity cards from the layers (vehicles, stations, cameras…) stack top right, under the bar
+//   strike     a NEW red alert: the edge flashes red twice, a chime, a hard card at the top that stays until triaged
+// Phones: the rail becomes a tab bar, the workspace a bottom sheet, the timeline folds into the clock.
+//
+// Hooks kept from the earlier shell: registerLayer/registerAction (src/layers/registry.js) feed the stages; alerts come
+// from src/corvo/alerts.js (backend + deep-intel bus); the tactical look is src/corvo/view.js; the logo slot is
+// src/corvo/raven.js; window.__ops keeps { poll, alerts, level, openPalette, openList, strike, view }.
+import './shell.css';
+import { listLayers, listActions, setLayer, registerAction, onLayersChange, geo } from '../layers/registry.js';
+import { logo } from './raven.js';
+import { view } from './view.js';
+import { createAlerts, STATE } from './alerts.js';
+import { svg, I } from './icons.js';
+import { lisHMS, mgrs, esc } from './geo.js';
+import { createPalette } from './palette.js';
+import { createStages } from './stages.js';
+import { createDossier } from './dossier.js';
+
+const typing = () => /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName) || document.activeElement?.isContentEditable;
+const store = (k, v) => { try { localStorage.setItem(k, v); } catch { /* private mode */ } };
+const read = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
+export const STAGES = [
+  { id: 'watch', n: '01', label: 'Vigiar', icon: I.watch, sub: 'Sensores, camadas e fontes' },
+  { id: 'alerts', n: '02', label: 'Alertas', icon: I.alerts, sub: 'Triagem do que mudou' },
+  { id: 'dossier', n: '03', label: 'Dossiê', icon: I.dossier, sub: 'Sujeito em análise e caso' },
+  { id: 'analysis', n: '04', label: 'Análise', icon: I.analysis, sub: 'Ferramentas sobre um local ou hora' },
+  { id: 'brief', n: '05', label: 'Briefing', icon: I.brief, sub: 'Relatório de situação' },
+];
+// entity cards the layers open (they keep their own logic; the console gives them one place to live)
+const CARDS = '.live-card, .lm-card, .map-card, .st-card, .ev-card, .cam-card, .inf-card, .sight-card, .an-card, .pat-card, .seis-card, .reach-card';
+
+// The skeleton is built first (the clock mounts into it at start-up); start() wires it once the layers and the analyst exist.
+export function createShell() {
+  const root = document.documentElement;
+  const phone = matchMedia('(max-width: 640px)');
+  const top = document.createElement('header'); top.className = 'cx-top';
+  top.innerHTML = `
+    <div class="cx-brand">${logo('cx-mark')}<b>CORVO</b></div>
+    <button type="button" class="cx-threat s0" title="Estado de ameaça · abrir alertas"><i class="cx-dot"></i><b>NORMAL</b><span class="cx-tally"></span></button>
+    <button type="button" class="cx-search" aria-label="Procurar (⌘K)">${svg(I.search)}<span>Procurar local, entidade, camada ou comando</span><kbd>⌘K</kbd></button>
+    <div class="cx-tr">
+      <div class="cx-clock" title="Hora de Lisboa · hora Zulu (UTC)"><b class="lis">--:--:--</b><small>LIS</small><span class="z">--:--Z</span></div>
+      <div class="cx-envslot"></div>
+      <button type="button" class="cx-feeds" title="Saúde das fontes"><span class="bars"></span><small>--</small></button>
+      <div class="cx-vista" role="group" aria-label="Vista"><button type="button" data-v="1" title="Vista tática (V)">TÁT</button><button type="button" data-v="0" title="Vista real (V)">REAL</button></div>
+      <button type="button" class="cx-ic cx-mute" aria-label="Som dos alertas"></button>
+      <button type="button" class="cx-ask" aria-label="Analista">${svg(I.ask)}<span>Analista</span></button>
+    </div>`;
+  const rail = document.createElement('nav'); rail.className = 'cx-rail'; rail.setAttribute('aria-label', 'Fluxo de análise');
+  rail.innerHTML = STAGES.map((s) => `<button type="button" class="cx-stage" data-s="${s.id}" title="${s.label} (${+s.n})"><span class="n">${s.n}</span>${svg(s.icon)}<span class="l">${s.label}</span><b class="badge" hidden></b></button>`).join('')
+    + '<span class="cx-rail-gap"></span><div class="cx-modes" role="group" aria-label="Modos"></div>';
+  const ws = document.createElement('aside'); ws.className = 'cx-ws'; ws.hidden = true;
+  ws.innerHTML = '<i class="cx-grab" aria-hidden="true"></i><header><span class="cx-cap"></span><h2></h2><p></p><button type="button" class="cx-ic x" aria-label="Fechar">' + svg(I.close) + '</button></header><div class="cx-ws-body"></div>';
+  const bot = document.createElement('footer'); bot.className = 'cx-time';
+  bot.innerHTML = '<div class="cx-timeslot"></div><div class="cx-pos"><span class="cx-mgrs" title="MGRS (WGS-84) do centro da vista"></span><div class="cx-coordslot"></div><button type="button" class="cx-ic cx-north" title="Apontar a norte" aria-label="Apontar a norte">' + svg(I.north) + '</button></div>';
+  const frame = document.createElement('div'); frame.className = 'cx-frame'; frame.setAttribute('aria-hidden', 'true'); frame.innerHTML = '<i class="tl"></i><i class="tr"></i><i class="bl"></i><i class="br"></i>';
+  const edge = document.createElement('div'); edge.className = 'cx-edge'; edge.setAttribute('aria-hidden', 'true');
+  const toasts = document.createElement('div'); toasts.className = 'cx-toasts';
+  const legends = document.createElement('div'); legends.className = 'cx-legends';
+  document.body.append(frame, edge, top, rail, ws, bot, legends, toasts);
+  root.classList.add('cx');
+
+  const slots = { env: top.querySelector('.cx-envslot'), time: bot.querySelector('.cx-timeslot') };
+  // hour marks under the timeline's track (the clock module moves its slider in at start-up)
+  const hours = () => { const tr = bot.querySelector('.sun .track'); if (tr) tr.insertAdjacentHTML('beforeend', `<span class="cx-hours" aria-hidden="true">${['00', '03', '06', '09', '12', '15', '18', '21', '24'].map((h) => `<i>${h}</i>`).join('')}</span>`); };
+  // Lisbon + Zulu clock, every second
+  const lis = top.querySelector('.cx-clock .lis'), zul = top.querySelector('.cx-clock .z');
+  const tick = () => { const d = new Date(); lis.textContent = lisHMS.format(d); zul.textContent = `${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')}Z`; };
+  tick(); setInterval(tick, 1000);
+  // phones: the clock opens the timeline (it folds away otherwise)
+  top.querySelector('.cx-clock').addEventListener('click', () => { if (phone.matches) root.classList.toggle('cx-timeopen'); });
+
+  function start({ marks, alf, coords, camera, canvas, controls, ground }) {
+    hours();
+    const alerts = createAlerts();
+    const ctx = { alerts, marks, alf, coords, camera, canvas, controls, ground, phone, open, close, refresh: () => paint(), flyTo, setLayer };
+    function flyTo(lat, lon, range = 1200) {
+      if (!isFinite(lat)) return;
+      const [x, y] = geo.toLocal(lat, lon);
+      if (isFinite(x) && Math.hypot(x, y) < 120000) marks?.flyTo?.(x, y, range, { orbit: true });
+    }
+    const dossier = createDossier(ctx); ctx.dossier = dossier;
+    const stages = createStages(ctx); ctx.stages = stages;
+    const palette = createPalette(ctx); ctx.palette = palette;
+
+    // ── stage routing ──
+    let current = null;
+    const head = ws.querySelector('header'), body = ws.querySelector('.cx-ws-body');
+    function open(id, opts = {}) {
+      const s = STAGES.find((x) => x.id === id); if (!s) return;
+      if (current === id && opts.toggle) return close();
+      current = id; ws.hidden = false; ws.dataset.s = id;
+      head.querySelector('.cx-cap').textContent = `${s.n} / ${s.label.toUpperCase()}`;
+      head.querySelector('h2').textContent = s.label; head.querySelector('p').textContent = s.sub;
+      root.classList.add('cx-wsopen');
+      for (const b of rail.querySelectorAll('.cx-stage')) b.setAttribute('aria-current', String(b.dataset.s === id));
+      body.scrollTop = 0; paint(opts);
+      if (!phone.matches) store('corvo.stage', id);
+    }
+    function close() {
+      current = null; ws.hidden = true; delete ws.dataset.s; root.classList.remove('cx-wsopen');
+      for (const b of rail.querySelectorAll('.cx-stage')) b.setAttribute('aria-current', 'false');
+      if (!phone.matches) store('corvo.stage', '');
+    }
+    function paint(opts = {}) { if (current) stages.render(current, body, opts); paintRail(); }
+    rail.addEventListener('click', (e) => { const b = e.target.closest('.cx-stage'); if (b) open(b.dataset.s, { toggle: true }); });
+    head.querySelector('.x').onclick = close;
+    // phones: drag the sheet's handle down to close it; a tap on the map folds it
+    { let y0 = null; const g = ws.querySelector('.cx-grab');
+      g.addEventListener('pointerdown', (e) => { y0 = e.clientY; });
+      addEventListener('pointerup', (e) => { if (y0 != null && e.clientY - y0 > 40) close(); y0 = null; }); }
+    canvas.addEventListener('pointerdown', () => { if (phone.matches && current) close(); root.classList.remove('cx-timeopen'); });
+
+    // ── top bar ──
+    const threat = top.querySelector('.cx-threat');
+    threat.onclick = () => open('alerts', { toggle: current === 'alerts' });
+    top.querySelector('.cx-search').onclick = () => palette.open();
+    top.querySelector('.cx-feeds').onclick = () => open('watch', { focus: 'feeds' });
+    const mute = top.querySelector('.cx-mute');
+    const paintMute = () => { mute.innerHTML = svg(alerts.muted ? I.mute : I.sound); mute.title = alerts.muted ? 'Som dos alertas desligado' : 'Som dos alertas ligado'; mute.setAttribute('aria-pressed', String(!alerts.muted)); };
+    mute.onclick = () => { alerts.setMuted(!alerts.muted); paintMute(); }; paintMute();
+    const vista = top.querySelector('.cx-vista');
+    const paintVista = () => { for (const b of vista.children) b.setAttribute('aria-pressed', String(b.dataset.v === (view.tactical ? '1' : '0'))); };
+    vista.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) view.set(b.dataset.v === '1'); });
+    view.on(paintVista); paintVista();
+    // the look stays a mode too (palette, key V), as before
+    const vAct = registerAction({ id: 'vista', label: 'Vista tática', key: 'V', icon: I.eye, run: () => view.toggle() });
+    vAct.setActive(view.tactical); view.on((v) => vAct.setActive(v));
+    const ask = top.querySelector('.cx-ask');
+    ask.onclick = () => (alf?.isOpen ? alf.close() : alf?.open());
+    // the analyst docks on the right: cards and the right edge make room for it
+    const alfRoot = document.querySelector('.alf');
+    if (alfRoot) {
+      const sync = () => { const o = alfRoot.classList.contains('open'); root.classList.toggle('cx-alfopen', o); ask.setAttribute('aria-pressed', String(o)); if (o && phone.matches) close(); };
+      new MutationObserver(sync).observe(alfRoot, { attributes: true, attributeFilter: ['class'] }); sync();
+    }
+
+    // ── threat state + feeds ──
+    function paintThreat() {
+      const L = alerts.level, live = alerts.list.filter((a) => !a.ack);
+      threat.className = `cx-threat s${L}`; root.dataset.threat = L;
+      threat.querySelector('b').textContent = STATE[L];
+      const r = live.filter((a) => a.sev >= 2).length, w = live.filter((a) => a.sev === 1).length;
+      threat.querySelector('.cx-tally').innerHTML = (r ? `<span class="r">${r}</span>` : '') + (w ? `<span class="w">${w}</span>` : '') + (!r && !w ? '<span>0</span>' : '');
+    }
+    const feedsBtn = top.querySelector('.cx-feeds');
+    function paintFeeds(rows, age) {
+      const ok = rows.filter((r) => r.s === 2).length;
+      feedsBtn.querySelector('.bars').innerHTML = rows.map((r) => `<i class="f${r.s < 0 ? 0 : r.s}" title="${esc(r.k)}"></i>`).join('');
+      feedsBtn.querySelector('small').textContent = `${ok}/${rows.length}`;
+      feedsBtn.title = `Fontes: ${rows.map((r) => `${r.k} ${['sem dados', 'parcial', 'ok'][Math.max(0, r.s)]}`).join(' · ')}${age != null ? ` · ciclo há ${age < 120 ? age + ' s' : Math.round(age / 60) + ' min'}` : ''}`;
+    }
+    alerts.on('feeds', (rows, age) => { paintFeeds(rows, age); if (current === 'watch') paint(); });
+    alerts.on('change', () => { paintThreat(); if (current === 'alerts' || current === 'brief' || current === 'dossier') paint(); else paintRail(); });
+    alerts.on('strike', (a) => strike(a));
+
+    function paintRail() {
+      const live = alerts.list.filter((a) => !a.ack && a.sev >= 1), hi = Math.max(0, ...live.map((a) => a.sev));
+      const ab = rail.querySelector('[data-s="alerts"] .badge'); ab.hidden = !live.length; ab.textContent = live.length; ab.className = `badge s${hi}`;
+      const db = rail.querySelector('[data-s="dossier"] .badge'), n = dossier.caseSize(); db.hidden = !n; db.textContent = n; db.className = 'badge';
+      const on = listLayers().filter((l) => l.on && l.group !== 'analise').length, wb = rail.querySelector('[data-s="watch"] .badge');
+      wb.hidden = !on; wb.textContent = on; wb.className = 'badge dim';
+      const tools = listLayers().filter((l) => l.on && l.group === 'analise').length, tb = rail.querySelector('[data-s="analysis"] .badge');
+      tb.hidden = !tools; tb.textContent = tools; tb.className = 'badge acc';
+    }
+
+    // ── strike: a new red alert hits hard ──
+    function strike(a) {
+      for (const el of [edge, threat]) { el.classList.remove('hit'); void el.offsetWidth; el.classList.add('hit'); }
+      alerts.chime();
+      if (!a) return;
+      const t = document.createElement('div'); t.className = 'cx-toast'; t.setAttribute('role', 'alert');
+      t.innerHTML = `<div class="hd"><b>ALERTA</b><span>${esc(a.kind)}</span><em>${new Intl.DateTimeFormat('pt-PT', { timeZone: 'Europe/Lisbon', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date())} LIS</em></div>
+        <p class="ti">${esc(a.title)}</p>${a.where ? `<p class="wh">${esc(a.where)}</p>` : ''}${a.why ? `<p class="wy">${esc(a.why)}</p>` : ''}
+        <div class="acts"><button type="button" class="go">${svg(I.dossier)}Investigar</button><button type="button" class="ack">${svg(I.check)}Visto</button></div>`;
+      t.querySelector('.go').onclick = () => { dossier.openAlert(a); t.remove(); };
+      t.querySelector('.ack').onclick = () => { alerts.ack(a.id); t.remove(); };
+      toasts.prepend(t); while (toasts.children.length > 3) toasts.lastChild.remove();
+    }
+
+    // ── modes (photo, drive, …) on the rail ──
+    const modes = rail.querySelector('.cx-modes');
+    function paintModes() {
+      for (const a of listActions()) {
+        if (a.id === 'vista') continue;   // the look has its own switch in the top bar
+        let b = modes.querySelector(`[data-a="${a.id}"]`);
+        if (!b) {
+          b = document.createElement('button'); b.type = 'button'; b.dataset.a = a.id; b.className = 'cx-mode';
+          b.innerHTML = svg(a.icon); b.title = a.key ? `${a.label} (${a.key})` : a.label; b.setAttribute('aria-label', a.label);
+          b.onclick = () => { if (phone.matches) close(); a.run(); };
+          modes.appendChild(b);
+        }
+        b.setAttribute('aria-pressed', String(!!a.active));
+      }
+    }
+
+    // ── legends of the layers that are on, bottom left of the map ──
+    const legendEls = new Map();
+    function paintLegends() {
+      for (const l of listLayers()) {
+        if (!l.legend) continue;
+        let lg = legendEls.get(l.id);
+        if (!lg) {
+          lg = typeof l.legend === 'string' ? Object.assign(document.createElement('div'), { innerHTML: l.legend }) : l.legend;
+          lg.classList.add('legend'); lg.dataset.layer = l.id; legendEls.set(l.id, lg); legends.appendChild(lg);
+        }
+        lg.hidden = !l.on;
+      }
+    }
+    let raf = 0;
+    onLayersChange(() => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; paintModes(); paintLegends(); if (current === 'watch' || current === 'analysis') paint(); else paintRail(); }); });
+
+    // ── the inspector: an entity card from a layer becomes the dossier's "in focus" (and can be pinned to the case) ──
+    let focusEl = null;
+    const seen = new WeakSet();
+    const watchCard = (el) => { if (seen.has(el)) return; seen.add(el); new MutationObserver(() => cardChanged(el)).observe(el, { attributes: true, attributeFilter: ['hidden', 'class'] }); cardChanged(el); };
+    function cardChanged(el) {
+      const vis = !el.hidden && el.isConnected && getComputedStyle(el).display !== 'none';
+      if (vis) focusEl = el; else if (focusEl === el) focusEl = null;
+      root.classList.toggle('cx-card', !!document.querySelector(`:is(${CARDS}):not([hidden])`));
+      dossier.setFocus(focusEl);
+    }
+    new MutationObserver((ms) => { for (const m of ms) for (const n of m.addedNodes) if (n.nodeType === 1 && n.matches?.(CARDS)) watchCard(n); }).observe(document.body, { childList: true });
+    document.querySelectorAll(CARDS).forEach(watchCard);
+
+    // ── the timeline's right side: the view's position (the coords readout) + MGRS + north ──
+    if (coords?.el) bot.querySelector('.cx-coordslot').appendChild(coords.el);
+    bot.querySelector('.cx-north').onclick = () => coords?.faceNorth?.();
+    const mg = bot.querySelector('.cx-mgrs');
+    let mgLast = '';
+    setInterval(() => { const T = controls.target; const [lat, lon] = geo.toLatLon(T.x, -T.z); const s = mgrs(lat, lon); if (s !== mgLast) { mgLast = s; mg.textContent = s; } }, 500);
+
+    // ── right-click (long-press on phones) on the city: a dossier of that place ──
+    canvas.addEventListener('contextmenu', (e) => {
+      if (document.body.classList.contains('driving')) return;
+      const p = dossier.pickPlace(e.clientX, e.clientY); if (!p) return;
+      e.preventDefault(); dossier.openPlace(p.lat, p.lon, { alt: p.alt, roof: p.roof });
+    });
+
+    // ── keys ──
+    addEventListener('keydown', (e) => {
+      if (e.metaKey || e.ctrlKey || e.altKey || typing() || document.body.classList.contains('driving') || document.body.classList.contains('photo')) return;
+      const k = e.key.toLowerCase();
+      if (/^[1-5]$/.test(k)) { open(STAGES[+k - 1].id, { toggle: true }); e.preventDefault(); }
+      else if (k === 'v') view.toggle();
+      else if (k === '/') { e.preventDefault(); open('watch', { focus: 'search' }); }
+      else if (k === 'escape' && current) close();
+    });
+    addEventListener('keydown', (e) => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); palette.open(); } });
+
+    paintModes(); paintLegends(); paintThreat(); paintRail();
+    // desktop opens on the last stage used (Vigiar the first time); phones start on the map
+    const last = read('corvo.stage');
+    if (!phone.matches) { if (last !== '') open(last || 'watch'); }
+    window.__ops = { poll: alerts.poll, get alerts() { return alerts.list; }, get level() { return alerts.level; }, openPalette: () => palette.open(), openList: () => open('alerts'), strike: (a) => (a ? strike(a) : alerts.test()), view, open, close, dossier, engine: alerts };
+    return ctx;
+  }
+  return { slots, start };
+}

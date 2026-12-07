@@ -1,11 +1,10 @@
-// Heads-up display, top left: the "Lisboa" wordmark, then the day, the time and the weather in Lisbon.
+// The clock and the weather of the CORVO console: the day + weather readout in the top bar, the timeline's slider.
 // It also owns the clock: by default the scene follows Lisbon's real time (and today's real sun); dragging the
 // time slider leaves "live" for any hour of today, and "Agora" goes back. The weather follows the slider too:
 // the hour shown is the hour forecast (Open-Meteo, keyless), "agora" when live.
 // The card under the line also holds two pickers, both "Ao vivo" by default: the time of year (the sun of the 15th of any
 // month, ?mes=1…12) and the weather (?tempo=limpo|pouco|parcial|nublado|chuva|nevoeiro), which overrides the real one.
 //   const hud = initHud({ onTime(h, now, L), onWeather(fx) }) → hud.sunDay(), hud.utcOffset(), hud.hour(), hud.weatherPick()
-import { logo } from '../corvo/raven.js';
 const TZ = 'Europe/Lisbon';
 const LAT = 38.7223, LON = -9.1393;
 const Q = new URLSearchParams(location.search);
@@ -22,7 +21,7 @@ function lisbon(d = new Date()) {
 }
 const WD = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
 const MO = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
-const dayLabel = (d) => { const w = WD[d.getUTCDay()]; return `<span class="wd-l">${w}</span><span class="wd-s">${w.slice(0, 3)}</span>, ${d.getUTCDate()} ${MO[d.getUTCMonth()]}`; };
+const dayLabel = (d) => `${WD[d.getUTCDay()].slice(0, 3).toUpperCase()} ${String(d.getUTCDate()).padStart(2, '0')} ${MO[d.getUTCMonth()].toUpperCase()}`;
 const hhmm = (h) => { h = ((h % 24) + 24) % 24; let H = Math.floor(h), M = Math.round((h - H) * 60); if (M === 60) { H = (H + 1) % 24; M = 0; } return `${H}:${String(M).padStart(2, '0')}`; };
 
 // ─── weather icons (24×24, stroked; the sun is filled amber, drops cobalt) ───
@@ -86,21 +85,22 @@ const MONTHS = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Jul
 // what the live weather code means for the scenery
 const fxOf = (code) => ({ rain: code >= 95 || (code >= 80 && code <= 82) || (code >= 61 && code <= 67) ? 1 : code >= 51 && code <= 57 ? 0.45 : 0, fog: code === 45 || code === 48 ? 1 : 0 });
 
-export function initHud({ onTime, onWeather = () => {} }) {
-  const el = document.createElement('header');
-  el.className = 'hud';
+export function initHud({ onTime, onWeather = () => {}, mount = {} }) {
+  // CORVO console: the environment readout (day · weather) sits in the top bar, its detail card drops from it; the clock
+  // slider is the console's timeline (src/corvo/shell.js hands both places in `mount`)
+  const el = document.createElement('div');
+  el.className = 'cx-envbox';
   el.innerHTML = `
-    <h1 class="wordmark">${logo()}<span>CORVO</span><small class="cv-sub">SALA DE OPERAÇÕES · LISBOA</small></h1>
-    <button type="button" class="hud-line" aria-expanded="false" aria-label="Tempo em Lisboa">
-      <span class="hud-day"></span><i class="dot-sep"></i><span class="hud-time"><b></b><em class="live-dot" title="ao vivo"></em></span>
-      <span class="hud-wx" hidden><i class="dot-sep"></i><svg viewBox="0 0 24 24" aria-hidden="true"></svg><b class="hud-temp"></b></span>
+    <button type="button" class="hud-line cx-env" aria-expanded="false" aria-label="Tempo em Lisboa">
+      <span class="hud-day"></span><span class="hud-time" hidden><b></b><em class="live-dot"></em></span>
+      <span class="hud-wx" hidden><svg viewBox="0 0 24 24" aria-hidden="true"></svg><b class="hud-temp"></b></span>
     </button>
-    <div class="hud-more" hidden><div class="wx-info"></div>
+    <div class="hud-more cx-pop" hidden><h6 class="cx-cap">AMBIENTE · LISBOA</h6><div class="wx-info"></div>
       <div class="hud-picks">
         <label><span>Época do ano</span><select class="pick-mes"><option value="">Ao vivo</option>${MONTHS.map((m, i) => `<option value="${i + 1}">${m}</option>`).join('')}</select></label>
         <label><span>Tempo</span><select class="pick-tempo"><option value="">Ao vivo</option>${Object.entries(PICKS).map(([k, p]) => `<option value="${k}">${p.label}</option>`).join('')}</select></label>
       </div></div>`;
-  document.body.appendChild(el);
+  (mount.env || document.body).appendChild(el);
   const $ = (s) => el.querySelector(s);
   const line = $('.hud-line'), more = $('.hud-more'), info = $('.wx-info'), wxEl = $('.hud-wx');
   const mesSel = $('.pick-mes'), tempoSel = $('.pick-tempo');
@@ -116,9 +116,11 @@ export function initHud({ onTime, onWeather = () => {} }) {
 
   // ─── the clock ───
   const slider = document.getElementById('time'), sunBox = slider.closest('.sun');
+  if (mount.time) mount.time.appendChild(sunBox);
   slider.min = 0; slider.max = 24; slider.step = 1 / 60;
   const nowBtn = document.createElement('button');
   nowBtn.type = 'button'; nowBtn.className = 'now'; nowBtn.innerHTML = '<i></i><span>Agora</span>';
+  nowBtn.title = 'Voltar ao tempo real';
   sunBox.querySelector('#clock')?.replaceWith(nowBtn);
   const track = document.createElement('span'); track.className = 'track';
   slider.replaceWith(track); track.appendChild(slider);
@@ -128,7 +130,8 @@ export function initHud({ onTime, onWeather = () => {} }) {
   let live = !isFinite(pinned), L = lisbon(), hour = live ? L.h : pinned;
   const setLive = (v) => {
     live = v; el.classList.toggle('live', v); sunBox.classList.toggle('live', v);
-    nowBtn.setAttribute('aria-pressed', String(v)); nowBtn.querySelector('span').textContent = v ? 'Ao vivo' : 'Agora';
+    nowBtn.setAttribute('aria-pressed', String(v)); nowBtn.querySelector('span').textContent = v ? 'AO VIVO' : 'VOLTAR AO VIVO';
+    document.documentElement.classList.toggle('cx-sim', !v);
   };
   function apply(now) {
     slider.value = hour;

@@ -1,0 +1,120 @@
+// CORVO alert engine: the data side of the watch floor (the console draws it, src/corvo/shell.js).
+//   · polls the backend every minute: pattern-of-life anomalies, quakes, GNSS degradation + likely jammer sources, big crowds
+//   · merges whatever the deep-intel engines push through src/intel/deep/bus.js between polls
+//   · severity is CORVO's own calibration (the pattern detector rates many routine bus deviations "high": those are a
+//     watch, not an alert). Learning-phase detections are counted apart and never raised.
+//   · a NEW red alert "strikes": subscribers get it once (edge flash, chime, sticky card); acknowledging is per browser.
+// Events: on('change', fn(alerts)), on('strike', fn(alert)), on('feeds', fn(rows, age)).
+import { geo } from '../layers/registry.js';
+import { intelAlerts, onIntel } from '../intel/deep/bus.js';
+
+export const km = (a, b, c, d) => { const R = 6371, p = Math.PI / 180, x = Math.sin(((c - a) * p) / 2) ** 2 + Math.cos(a * p) * Math.cos(c * p) * Math.sin(((d - b) * p) / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(x)); };
+export const LIS = [38.7223, -9.1393];
+export const STATE = ['NORMAL', 'VIGIA', 'ALERTA'];
+// every kind the console knows: [label, short code]. Deep-intel kinds appear only while their engine reports something.
+export const KINDS = {
+  ANOMALIA: ['Anomalias', 'ANOM'], GNSS: ['Interferência GNSS', 'GNSS'], SISMO: ['Sismos', 'SISM'], MULTIDÃO: ['Multidões', 'MULT'],
+  EMERGÊNCIA: ['Emergência', 'SOS'], ÓRBITA: ['Órbitas', 'ORB'], ENGANO: ['Engano', 'ENG'], INTENÇÃO: ['Intenção', 'INT'], PREVISÃO: ['Previsão', 'PREV'],
+  ATIVIDADE: ['Atividade', 'ATV'], APAGÃO: ['Apagões', 'APG'], SOLO: ['Solo', 'SOLO'], CASCATA: ['Cascata', 'CASC'], RESILIÊNCIA: ['Resiliência', 'RES'],
+};
+export const kindLabel = (k) => KINDS[k]?.[0] || k;
+export const kindCode = (k) => KINDS[k]?.[1] || String(k).slice(0, 4);
+
+const store = (k, v) => { try { localStorage.setItem(k, v); } catch { /* private mode */ } };
+const read = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
+
+export function createAlerts() {
+  const subs = { change: new Set(), strike: new Set(), feeds: new Set() };
+  const emit = (ev, ...a) => { for (const f of subs[ev]) try { f(...a); } catch (e) { console.error(e); } };
+  let base = [], tests = [], alerts = [], level = 0, learning = 0, first = true, feedRows = [], cycleAge = null, lastPoll = 0;
+  const seenHigh = new Set();
+  // acknowledged alerts ("visto"), remembered for a day so a reload doesn't re-raise what the analyst already triaged
+  let ack = new Map();
+  try { ack = new Map(Object.entries(JSON.parse(read('corvo.ack') || '{}')).filter(([, t]) => Date.now() - t < 864e5)); } catch { /* fresh */ }
+  const saveAck = () => store('corvo.ack', JSON.stringify(Object.fromEntries(ack)));
+
+  const get = (u) => fetch(u, { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  let evData = null, evAt = 0;
+  async function poll() {
+    if (!evData || Date.now() - evAt > 10 * 60e3) { evAt = Date.now(); get('/api/events').then((d) => { if (d) evData = d; }); }
+    const [pat, qk, gn] = await Promise.all([get('/api/events?pattern=now'), get('/api/quakes?days=1&min=2'), get('/api/planes?kind=gnss')]);
+    lastPoll = Date.now();
+    const A = [];
+    learning = 0;
+    for (const e of pat?.events || []) {
+      if (e.learning) { learning++; continue; }
+      const sev = e.sev >= 2 && e.score >= 40 ? 2 : e.sev >= 1 ? 1 : 0;
+      A.push({ id: 'p:' + e.id, sev, kind: 'ANOMALIA', title: e.title, where: e.where, why: (e.why || []).slice(0, 2).join(' · '), lat: e.lat, lon: e.lon, t: e.since, layer: 'padroes', score: e.score, src: 'Padrões (collector)' });
+    }
+    for (const q of qk?.quakes || []) {
+      const d = km(LIS[0], LIS[1], q.lat, q.lon); if (d > 400 || (q.mag ?? 0) < 2.5) continue;
+      A.push({ id: 'q:' + (q.id || q.t), sev: q.mag >= 4.5 ? 2 : q.mag >= 3.5 ? 1 : 0, kind: 'SISMO', title: `M${(q.mag ?? 0).toFixed(1)} ${q.place || ''}`.trim(), where: `${Math.round(d)} km de Lisboa · ${q.depth ?? '?'} km de profundidade`, why: (q.srcs || [q.src]).filter(Boolean).join(', '), lat: q.lat, lon: q.lon, t: q.t / 1000, layer: 'sismos', src: 'IPMA · EMSC · USGS' });
+    }
+    const deg = (gn?.live || []).filter((a) => (a[4] < 8 || a[5]) && km(LIS[0], LIS[1], a[1], a[2]) < 500);
+    if (deg.length) A.push({ id: 'g:now', sev: deg.length >= 5 ? 2 : deg.length >= 2 ? 1 : 0, kind: 'GNSS', title: `${deg.length} aeronave${deg.length > 1 ? 's' : ''} com GPS degradado`, where: deg.slice(0, 4).map((a) => (a[6] || a[0]).trim()).join(' · '), why: 'ADS-B: NACp < 8 (precisão pior que 93 m)', lat: deg[0][1], lon: deg[0][2], t: gn.t, layer: 'gnss', src: 'ADS-B (adsb.lol)' });
+    for (const s of gn?.hist?.sources || []) {
+      const d = km(LIS[0], LIS[1], s.lat, s.lon), near = d < 800;
+      A.push({ id: `g:src:${s.lat},${s.lon}`, sev: near ? (s.conf === 'alta' ? 2 : 1) : 0, kind: 'GNSS', title: `Fonte provável de interferência ±${s.rmsKm} km`, where: `${s.lat.toFixed(2)}°, ${s.lon.toFixed(2)}° · ${Math.round(d)} km de Lisboa · confiança ${s.conf}`, why: `${s.n} aeronaves afetadas nas últimas 24 h`, lat: s.lat, lon: s.lon, t: gn.hist.t, layer: 'gnss', src: 'ADS-B NIC/NACp, 24 h' });
+    }
+    const now = Date.now() / 1000;
+    for (const e of evData?.ev || []) if (e.n >= 5000 && e.a - 7200 <= now && e.b + 3600 >= now) {
+      const [lat, lon] = geo.toLatLon(e.x, e.y);
+      A.push({ id: 'e:' + e.id, sev: e.n >= 30000 ? 1 : 0, kind: 'MULTIDÃO', title: `${e.t} · ~${e.n >= 10000 ? Math.round(e.n / 1000) + ' mil' : e.n} pessoas`, where: e.s, lat, lon, t: e.a, layer: 'pessoas', src: 'Agenda + modelo de multidões' });
+    }
+    base = A;
+    // feeds: the pattern engine reports each collector's health (share of expected samples in its last cycle)
+    const f = pat?.feeds || {}, h = (v) => (v == null ? -1 : v >= 0.8 ? 2 : v >= 0.3 ? 1 : 0);
+    cycleAge = pat?.age ?? null;
+    feedRows = [
+      { k: 'TRÂNSITO', s: h(f.traffic), v: f.traffic, about: 'TomTom: velocidades nas estradas' }, { k: 'CARRIS', s: h(f.carris), v: f.carris, about: 'Carris: autocarros e elétricos (GPS)' },
+      { k: 'CMET', s: h(f.cm), v: f.cm, about: 'Carris Metropolitana (GPS)' }, { k: 'ADS-B', s: h(f.planes), v: f.planes, about: 'Aeronaves (adsb.lol, ADS-B aberto)' },
+      { k: 'AIS', s: h(f.ships), v: f.ships, about: 'Navios no Tejo (AIS)' }, { k: 'GNSS', s: gn ? (gn.liveOk === false ? 1 : 2) : 0, about: 'Interferência GPS a partir do ADS-B' },
+      { k: 'SISMOS', s: qk ? (typeof qk.status === 'string' && qk.status !== 'ok' ? 1 : 2) : 0, about: 'IPMA · EMSC · USGS' },
+    ];
+    emit('feeds', feedRows, cycleAge);
+    merge(first);
+  }
+  function merge(quiet) {
+    const A = [...tests, ...base, ...intelAlerts()];
+    for (const a of A) { a.ack = ack.has(a.id); if (!isFinite(a.lat) && isFinite(a.x)) [a.lat, a.lon] = geo.toLatLon(a.x, a.y); }
+    A.sort((a, b) => (a.ack - b.ack) || b.sev - a.sev || (b.t || 0) - (a.t || 0));
+    const fresh = A.filter((a) => a.sev >= 2 && !a.ack && !seenHigh.has(a.id));
+    fresh.forEach((a) => seenHigh.add(a.id));
+    alerts = A;
+    level = Math.max(0, ...A.filter((a) => !a.ack).map((a) => a.sev));
+    emit('change', alerts);
+    if (!quiet && fresh.length) emit('strike', fresh[0]);
+    first = false;
+  }
+  onIntel(() => { if (!first) merge(false); });
+
+  // the chime: two tones, sine, ~0.5 s. Browsers allow sound after the first tap; muting is remembered.
+  let muted = read('corvo.mute') === '1', actx = null;
+  addEventListener('pointerdown', () => { try { actx ??= new AudioContext(); if (actx.state === 'suspended') actx.resume(); } catch { /* no audio */ } }, { once: true });
+  function chime() {
+    if (muted || !actx || actx.state !== 'running') return;
+    const t0 = actx.currentTime;
+    for (const [f, dt] of [[880, 0], [660, 0.16]]) {
+      const o = actx.createOscillator(), g = actx.createGain();
+      o.type = 'sine'; o.frequency.value = f; o.connect(g); g.connect(actx.destination);
+      g.gain.setValueAtTime(0.0001, t0 + dt); g.gain.exponentialRampToValueAtTime(0.18, t0 + dt + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dt + 0.28);
+      o.start(t0 + dt); o.stop(t0 + dt + 0.3);
+    }
+  }
+
+  poll(); setInterval(poll, 60000);
+  return {
+    on(ev, f) { subs[ev].add(f); return () => subs[ev].delete(f); },
+    poll,
+    get list() { return alerts; }, get level() { return level; }, get learning() { return learning; },
+    get feeds() { return feedRows; }, get cycleAge() { return cycleAge; }, get lastPoll() { return lastPoll; },
+    get muted() { return muted; }, setMuted(v) { muted = !!v; store('corvo.mute', muted ? '1' : '0'); },
+    chime,
+    ack(id, v = true) { if (v) ack.set(id, Date.now()); else ack.delete(id); saveAck(); merge(true); },
+    find: (id) => alerts.find((a) => a.id === id),
+    // alerts within r km of a point, nearest first (the dossier's "around here")
+    near(lat, lon, r = 2) { return alerts.filter((a) => isFinite(a.lat)).map((a) => ({ a, d: km(lat, lon, a.lat, a.lon) })).filter((x) => x.d <= r).sort((x, y) => x.d - y.d); },
+    // tests: raise a fake red alert as if a detector had (window.__ops.strike())
+    test(a = {}) { const t = { id: 'test:' + Date.now(), sev: 2, kind: 'ANOMALIA', title: 'Alerta de teste', where: 'Baixa · Lisboa', why: 'gerado à mão para testar o ecrã', lat: 38.7107, lon: -9.1366, t: Date.now() / 1000, layer: 'padroes', src: 'teste', ...a }; tests = [t, ...tests]; merge(false); return t; },
+  };
+}

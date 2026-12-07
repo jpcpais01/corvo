@@ -29,13 +29,12 @@ import { initInfra } from './infra/index.js';
 import { initCameras } from './cameras/index.js';
 import { lmReady, lmFile, restyle } from './lmdetail.js';
 import { initHud } from './ui/hud.js';
-import { initDock } from './ui/dock.js';
 import { initAssistant } from './ui/assistant.js';
 import { initCoords } from './ui/coords.js';
 import { initPhoto } from './ui/photo.js';
 import { beaconUniforms } from './live/beacons.js';
 import './corvo/theme.css';
-import { initOps } from './corvo/ops.js';
+import { createShell } from './corvo/shell.js';
 import { view } from './corvo/view.js';
 import { initDeep } from './intel/deep/index.js';
 import { deriveVaryings } from './perf/derive.js';
@@ -1185,8 +1184,9 @@ if (SH_SLICES > 1) {
 let needRender = 3;
 const invalidate =(shadow = false) => { needRender = Math.max(needRender, 2); if (shadow) shadowDirty = farDirty = aoDirty = true; };
 // the clock: Lisbon's real time and date by default (the HUD keeps it ticking); the slider picks any hour of today. ?t=hour pins it.
-const hud = initHud({ onTime: (h, now, d) => { sunDay = d.doy; sunUtc = d.offset; setTime(h, now); }, onWeather: (fx) => { wxTarget = fx; } }); window.__hud = hud;
-initDock();
+// the CORVO console (src/corvo/shell.js): its skeleton first, so the clock can mount into it; wired once the layers exist
+const shell = createShell();
+const hud = initHud({ mount: shell.slots, onTime: (h, now, d) => { sunDay = d.doy; sunUtc = d.offset; setTime(h, now); }, onWeather: (fx) => { wxTarget = fx; } }); window.__hud = hud;
 // "Modo rápido" (opt-in, off by default): the screen-space LOD of ?lodv=2 — far blocks for buildings under ~2.5 px, thinned far
 // trees. ~1.5× fps at 8 km on João's laptop (29 → 43), but distant buildings read simpler, so never on unless chosen. Reloads.
 registerLayer({ id: 'rapido', label: 'Modo rápido', group: 'city', on: false,
@@ -1272,14 +1272,14 @@ const farHidden = (x, y, kind) => { for (const t of tiles) { const b = t.b; if (
 measure = initMeasure({ scene, camera, canvas, farHidden, groundAt: (x, y) => live.ground.at(x, y), origin: manifest.origin, waterY: manifest.waterY, mobile: isMobile, blocked: () => chase.active || drive.active, invalidate }); window.__measure = measure;
 // line of sight (Análise): tap to place an observer, everything visible from its eye lights up (src/layers/sight.js)
 window.__sight = initSight({ renderer, scene, camera, controls, canvas, ground: live.ground, mobile: isMobile, invalidate, blocked: () => drive.active || chase.active });
-// Alfacinha, the Lisbon guide: a swallow in the corner that opens a chat (src/ui/assistant.js → /api/assistant)
+// the analyst: a chat docked on the console's right edge (src/ui/assistant.js → /api/assistant)
 window.__alf = initAssistant({ camera, controls, canvas, marks, live, hud, ll, mobile: isMobile });
 view.on(() => { renderer.toneMappingExposure = view.sign() * Math.abs(renderer.toneMappingExposure); invalidate(); });   // CORVO tactical/real look: one uniform
 // deep intel (src/intel/deep): orbits, deception, intent, horizon, … each a layer in Análise, alerts into the ops bar
 const deep = initDeep({ scene, camera, controls, canvas, renderer, live, infra, cams, hud, ground: live.ground, mobile: isMobile, invalidate, marks: { flyTo: (...a) => window.__marks?.flyTo(...a) } }); window.__deep = deep;
-try { initOps({ marks: { flyTo: (...a) => window.__marks?.flyTo(...a) }, alf: window.__alf, controls, camera }); } catch (e) { console.error('ops', e); }
 // the corner: live lat/lon · altitude · heading · tilt (a tap copies it with a view link), data credits behind ⓘ, compass round the nest
 const coords = initCoords({ camera, controls, canvas, origin: manifest.origin, waterY: manifest.waterY, curve: country.curve, invalidate, busy: () => chase.busy || drive.active }); window.__coords = coords;
+try { shell.start({ marks: { flyTo: (...a) => window.__marks?.flyTo(...a) }, alf: window.__alf, coords, camera, canvas, controls, ground: live.ground }); } catch (e) { console.error('shell', e); }
 // photo mode (src/ui/photo.js): while a photo is being made, streaming and pixel-sized things see the photo's resolution
 let shotF = 0, shotDraw = null, shotLod = 0;
 const tanHalf = () => Math.tan((camera.fov * Math.PI) / 360);

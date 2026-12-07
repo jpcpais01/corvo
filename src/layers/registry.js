@@ -1,4 +1,4 @@
-// Layer registry: every toggleable layer (live, weather, city) registers here; the dock (src/ui/dock.js) renders it.
+// Layer registry: every toggleable layer (live, weather, city) registers here; the CORVO console (src/corvo/stages.js) renders it.
 // registerLayer({ id, label, group: 'live' | 'weather' | 'city' | 'analysis', icon, set(on), on?, status?, legend?, exclusive? })
 //   icon: inner markup of a 24×24 stroke SVG; status(): short line under the label; legend: HTMLElement or html string shown while on;
 //   exclusive: layers sharing this key switch each other off (e.g. the weather maps).
@@ -80,8 +80,8 @@ export const listLayers = () => [...layers.values()].sort((a, b) => a.rank - b.r
 export const getLayer = (id) => layers.get(id);
 export function onLayersChange(cb) { subs.add(cb); return () => subs.delete(cb); }
 
-// Actions ("Fotografia", "Conduzir") are modes, not layers: each gets its own round button beside the dock's "Camadas"
-// pill (src/ui/dock.js), lit while active; no state persists. { id, label, icon (svg inner), run, key? (shortcut hint) }
+// Actions ("Fotografia", "Conduzir") are modes, not layers: each gets a button on the console's rail (src/corvo/shell.js)
+// and a row in its Análise stage, lit while active; no state persists. { id, label, icon (svg inner), run, key? (shortcut hint) }
 const actions = new Map();
 export function registerAction(def) {
   const a = { icon: '', active: false, ...def };
