@@ -1,0 +1,404 @@
+// The globe's Earth: a web-mercator quadtree of tiles bent onto the sphere, four streamed layers per tile, one shader.
+//
+//   imagery  EOX Sentinel-2 cloudless 2024 (the same tiles src/country.js drapes on Portugal: at the hand-over to the city the
+//            ground is the same picture)                                                         own zoom, up to 13
+//   relief   AWS Terrain Tiles (Terrarium) → a normal map + land/sea mask, built on the CPU once per DEM tile; the relief is
+//            exaggerated at coarse zooms (a 40 km pixel averages the Andes flat) so mountains still catch a low sun       ≤ 9
+//   lights   NASA Black Marble (VIIRS night lights, GIBS)                                                                  ≤ 8
+//   clouds   NASA GIBS VIIRS NOAA-20 true colour of yesterday: real clouds (bright, grey pixels; snow and ice that the
+//            cloudless picture also has are left out)                                                                     ≤ 6
+// A coarser layer rides on an ancestor tile's texture (a sub-rectangle of it), so a deep tile costs one new image.
+//
+// Geometry: the scene's frame is Lisbon's local frame (x east, y up, z south, metres, the city's own axes), with the Earth's
+// centre at (0, −R, 0): near Lisbon the globe and the city share coordinates, so the camera hands over without a jump. Each
+// tile is a 32×32 grid (+ skirts) placed relative to its own centre (float32 stays exact), culled by frustum and horizon,
+// refined while one of its texels would cover more than ~1.2 px, and drawn until all four children are ready (no holes).
+// Past ±85.05° (where mercator ends) two caps of ice close the poles.
+import * as THREE from 'three';
+import { ATMOS_GLSL, RG, RT, transmittanceLUT } from './atmos.js';
+
+const R = RG * 1000;
+export const IMG = (z, x, y) => `https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2024_3857/default/g/${z}/${y}/${x}.jpg`;
+const DEM = (z, x, y) => `https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${z}/${x}/${y}.png`;
+const LIT = (z, x, y) => `https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/VIIRS_Black_Marble/default/2016-01-01/GoogleMapsCompatible_Level8/${z}/${y}/${x}.png`;
+const CLD = (d, z, x, y) => `https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/VIIRS_NOAA20_CorrectedReflectance_TrueColor/default/${d}/GoogleMapsCompatible_Level9/${z}/${y}/${x}.jpg`;
+export const EARTH_ATTRIB = 'Sentinel-2 cloudless 2024 © EOX (Copernicus data); relief: AWS Terrain Tiles; luzes: NASA Black Marble; nuvens: NASA GIBS VIIRS NOAA-20';
+const N = 32, ZMAX_IMG = 13, ZMAX_DEM = 9, ZMAX_LIT = 8, ZMAX_CLD = 6, Z0 = 2, MERC = 85.0511;
+
+const x2lon = (x, z) => (x / 2 ** z) * 360 - 180;
+const y2lat = (y, z) => (Math.atan(Math.sinh(Math.PI * (1 - (2 * y) / 2 ** z))) * 180) / Math.PI;
+const D2R = Math.PI / 180;
+
+// the local frame at the origin (lat0, lon0): ECEF → scene
+export function makeFrame(lat0, lon0) {
+  const p = lat0 * D2R, l = lon0 * D2R;
+  const E = [-Math.sin(l), Math.cos(l), 0], Nn = [-Math.sin(p) * Math.cos(l), -Math.sin(p) * Math.sin(l), Math.cos(p)], U = [Math.cos(p) * Math.cos(l), Math.cos(p) * Math.sin(l), Math.sin(p)];
+  const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  // a direction in ECEF → scene
+  const dir = (v, out = new THREE.Vector3()) => out.set(dot(E, v), dot(U, v), -dot(Nn, v));
+  // a geodetic point (spherical Earth) → scene, metres
+  const pos = (lat, lon, h = 0, out = new THREE.Vector3()) => {
+    const a = lat * D2R, b = lon * D2R, r = R + h, v = [r * Math.cos(a) * Math.cos(b), r * Math.cos(a) * Math.sin(b), r * Math.sin(a)];
+    return dir(v, out).add(_c.set(0, -R, 0));
+  };
+  const _c = new THREE.Vector3();
+  const center = new THREE.Vector3(0, -R, 0), axis = dir([0, 0, 1]);
+  // scene → lat/lon/height
+  const inv = (v) => {
+    const x = v.x, y = v.y + R, z = v.z;   // relative to the centre, scene axes
+    const ex = E[0] * x + U[0] * y - Nn[0] * z, ey = E[1] * x + U[1] * y - Nn[1] * z, ez = E[2] * x + U[2] * y - Nn[2] * z;
+    const r = Math.hypot(ex, ey, ez);
+    return { lat: Math.asin(ez / r) / D2R, lon: Math.atan2(ey, ex) / D2R, h: r - R };
+  };
+  // the local east/north/up at a geodetic point, in scene axes
+  const enu = (lat, lon) => {
+    const a = lat * D2R, b = lon * D2R;
+    return { e: dir([-Math.sin(b), Math.cos(b), 0]), n: dir([-Math.sin(a) * Math.cos(b), -Math.sin(a) * Math.sin(b), Math.cos(a)]), u: dir([Math.cos(a) * Math.cos(b), Math.cos(a) * Math.sin(b), Math.sin(a)]) };
+  };
+  return { pos, inv, enu, dir, center, axis, R };
+}
+
+export function createEarth({ frame, mobile, invalidate, sun }) {
+  const group = new THREE.Group(); group.name = 'globe-earth';
+  const trans = transmittanceLUT();
+  const black = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); black.needsUpdate = true;
+  const flat = new THREE.DataTexture(new Uint8Array([128, 128, 255, 255]), 1, 1); flat.needsUpdate = true;   // up, land
+  const ice = new THREE.DataTexture(new Uint8Array([214, 222, 228, 255]), 1, 1); ice.colorSpace = THREE.SRGBColorSpace; ice.needsUpdate = true;
+  const shared = {
+    uTrans: { value: trans }, uSun: { value: new THREE.Vector3(0, 1, 0) }, uSunI: { value: 22 }, uCamP: { value: new THREE.Vector3() },
+    uAxis: { value: frame.axis.clone() }, uExposure: { value: 1 }, uGrade: { value: 1 }, uCloudK: { value: 1 }, uLightK: { value: 1 }, uTime: { value: 0 },
+  };
+
+  const vert = /* glsl */ `
+uniform vec3 uTileP;   // the tile's centre in planet space, km (computed in double on the CPU)
+varying vec3 vP; varying vec2 vUv;
+void main() {
+  vUv = uv; vP = uTileP + position * .001;
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);
+}`;
+  const frag = /* glsl */ `
+uniform sampler2D uTrans, uMap, uNrm, uLit, uCld;
+uniform vec4 uNrmBox, uLitBox, uCldBox;
+uniform vec3 uSun, uCamP, uAxis; uniform float uSunI, uExposure, uGrade, uCloudK, uLightK, uCap;
+varying vec3 vP; varying vec2 vUv;
+${ATMOS_GLSL}
+vec3 lin(vec3 c) { return pow(c, vec3(2.2)); }
+void main() {
+  vec3 p = vP, up = normalize(p);
+  vec3 east = normalize(cross(uAxis, up) + vec3(1e-6, 0., 0.)), north = cross(up, east);
+  vec4 nm = texture2D(uNrm, uNrmBox.xy + vUv * uNrmBox.zw);
+  vec3 nt = nm.rgb * 2. - 1.;
+  float sea = uCap > .5 ? 0. : smoothstep(.6, .4, nm.a);
+  vec3 n = normalize(east * nt.x + north * nt.y + up * max(nt.z, .05));
+  n = normalize(mix(n, up, sea));
+  // the ground's colour: graded like the city's far ground near Lisbon (contrast 0.6 about the local mean, warmer), plain
+  // satellite colour from orbit
+  vec3 tex = texture2D(uMap, vUv).rgb;
+  if (uGrade > 0.) { vec3 mn = textureLod(uMap, vUv, 4.5).rgb; tex = mix(tex, max(mn + (tex - mn) * .6, 0.) * vec3(.9, .93, .78), uGrade); }
+  vec3 alb = lin(tex);
+  // the air between the camera and here
+  vec3 d = p - uCamP; float t1 = length(d); d /= t1;
+  vec2 ta = aSphere(uCamP, d, RT); float t0 = max(ta.x, 0.);
+  vec3 T = vec3(1.), ins = vec3(0.);
+  if (t0 < t1) ins = aScatter(uCamP, d, t0, t1, 8, T);
+  // sunlight here, the sky's light, the planet's shadow
+  vec3 sunL = aSunAt(p * (RG + .05) / length(p)) * uSunI;
+  float mus = dot(up, uSun);
+  vec3 sky = uSunI * vec3(.035, .05, .085) * smoothstep(-.18, .25, mus);
+  vec3 col = alb / 3.14159 * (sunL * max(dot(n, uSun), 0.) + sky);
+  // the sea's glint (GGX, rough 0.2, Schlick)
+  if (sea > 0.) {
+    vec3 v = -d, h = normalize(v + uSun); float nh = max(dot(up, h), 0.), nl = max(dot(up, uSun), 0.), nv = max(dot(up, v), .02);
+    float a2 = .04 * .04 * 4., dd = nh * nh * (a2 - 1.) + 1., D = a2 / (3.14159 * dd * dd);
+    float F = .02 + .98 * pow(1. - max(dot(h, v), 0.), 5.), G = .5 / (nl * sqrt(nv * nv * (1. - a2) + a2) + nv * sqrt(nl * nl * (1. - a2) + a2) + 1e-4);
+    col += sea * sunL * D * F * G * nl * .6;
+  }
+  // clouds: bright, grey pixels of yesterday's pass, minus what the cloudless picture already has white (snow, ice, salt)
+  vec3 cc = texture2D(uCld, uCldBox.xy + vUv * uCldBox.zw).rgb;
+  float lo = min(cc.r, min(cc.g, cc.b)), hi = max(cc.r, max(cc.g, cc.b));
+  vec3 base = textureLod(uMap, vUv, 3.).rgb; float blo = min(base.r, min(base.g, base.b));
+  float ca = uCloudK * smoothstep(.2, .62, lo) * (1. - smoothstep(.06, .2, hi - lo)) * (1. - .85 * smoothstep(.32, .6, blo));
+  vec3 cloud = vec3(.92) / 3.14159 * (sunL * (max(mus, 0.) * .85 + .15 * smoothstep(-.1, .2, mus)) + sky * 1.6);
+  col = mix(col, cloud, ca);
+  // city lights on the night side (dimmed through cloud)
+  vec3 li = texture2D(uLit, uLitBox.xy + vUv * uLitBox.zw).rgb;
+  float night = 1. - smoothstep(-.14, .04, mus);
+  col += lin(max(li - .06, 0.)) * vec3(1., .78, .52) * 2.4 * uLightK * night * (1. - .8 * ca) + lin(li) * .004 * night;
+  col = col * T + ins;
+  gl_FragColor = vec4(aTone(col * uExposure), 1.);
+}`;
+  const mat = (map, nrm, nBox, lit, lBox, cld, cBox, tileP, cap = 0) => new THREE.ShaderMaterial({
+    vertexShader: vert, fragmentShader: frag,
+    uniforms: { ...shared, uMap: { value: map }, uNrm: { value: nrm }, uNrmBox: { value: nBox }, uLit: { value: lit }, uLitBox: { value: lBox }, uCld: { value: cld }, uCldBox: { value: cBox }, uTileP: { value: tileP }, uCap: { value: cap } },
+  });
+
+  // ─── image layers (shared between tiles: a coarse layer's tile serves all its descendants) ───
+  const getImage = async (u) => {
+    const r = await fetch(u, { mode: 'cors' });
+    if (!r.ok) throw new Error(`${r.status}`);
+    return createImageBitmap(await r.blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
+  };
+  const cloudDay = (back) => { const d = new Date(Date.now() - back * 86400000); return d.toISOString().slice(0, 10); };
+  let cloudBack = 1;   // yesterday; if GIBS hasn't the day yet, the day before
+  const cache = new Map();   // key → Promise<{ tex, users }>
+  const cv = document.createElement('canvas'); cv.width = cv.height = 256;
+  const cx = cv.getContext('2d', { willReadFrequently: true });
+  function texOf(kind, z, x, y) {
+    const k = `${kind}/${z}/${x}/${y}`;
+    if (!cache.has(k)) cache.set(k, (async () => {
+      let tex;
+      if (kind === 'dem') tex = await normalTex(z, x, y);
+      else {
+        let bmp;
+        if (kind === 'cld') {
+          try { bmp = await getImage(CLD(cloudDay(cloudBack), z, x, y)); } catch (e) { if (cloudBack === 1) { cloudBack = 2; bmp = await getImage(CLD(cloudDay(2), z, x, y)); } else throw e; }
+        } else bmp = await getImage(kind === 'img' ? IMG(z, x, y) : LIT(z, x, y));
+        tex = new THREE.Texture(bmp); tex.flipY = false; tex.colorSpace = THREE.NoColorSpace;   // (decoded by hand in the shader)
+        tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping; tex.anisotropy = kind === 'img' ? 4 : 1;
+        tex.minFilter = THREE.LinearMipmapLinearFilter; tex.generateMipmaps = true; tex.needsUpdate = true;
+      }
+      return { tex, users: 0, k };
+    })().catch((e) => { cache.delete(k); throw e; }));
+    return cache.get(k);
+  }
+  // Terrarium heights → normals (east, north, up) + land mask in alpha. The relief is exaggerated where a pixel is coarse.
+  const heights = new Map();
+  async function normalTex(z, x, y) {
+    const bmp = await getImage(DEM(z, x, y));
+    cx.drawImage(bmp, 0, 0, 256, 256); bmp.close?.();
+    const d = cx.getImageData(0, 0, 256, 256).data, h = new Float32Array(256 * 256);
+    for (let i = 0; i < h.length; i++) h[i] = d[i * 4] * 256 + d[i * 4 + 1] + d[i * 4 + 2] / 256 - 32768;
+    heights.set(`${z}/${x}/${y}`, h);
+    const lat = y2lat(y + 0.5, z), px = (2 * Math.PI * R * Math.cos(lat * D2R)) / (256 * 2 ** z);
+    const ex = 1 + 0.5 * Math.log2(Math.max(1, px / 100)), out = new Uint8Array(256 * 256 * 4);
+    for (let j = 0; j < 256; j++) for (let i = 0; i < 256; i++) {
+      const k = j * 256 + i, a = h[j * 256 + Math.max(0, i - 1)], b = h[j * 256 + Math.min(255, i + 1)], c = h[Math.max(0, j - 1) * 256 + i], e = h[Math.min(255, j + 1) * 256 + i];
+      const land = h[k] > 0;
+      const gx = land ? ((b - a) / (2 * px)) * ex : 0, gy = land ? ((c - e) / (2 * px)) * ex : 0;   // (north is up the image)
+      const L = Math.hypot(gx, gy, 1);
+      out[k * 4] = Math.round((-gx / L * 0.5 + 0.5) * 255); out[k * 4 + 1] = Math.round((-gy / L * 0.5 + 0.5) * 255); out[k * 4 + 2] = Math.round((1 / L * 0.5 + 0.5) * 255);
+      out[k * 4 + 3] = land ? 255 : 0;
+    }
+    const tex = new THREE.DataTexture(out, 256, 256, THREE.RGBAFormat); tex.flipY = false;
+    tex.minFilter = THREE.LinearMipmapLinearFilter; tex.magFilter = THREE.LinearFilter; tex.generateMipmaps = true; tex.needsUpdate = true;
+    return tex;
+  }
+  // a layer's texture for tile (z,x,y): its own, or an ancestor's sub-rectangle at the layer's maximum zoom
+  function layerFor(kind, zmax, z, x, y) {
+    const dz = Math.max(0, z - zmax), s = 2 ** dz, ax = Math.floor(x / s), ay = Math.floor(y / s);
+    return { p: texOf(kind, z - dz, ax, ay), box: new THREE.Vector4((x - ax * s) / s, (y - ay * s) / s, 1 / s, 1 / s), key: `${z - dz}/${ax}/${ay}` };
+  }
+  const sampleH = (h, u, v) => {   // bilinear, u/v in DEM pixels
+    const x = Math.max(0, Math.min(254.999, u - 0.5)), y = Math.max(0, Math.min(254.999, v - 0.5)), i = x | 0, j = y | 0, fx = x - i, fy = y - j, k = j * 256 + i;
+    return (h[k] * (1 - fx) + h[k + 1] * fx) * (1 - fy) + (h[k + 256] * (1 - fx) + h[k + 257] * fx) * fy;
+  };
+
+  // ─── tiles ───
+  const tiles = new Map();
+  const keyOf = (z, x, y) => `${z}/${x}/${y}`;
+  const _v = new THREE.Vector3();
+  function tileOf(z, x, y) {
+    const k = keyOf(z, x, y);
+    let t = tiles.get(k);
+    if (!t) {
+      const lat = y2lat(y + 0.5, z), lon = x2lon(x + 0.5, z), c = frame.pos(lat, lon, 0);
+      // bounding sphere over the corners and edge midpoints
+      let rad = 0;
+      for (const [u, v] of [[0, 0], [1, 0], [0, 1], [1, 1], [0.5, 0], [0.5, 1], [0, 0.5], [1, 0.5]]) rad = Math.max(rad, frame.pos(y2lat(y + v, z), x2lon(x + u, z), 0, _v).distanceTo(c));
+      const w = (2 * Math.PI * R * Math.cos(lat * D2R)) / 2 ** z;   // its width, m
+      t = { z, x, y, k, c, rad: rad + 9000, size: w, up: frame.pos(lat, lon, 1000).sub(c).normalize(), ready: false, loading: false, fails: 0, used: 0 };
+      tiles.set(k, t);
+    }
+    return t;
+  }
+  async function build(t) {
+    const { z, x, y } = t;
+    const L = { img: { p: texOf('img', z, x, y) }, dem: layerFor('dem', ZMAX_DEM, z, x, y), lit: layerFor('lit', ZMAX_LIT, z, x, y), cld: layerFor('cld', ZMAX_CLD, z, x, y) };
+    const [img, dem, lit, cld] = await Promise.all([L.img.p, L.dem.p, L.lit.p.catch(() => null), L.cld.p.catch(() => null)]);
+    if (t.dead) return;
+    // vertices: a grid in mercator, heights off the DEM (the sea flat at 0), skirts down the edges
+    const H = heights.get(L.dem.key), b = L.dem.box, V = N + 1, n = V * V + 4 * V;
+    const pos = new Float32Array(n * 3), uv = new Float32Array(n * 2);
+    for (let j = 0; j < V; j++) for (let i = 0; i < V; i++) {
+      const k = j * V + i, u = i / N, v = j / N;
+      const lat = y2lat(y + v, z), lon = x2lon(x + u, z);
+      const e = H ? Math.max(0, sampleH(H, (b.x + u * b.z) * 256, (b.y + v * b.w) * 256)) : 0;
+      frame.pos(lat, lon, e, _v).sub(t.c);
+      pos.set([_v.x, _v.y, _v.z], k * 3); uv.set([u, v], k * 2);
+    }
+    const idx = [];
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const a = j * V + i, b2 = a + 1, c = a + V, d = c + 1; idx.push(a, c, b2, b2, c, d); }
+    const drop = Math.max(300, t.size * 0.02);
+    const edges = [[...Array(V).keys()].map((i) => i), [...Array(V).keys()].map((i) => N * V + i), [...Array(V).keys()].map((j) => j * V), [...Array(V).keys()].map((j) => j * V + N)];
+    let o = V * V;
+    for (const E of edges) {
+      const base = o;
+      for (const k of E) { pos.set([pos[k * 3] - t.up.x * drop, pos[k * 3 + 1] - t.up.y * drop, pos[k * 3 + 2] - t.up.z * drop], o * 3); uv.set(uv.subarray(k * 2, k * 2 + 2), o * 2); o++; }
+      for (let q = 0; q < N; q++) idx.push(E[q], base + q, E[q + 1], E[q + 1], base + q, base + q + 1);
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setIndex(idx);
+    const tileP = t.c.clone().sub(frame.center).multiplyScalar(0.001);
+    for (const l of [img, dem, lit, cld]) if (l) l.users++;
+    const m = mat(img.tex, dem.tex, L.dem.box, lit?.tex || black, L.lit.box, cld?.tex || black, L.cld.box, tileP);
+    const mesh = new THREE.Mesh(g, m);
+    mesh.position.copy(t.c); mesh.updateMatrix(); mesh.matrixAutoUpdate = false; mesh.frustumCulled = false; mesh.visible = false;
+    mesh.name = `gt_${t.k}`;
+    t.mesh = mesh; t.layers = [img, dem, lit, cld]; t.ready = true;
+    group.add(mesh); invalidate();
+  }
+  // the poles past mercator's edge: caps of ice
+  for (const s of [1, -1]) {
+    const rows = 6, cols = 96, pos = [], uv = [], idx = [];
+    for (let j = 0; j <= rows; j++) for (let i = 0; i <= cols; i++) {
+      const lat = s * (MERC - 0.02 + ((90 - MERC + 0.02) * j) / rows), lon = -180 + (360 * i) / cols;
+      frame.pos(lat, lon, 0, _v); pos.push(_v.x, _v.y, _v.z); uv.push(0.5, 0.5);
+    }
+    for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) { const a = j * (cols + 1) + i, b = a + 1, c = a + cols + 1, d = c + 1; if (s > 0) idx.push(a, b, c, b, d, c); else idx.push(a, c, b, b, c, d); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
+    const tileP = frame.center.clone().multiplyScalar(-0.001);   // (positions are absolute: the "tile centre" is the scene origin)
+    const cap = new THREE.Mesh(g, mat(ice, flat, new THREE.Vector4(0, 0, 1, 1), black, new THREE.Vector4(0, 0, 1, 1), black, new THREE.Vector4(0, 0, 1, 1), tileP, 1));
+    cap.frustumCulled = false; cap.name = s > 0 ? 'gt_arctic' : 'gt_antarctic'; group.add(cap);
+  }
+  const roots = []; for (let y = 0; y < 2 ** Z0; y++) for (let x = 0; x < 2 ** Z0; x++) roots.push([x, y]);
+
+  // ─── selection ───
+  const queue = []; let inflight = 0, frameN = 0;
+  const MAXQ = mobile ? 6 : 10, K = mobile ? 1.5 : 1.15, CAP = mobile ? 260 : 520;
+  const frustum = new THREE.Frustum(), _m = new THREE.Matrix4(), _s = new THREE.Sphere();
+  const request = (t, pri) => { if (!t.ready && !t.loading && t.fails < 3) { t.pri = pri; if (!t.queued) { t.queued = true; queue.push(t); } else t.pri = Math.min(t.pri, pri); } };
+  const show = [];
+  let cam = null, camR = 0, camD = new THREE.Vector3(), focal = 1000;
+  function visible(t) {
+    _s.center.copy(t.c); _s.radius = t.rad;
+    if (!frustum.intersectsSphere(_s)) return false;
+    // horizon: the tile's nearest point must not be wholly behind the limb (angle from the camera's nadir)
+    const ang = Math.acos(THREE.MathUtils.clamp(_v.copy(t.c).sub(frame.center).normalize().dot(camD), -1, 1));
+    return ang - t.rad / R < Math.acos(Math.min(1, R / camR)) + 0.02;
+  }
+  function visit(t) {
+    t.used = frameN;
+    if (!visible(t)) return true;
+    const d = Math.max(1, cam.position.distanceTo(t.c) - t.rad * 0.7), texel = t.size / 256;
+    if (t.z < ZMAX_IMG && (texel * focal) / d > K) {
+      const kids = [];
+      for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) { const c = tileOf(t.z + 1, t.x * 2 + i, t.y * 2 + j); c.used = frameN; kids.push(c); }
+      for (const c of kids) if (visible(c)) request(c, d * (1 + c.z * 0.02));
+      if (kids.every((c) => c.ready || !visible(c))) { let ok = true; for (const c of kids) ok = visit(c) && ok; if (ok) return true; }
+    }
+    if (t.ready) { show.push(t); return true; }
+    request(t, t.z * 1e3 + d * 1e-6);   // (a missing coarse tile first: it's what stands in for everything under it)
+    return false;
+  }
+  function pump() {
+    if (!queue.length || inflight >= MAXQ) return;
+    queue.sort((a, b) => a.pri - b.pri);
+    while (queue.length && inflight < MAXQ) {
+      const t = queue.shift(); t.queued = false;
+      if (t.ready || t.loading || (frameN - t.used > 3 && t.z > Z0)) continue;
+      t.loading = true; inflight++;
+      build(t).catch((e) => { t.fails++; if (t.fails >= 3) console.warn('globe tile', t.k, e.message); }).finally(() => { t.loading = false; inflight--; pump(); });
+    }
+  }
+  function release(l) { if (l && --l.users <= 0) { l.tex.image?.close?.(); l.tex.dispose(); cache.delete(l.k); if (l.k.startsWith('dem/')) heights.delete(l.k.slice(4)); } }
+  function evict() {
+    if (tiles.size < CAP) return;
+    const old = [...tiles.values()].filter((t) => t.ready && !t.mesh.visible && t.z > Z0).sort((a, b) => a.used - b.used);
+    for (const t of old.slice(0, tiles.size - CAP * 0.8)) {
+      group.remove(t.mesh); t.mesh.geometry.dispose(); t.mesh.material.dispose();
+      for (const l of t.layers) release(l);
+      tiles.delete(t.k); t.dead = true;
+    }
+    for (const [k, t] of tiles) if (!t.ready && !t.loading && frameN - t.used > 600) tiles.delete(k);
+  }
+  // pull the tiles a view needs (also used to preload the hand-over view before the city leaves the screen)
+  let lastKey = '';
+  function update(camera, f, apply = true) {
+    frameN++; cam = camera; focal = f;
+    camera.updateMatrixWorld();
+    _m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); frustum.setFromProjectionMatrix(_m);
+    camR = camera.position.distanceTo(frame.center); camD.copy(camera.position).sub(frame.center).normalize();
+    show.length = 0;
+    let complete = true;
+    for (const [x, y] of roots) complete = visit(tileOf(Z0, x, y)) && complete;
+    pump();
+    if (frameN % 90 === 0) evict();
+    if (!apply) return complete && !queue.some((t) => frameN - t.used <= 1) && inflight === 0;
+    const key = show.map((t) => t.k).join();
+    if (key !== lastKey) { lastKey = key; for (const t of tiles.values()) if (t.mesh) t.mesh.visible = false; for (const t of show) t.mesh.visible = true; }
+    shared.uCamP.value.copy(camera.position).sub(frame.center).multiplyScalar(0.001);
+    return complete;
+  }
+  // is the view (as last updated) fully refined? (nothing it needs still loading)
+  const settled = () => inflight === 0 && !queue.some((t) => frameN - t.used <= 1);
+  const stats = () => ({ tiles: tiles.size, shown: show.length, loading: inflight, queued: queue.length, maxZ: Math.max(0, ...show.map((t) => t.z)), cache: cache.size });
+  return { group, update, settled, stats, uniforms: shared, trans };
+}
+
+// the limb: a shell at the top of the atmosphere, drawn where the view ray misses the planet
+export function createSky({ frame, earthUniforms }) {
+  const g = new THREE.SphereGeometry(RT * 1000, 96, 64);
+  const m = new THREE.ShaderMaterial({
+    uniforms: earthUniforms,
+    vertexShader: /* glsl */ `
+varying vec3 vW;
+void main() { vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
+    fragmentShader: /* glsl */ `
+uniform sampler2D uTrans; uniform vec3 uSun, uCamP; uniform float uSunI, uExposure;
+uniform vec3 uCenter;
+varying vec3 vW;
+${ATMOS_GLSL}
+void main() {
+  vec3 d = normalize(vW - uCenter - uCamP * 1000.);
+  vec2 tg = aSphere(uCamP, d, RG);
+  if (tg.y > 0. && tg.x > 0.) discard;   // the ground draws its own air
+  vec2 ta = aSphere(uCamP, d, RT);
+  float t0 = max(ta.x, 0.), t1 = ta.y;
+  if (t1 <= t0) discard;
+  vec3 T; vec3 L = aScatter(uCamP, d, t0, t1, 12, T);
+  // the sun's disc, seen through the air
+  float cs = dot(d, uSun); L += T * uSunI * 60. * smoothstep(.99996, .99999, cs);
+  vec3 c = aTone(L * uExposure);
+  float a = 1. - dot(T, vec3(.3333));
+  gl_FragColor = vec4(c, max(a, max(c.r, max(c.g, c.b))));
+}`,
+    side: THREE.BackSide, transparent: true, depthWrite: false, depthTest: false,
+    blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+  });
+  m.uniforms = { ...earthUniforms, uCenter: { value: frame.center.clone() } };
+  const mesh = new THREE.Mesh(g, m); mesh.position.copy(frame.center); mesh.frustumCulled = false; mesh.renderOrder = 5; mesh.name = 'globe-sky';
+  return mesh;
+}
+
+// stars: a fixed random sky with a real magnitude distribution (many faint, few bright), drawn at infinity
+export function createStars(count = 4200) {
+  const pos = new Float32Array(count * 3), mag = new Float32Array(count), tint = new Float32Array(count);
+  let s = 1234567;
+  const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+  for (let i = 0; i < count; i++) {
+    const u = rnd() * 2 - 1, a = rnd() * Math.PI * 2, r = Math.sqrt(1 - u * u);
+    // a faint band of the galaxy: a third of the stars crowd towards a great circle
+    let x = r * Math.cos(a), y = u, z = r * Math.sin(a);
+    if (i % 3 === 0) { const k = 0.18 * (rnd() - 0.5); const v = new THREE.Vector3(x, k, z).normalize(); x = v.x; y = v.y * 0.9 + 0.3 * v.z; z = v.z * 0.95 - 0.3 * v.y; }
+    pos.set([x, y, z], i * 3);
+    mag[i] = Math.pow(rnd(), 3.2); tint[i] = rnd();
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('aMag', new THREE.BufferAttribute(mag, 1)); g.setAttribute('aTint', new THREE.BufferAttribute(tint, 1));
+  const m = new THREE.ShaderMaterial({
+    uniforms: { uPx: { value: 1 }, uFade: { value: 1 } },
+    vertexShader: /* glsl */ `
+attribute float aMag, aTint; uniform float uPx; varying float vB; varying vec3 vC;
+void main() {
+  vec4 p = projectionMatrix * vec4(mat3(viewMatrix) * position, 1.); gl_Position = p.xyww; gl_Position.z = p.w * .99999;
+  vB = .25 + 1.6 * aMag; gl_PointSize = (1.1 + 2.2 * aMag) * uPx;
+  vC = mix(vec3(.75, .85, 1.), vec3(1., .88, .72), aTint);
+}`,
+    fragmentShader: /* glsl */ `
+uniform float uFade; varying float vB; varying vec3 vC;
+void main() { vec2 q = gl_PointCoord - .5; float a = smoothstep(.5, .1, length(q)); gl_FragColor = vec4(vC * vB * a * uFade, 1.); }`,
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+  });
+  const pts = new THREE.Points(g, m); pts.frustumCulled = false; pts.renderOrder = -1; pts.name = 'globe-stars';
+  return pts;
+}

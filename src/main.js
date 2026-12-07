@@ -15,7 +15,8 @@ import { createSky, AO } from './sky.js';
 import { createRain } from './weatherfx.js';
 import { initLive } from './live/index.js';
 import { initLayers } from './layers/index.js';
-import { registerLayer } from './layers/registry.js';
+import { registerLayer, registerAction } from './layers/registry.js';
+import { initGlobe } from './globe/index.js';
 import { initSight } from './layers/sight.js';
 import { initGnss } from './intel/gnss.js';
 import { initAnalysis } from './analysis/index.js';
@@ -106,7 +107,8 @@ controls.zoomToCursor = true;
 // fingers get their own maps-style navigation (pan / pinch / twist / tilt, fling); MapControls keeps the mouse
 // third-person chase camera (follow a plane / bus / tram): one finger orbits instead of panning while it is on
 const chase = createChase({ camera, controls, ground: (x, y) => (live ? live.ground.at(x, y) : 0), roofs: (x, y) => (live ? live.ground.roofAt(x, y) : -Infinity) });
-const touch = initTouch({ camera, controls, canvas, onStart: () => { introT = 1; }, orbit: () => chase.active, exclude: (e) => chase.exclude(e) || !!measure?.exclude(e), noDoubleTap: () => !!measure?.on });   // (Medir: two quick taps are two points)
+let globe = null;   // the world view (src/globe): set up once the console exists
+const touch = initTouch({ camera, controls, canvas, onStart: () => { introT = 1; }, orbit: () => chase.active, exclude: (e) => !!globe?.owns() || chase.exclude(e) || !!measure?.exclude(e), noDoubleTap: () => !!measure?.on });   // (Medir: two quick taps are two points)
 let measure = null;
 window.__chase = chase;
 
@@ -1276,6 +1278,7 @@ view.on(() => { renderer.toneMappingExposure = view.sign() * Math.abs(renderer.t
 const deep = initDeep({ scene, camera, controls, canvas, renderer, live, infra, cams, hud, ground: live.ground, mobile: isMobile, invalidate, marks: { flyTo: (...a) => window.__marks?.flyTo(...a) } }); window.__deep = deep;
 // the corner: live lat/lon · altitude · heading · tilt (a tap copies it with a view link), data credits behind ⓘ, compass round the nest
 const coords = initCoords({ camera, controls, canvas, origin: manifest.origin, waterY: manifest.waterY, curve: country.curve, invalidate, busy: () => chase.busy }); window.__coords = coords;
+try { globe = initGlobe({ renderer, camera, controls, canvas, origin: manifest.origin, sunDir, mobile: isMobile, invalidate, registerAction }); } catch (e) { console.error('globe', e); }
 try { shell.start({ marks: { flyTo: (...a) => window.__marks?.flyTo(...a) }, alf: window.__alf, coords, camera, canvas, controls, ground: live.ground }); } catch (e) { console.error('shell', e); }
 // photo mode (src/ui/photo.js): while a photo is being made, streaming and pixel-sized things see the photo's resolution
 let shotF = 0, shotDraw = null, shotLod = 0;
@@ -1307,6 +1310,9 @@ setFocal();
 renderer.setAnimationLoop((now) => {
   setFocal();
   const raw = (now - last) / 1000, dt = Math.min(0.1, raw); last = now;
+  // the globe (src/globe): while it owns the screen the city does nothing; during a zoom it drives the camera
+  const gs = globe ? globe.tick(dt) : 'city';
+  if (gs === 'globe') return;
   if (introT < 1 && ready) {
     introT = Math.min(1, introT + dt / 2.8);
     const e = 1 - (1 - introT) ** 3;
@@ -1314,7 +1320,7 @@ renderer.setAnimationLoop((now) => {
   }
   const flying = marks.update(dt, now);   // a tapped landmark: the camera flies round to frame it
   const touching = touch.update(dt);
-  const moved = controls.update(dt) || touching || flying;
+  const moved = (globe?.flying ? true : controls.update(dt)) || touching || flying;
   if (chase.busy) { introT = 1; chase.update(dt); }   // after the controls: the chase keeps their orbit and carries it along
   coords.update();
   // render on demand: full rate while anything moves or loads; when the view is still, a quarter rate keeps the river alive
@@ -1385,6 +1391,7 @@ renderer.setAnimationLoop((now) => {
   layers.update(dt, now); analysis.update(now);
   if (shotDraw) { const d = shotDraw; shotDraw = null; d(); wasActive = false; last = performance.now(); needRender = 2; return; }   // (a photo frame is slow by design: not timed)
   renderer.render(scene, camera);
+  if (gs === 'mix') globe.composite();   // (the crossfade frames only)
 
   // adaptive resolution: hold 60 fps on phones (timed on consecutive moving frames only)
   if (!active || !wasActive) { wasActive = active; return; }

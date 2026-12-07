@@ -1,0 +1,400 @@
+// CORVO · Globo intel: what the world shows from orbit. Every layer says where it comes from and how fresh it is.
+//
+//   Voos notáveis  military aircraft + emergency squawks (7700 emergency, 7600 radio failure, 7500 interference) from the
+//                  community ADS-B network (adsb.lol, keyless) via /api/globe?k=air, every 20 s; dead-reckoned in between
+//                  (≤ 2 min). Only aircraft that broadcast and are heard: many military flights never are.
+//   Navios         AIS from aisstream.io's terrestrial receivers via iLisboa /api/ships?world=1 (a ~10 s global listen, cached
+//                  2 min): coastal waters and busy lanes only; open ocean needs satellite AIS (paid). Dead-reckoned ≤ 30 min.
+//   Mercados       major indices (Yahoo Finance spark, delayed up to ~15 min), at their exchange; open/closed from each
+//                  market's own trading hours.
+//   Notícias       GDELT 2.0 event files (every 15 min, last hour): world news coded and geolocated by machine. Clustered
+//                  by place; headlines are read from each article's address (GDELT carries no titles), so treat as leads.
+//   Cidades, Fronteiras  Natural Earth (static).   Nuvens: NASA GIBS NOAA-20 yesterday.   Luzes: NASA Black Marble 2016.
+// Ships and aircraft are GL points (one draw each, glyphs turned to their track on screen); places, markets and news are a
+// small pool of HTML labels, decluttered by priority each laid-out frame. Picking is one CPU pass on click.
+import * as THREE from 'three';
+
+const NE = 'https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/';
+const D2R = Math.PI / 180;
+const CAMEO = { '01': 'Declaração', '02': 'Apelo', '03': 'Intenção de cooperar', '04': 'Consultas', '05': 'Cooperação diplomática', '06': 'Cooperação material', '07': 'Ajuda', '08': 'Cedência', '09': 'Investigação', 10: 'Exigência', 11: 'Desaprovação', 12: 'Rejeição', 13: 'Ameaça', 14: 'Protesto', 15: 'Demonstração de força', 16: 'Corte de relações', 17: 'Coerção', 18: 'Agressão', 19: 'Combate', 20: 'Violência em massa' };
+const SQK = { 7700: 'EMERGÊNCIA', 7600: 'FALHA DE RÁDIO', 7500: 'INTERFERÊNCIA ILÍCITA' };
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fmt = (n, d = 0) => (n == null || !isFinite(n) ? '—' : n.toLocaleString('pt-PT', { minimumFractionDigits: d, maximumFractionDigits: d }));
+const ago = (t) => { if (!t) return '—'; const s = Math.max(0, Date.now() / 1000 - t); return s < 90 ? `${Math.round(s)} s` : s < 5400 ? `${Math.round(s / 60)} min` : `${Math.round(s / 3600)} h`; };
+// a great-circle step: from (lat, lon) along a track (°) for d metres
+function step(lat, lon, trk, d) {
+  const p = lat * D2R, l = lon * D2R, t = trk * D2R, a = d / 6371000;
+  const p2 = Math.asin(Math.sin(p) * Math.cos(a) + Math.cos(p) * Math.sin(a) * Math.cos(t));
+  const l2 = l + Math.atan2(Math.sin(t) * Math.sin(a) * Math.cos(p), Math.cos(a) - Math.sin(p) * Math.sin(p2));
+  return [p2 / D2R, ((l2 / D2R + 540) % 360) - 180];
+}
+
+export function createIntel({ frame, gcam, scene, hud, mobile, invalidate, enterCity, flyTo, uniforms, attrib }) {
+  const group = new THREE.Group(); group.name = 'globe-intel'; scene.add(group);
+  const store = (k, v) => { try { localStorage.setItem(k, v); } catch { /* private */ } };
+  const read = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
+  const L = {
+    air: { label: 'Voos notáveis', src: 'ADS-B · adsb.lol', fresh: 'live' },
+    sea: { label: 'Navios', src: 'AIS terrestre · aisstream.io', fresh: 'live' },
+    mkt: { label: 'Mercados', src: 'Yahoo Finance', fresh: 'delay' },
+    news: { label: 'Notícias', src: 'GDELT 2.0', fresh: '15m' },
+    cities: { label: 'Cidades', src: 'Natural Earth', fresh: 'static' },
+    borders: { label: 'Fronteiras', src: 'Natural Earth', fresh: 'static' },
+    clouds: { label: 'Nuvens', src: 'NASA GIBS · NOAA-20', fresh: 'day' },
+    lights: { label: 'Luzes noturnas', src: 'NASA Black Marble', fresh: 'static' },
+  };
+  const saved = JSON.parse(read('corvo.globe.layers') || '{}');
+  for (const [k, l] of Object.entries(L)) { l.on = saved[k] ?? true; l.st = { state: 'wait', n: 0, t: 0, note: '' }; }
+
+  // ─── HUD skeleton ───
+  hud.innerHTML = `
+    <aside class="gx-panel" aria-label="Globo">
+      <header><span class="gx-cap">MUNDO</span><h2>Globo</h2><p>Inteligência global em tempo real e quase real</p><button type="button" class="gx-fold" aria-label="Dobrar painel"></button></header>
+      <div class="gx-body">
+        <section class="gx-layers"></section>
+        <section class="gx-sec gx-mkt"><h3>Mercados <small></small></h3><div class="gx-mkt-rows"></div></section>
+        <section class="gx-sec gx-news"><h3>Notícias · última hora <small></small></h3><ol class="gx-news-rows"></ol></section>
+      </div>
+      <footer><button type="button" class="gx-pri" data-gx="city"><span>Entrar em Lisboa</span><kbd>Esc</kbd></button><small class="gx-src"></small></footer>
+    </aside>
+    <div class="gx-marks" aria-hidden="true"></div>
+    <article class="gx-card" hidden></article>`;
+  const panel = hud.querySelector('.gx-panel'), marks = hud.querySelector('.gx-marks'), card = hud.querySelector('.gx-card');
+  hud.querySelector('.gx-src').textContent = `Fontes: ${attrib}; Natural Earth; adsb.lol (ODbL); aisstream.io; GDELT; Yahoo Finance.`;
+  hud.querySelector('.gx-fold').onclick = () => panel.classList.toggle('folded');
+  if (mobile) panel.classList.add('folded');
+  const FRESH = { live: 'AO VIVO', delay: 'ATRASO ≤15 MIN', '15m': 'CADA 15 MIN', static: 'ESTÁTICO', day: 'ONTEM' };
+  function paintLayers() {
+    hud.querySelector('.gx-layers').innerHTML = Object.entries(L).map(([k, l]) => {
+      const s = l.st, live = l.fresh === 'live' && s.state === 'ok';
+      const fresh = s.state === 'err' ? 'SEM DADOS' : s.state === 'wait' ? 'A CARREGAR' : l.fresh === 'day' && s.note ? s.note : FRESH[l.fresh];
+      return `<button type="button" class="gx-l${l.on ? ' on' : ''}" data-l="${k}" aria-pressed="${l.on}" title="${esc(l.src)}${s.note && l.fresh !== 'day' ? ' · ' + esc(s.note) : ''}">
+        <i class="gx-box"></i><span class="nm">${esc(l.label)}</span><b class="n">${s.n ? fmt(s.n) : ''}</b>
+        <span class="fr ${s.state}">${live ? '<i class="gx-live"></i>' : ''}${esc(fresh)}${s.t && l.fresh !== 'static' && l.fresh !== 'day' ? ` · ${ago(s.t)}` : ''}</span></button>`;
+    }).join('');
+  }
+  hud.querySelector('.gx-layers').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-l]'); if (!b) return;
+    const l = L[b.dataset.l]; l.on = !l.on;
+    store('corvo.globe.layers', JSON.stringify(Object.fromEntries(Object.entries(L).map(([k, x]) => [k, x.on]))));
+    apply(); paintLayers(); invalidate();
+  });
+  function apply() {
+    uniforms.uCloudK.value = L.clouds.on ? 1 : 0;
+    airPts.visible = L.air.on; seaPts.visible = L.sea.on; borders.visible = L.borders.on;
+    if (sel && !L[sel.layer]?.on) select(null);
+  }
+
+  // ─── geometry helpers ───
+  const _p = new THREE.Vector3(), _q = new THREE.Vector3(), _n = new THREE.Vector3(), _c = new THREE.Vector3();
+  let W = innerWidth, H = innerHeight;
+  // scene point → CSS px, or null if behind the Earth / off screen
+  function screen(lat, lon, h, out) {
+    frame.pos(lat, lon, h, _p);
+    _n.copy(_p).sub(frame.center).normalize();
+    if (_c.copy(gcam.position).sub(_p).dot(_n) < -1000) return null;   // over the horizon
+    _q.copy(_p).project(gcam);
+    if (_q.z > 1 || _q.x < -1.15 || _q.x > 1.15 || _q.y < -1.15 || _q.y > 1.15) return null;
+    out.x = (_q.x * 0.5 + 0.5) * W; out.y = (-_q.y * 0.5 + 0.5) * H; return out;
+  }
+  const _ray = new THREE.Raycaster(), _s = new THREE.Sphere();
+  function groundAt(x, y) {
+    _ray.setFromCamera(new THREE.Vector2((x / W) * 2 - 1, -(y / H) * 2 + 1), gcam);
+    _s.center.copy(frame.center); _s.radius = frame.R;
+    const hit = _ray.ray.intersectSphere(_s, _p); if (!hit) return null;
+    const g = frame.inv(hit); return { lat: g.lat, lon: g.lon };
+  }
+
+  // ─── points (aircraft, ships) ───
+  function makePoints(name, glyph) {
+    const g = new THREE.BufferGeometry();
+    const m = new THREE.ShaderMaterial({
+      uniforms: { uPx: { value: 1 }, uSize: { value: 14 }, uAspect: { value: 1 }, uSel: { value: -1 } },
+      vertexShader: /* glsl */ `
+attribute vec3 aDir; attribute float aKind, aId; uniform float uPx, uSize, uAspect, uSel;
+varying float vK, vAng, vSel;
+void main() {
+  vec4 c = projectionMatrix * modelViewMatrix * vec4(position, 1.);
+  vec4 q = projectionMatrix * modelViewMatrix * vec4(position + aDir * 20000., 1.);
+  vec2 s = (q.xy / q.w - c.xy / c.w) * vec2(uAspect, 1.);
+  vAng = atan(s.x, s.y); vK = aKind; vSel = abs(aId - uSel) < .5 ? 1. : 0.;
+  gl_Position = c; gl_PointSize = uSize * uPx * (aKind > 1.5 ? 1.3 : 1.) * (vSel > .5 ? 1.5 : 1.);
+}`,
+      fragmentShader: /* glsl */ `
+varying float vK, vAng, vSel;
+void main() {
+  vec2 c = (gl_PointCoord - .5) * vec2(1., -1.);
+  float ca = cos(vAng), sa = sin(vAng);
+  vec2 g = vec2(c.x * ca - c.y * sa, c.x * sa + c.y * ca);
+  ${glyph}
+  // colours: cream (ordinary), amber (military / watch), red (emergency squawk)
+  vec3 col = vK > 1.5 ? vec3(1., .231, .231) : vK > .5 ? vec3(1., .69, .125) : vec3(.93, .93, .86);
+  if (vSel > .5) col = vec3(.5, .9, 1.);
+  float halo = smoothstep(.5, .3, length(c)) * .45;
+  if (ink < .5 && halo <= .01) discard;
+  gl_FragColor = vec4(mix(vec3(0.), col, ink), max(ink, halo));
+}`,
+      transparent: true, depthWrite: false, depthTest: true,
+    });
+    const p = new THREE.Points(g, m); p.frustumCulled = false; p.renderOrder = 8; p.name = name; group.add(p);
+    return p;
+  }
+  // an aircraft: fuselage, swept wings, tail
+  const airPts = makePoints('gx-air', `float ink = 0.;
+  if (abs(g.x) < .055 && abs(g.y) < .42) ink = 1.;
+  if (abs(g.x) < .44 && g.y < .1 - abs(g.x) * .55 && g.y > -.06 - abs(g.x) * .55) ink = 1.;
+  if (abs(g.x) < .17 && g.y < -.27 - abs(g.x) * .3 && g.y > -.4) ink = 1.;`);
+  // a ship: a pointed hull
+  const seaPts = makePoints('gx-sea', `float ink = 0.;
+  if (abs(g.x) < .13 * (1. - smoothstep(.05, .42, g.y)) + .001 && abs(g.y) < .4) ink = 1.;
+  if (length(g) < .13) ink = 1.;`);
+  seaPts.material.uniforms.uSize.value = 9;
+  function fill(pts, rows, h) {
+    const n = rows.length, pos = new Float32Array(n * 3), dir = new Float32Array(n * 3), kind = new Float32Array(n), id = new Float32Array(n);
+    rows.forEach((r, i) => {
+      frame.pos(r.lat, r.lon, h(r), _p); pos.set([_p.x, _p.y, _p.z], i * 3);
+      const { e, n: nn } = frame.enu(r.lat, r.lon), t = (r.trk ?? 0) * D2R;
+      _q.copy(nn).multiplyScalar(Math.cos(t)).addScaledVector(e, Math.sin(t)); dir.set([_q.x, _q.y, _q.z], i * 3);
+      kind[i] = r.kind; id[i] = i;
+    });
+    const g = pts.geometry;
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('aDir', new THREE.BufferAttribute(dir, 3));
+    g.setAttribute('aKind', new THREE.BufferAttribute(kind, 1)); g.setAttribute('aId', new THREE.BufferAttribute(id, 1));
+    g.setDrawRange(0, n);
+  }
+
+  // ─── borders (hairlines) ───
+  const borders = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.ShaderMaterial({
+    uniforms: { uA: { value: 0.3 } }, transparent: true, depthWrite: false,
+    vertexShader: 'void main() { gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+    fragmentShader: 'uniform float uA; void main() { gl_FragColor = vec4(vec3(.96, .96, .92) * uA, uA); }',
+  }));
+  borders.frustumCulled = false; borders.renderOrder = 4; group.add(borders);
+  fetch(NE + 'ne_110m_admin_0_boundary_lines_land.geojson').then((r) => r.json()).then((j) => {
+    const v = [];
+    for (const f of j.features) {
+      const lines = f.geometry.type === 'MultiLineString' ? f.geometry.coordinates : [f.geometry.coordinates];
+      for (const ln of lines) for (let i = 1; i < ln.length; i++) {
+        // subdivide long segments so they follow the curve
+        const [a, b] = [ln[i - 1], ln[i]], k = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 1.5));
+        for (let s = 0; s < k; s++) {
+          frame.pos(a[1] + ((b[1] - a[1]) * s) / k, a[0] + ((b[0] - a[0]) * s) / k, 2500, _p); v.push(_p.x, _p.y, _p.z);
+          frame.pos(a[1] + ((b[1] - a[1]) * (s + 1)) / k, a[0] + ((b[0] - a[0]) * (s + 1)) / k, 2500, _p); v.push(_p.x, _p.y, _p.z);
+        }
+      }
+    }
+    borders.geometry.setAttribute('position', new THREE.Float32BufferAttribute(v, 3));
+    L.borders.st = { state: 'ok', n: j.features.length, t: 0 }; paintLayers(); invalidate();
+  }).catch((e) => { L.borders.st = { state: 'err', n: 0, note: e.message }; paintLayers(); });
+
+  // ─── data ───
+  const D = { cities: [], air: [], sea: [], mkt: [], news: [], airT: 0, seaT: 0 };
+  const getJ = async (u) => { const r = await fetch(u); if (!r.ok) throw new Error(`HTTP ${r.status}`); const j = await r.json(); if (j.error) throw new Error(j.error); return j; };
+  fetch(NE + 'ne_110m_populated_places_simple.geojson').then((r) => r.json()).then((j) => {
+    D.cities = j.features.map((f) => { const p = f.properties; return { id: 'c' + p.ne_id, name: p.name, country: p.adm0name, lat: p.latitude, lon: p.longitude, pop: p.pop_max, cap: /capital/.test(p.featurecla) && !/alt/.test(p.featurecla), rank: p.scalerank }; })
+      .filter((c) => !(Math.abs(c.lat - 38.72) < 0.3 && Math.abs(c.lon + 9.14) < 0.3));   // (Lisbon has its own marker)
+    L.cities.st = { state: 'ok', n: D.cities.length, t: 0 }; paintLayers(); invalidate();
+  }).catch((e) => { L.cities.st = { state: 'err', n: 0, note: e.message }; paintLayers(); });
+  L.lights.st = { state: 'ok', n: 0, t: 0, note: '' }; L.clouds.st = { state: 'ok', n: 0, t: 0, note: `ONTEM · ${new Date(Date.now() - 864e5).toISOString().slice(5, 10).split('-').reverse().join('/')}` };
+
+  async function pollAir() {
+    try {
+      const j = await getJ('/api/globe?k=air');
+      D.airT = j.t; D.air = j.a.map((a) => ({ id: 'a' + a[0], hex: a[0], cs: a[1], type: a[2], reg: a[3], lat0: a[4], lon0: a[5], lat: a[4], lon: a[5], alt: a[6], gs: a[7], trk: a[8], sqk: a[9], why: a[10], desc: a[11] || '', seen: a[12] || 0,
+        kind: /^7[567]00$/.test(a[9] || '') ? 2 : 1 }));
+      L.air.st = { state: 'ok', n: D.air.length, t: j.t, note: `${D.air.filter((a) => a.kind === 2).length} em emergência` };
+      fill(airPts, D.air, (r) => Math.max(1500, (r.alt > 0 ? r.alt : 0) * 0.3048));
+    } catch (e) { L.air.st = { ...L.air.st, state: D.air.length ? 'ok' : 'err', note: e.message }; }
+    paintLayers(); invalidate();
+  }
+  async function pollSea() {
+    try {
+      const j = await getJ('/api/ships?world=1');
+      D.seaT = j.t; D.sea = j.s.map((s) => ({ id: 's' + s[0], mmsi: s[0], name: s[1], type: s[2], lat0: s[3], lon0: s[4], lat: s[3], lon: s[4], sog: s[5], trk: s[6] ?? 0, age: s[7], dest: s[8] || '', kind: s[2] === 35 ? 1 : 0 }));
+      L.sea.st = { state: 'ok', n: D.sea.length, t: j.t, note: j.note || '' };
+      fill(seaPts, D.sea, () => 400);
+    } catch (e) { L.sea.st = { ...L.sea.st, state: D.sea.length ? 'ok' : 'err', note: e.message }; }
+    paintLayers(); invalidate();
+  }
+  async function pollMkt() {
+    try { const j = await getJ('/api/globe?k=markets'); D.mkt = j.q; L.mkt.st = { state: 'ok', n: j.q.length, t: j.t }; paintMkt(); }
+    catch (e) { L.mkt.st = { ...L.mkt.st, state: D.mkt.length ? 'ok' : 'err', note: e.message }; }
+    paintLayers(); invalidate();
+  }
+  async function pollNews() {
+    try { const j = await getJ('/api/globe?k=news'); D.news = j.c.map((c, i) => ({ ...c, id: 'n' + i })); L.news.st = { state: 'ok', n: j.c.length, t: j.t, note: `${j.events} eventos` }; paintNews(); }
+    catch (e) { L.news.st = { ...L.news.st, state: D.news.length ? 'ok' : 'err', note: e.message }; }
+    paintLayers(); invalidate();
+  }
+  const polls = [[pollAir, 20000], [pollSea, 120000], [pollMkt, 60000], [pollNews, 300000]].map(([f, every]) => ({ f, every, at: 0 }));
+  let active = false;
+  function setActive(v) { active = v; if (v) { for (const p of polls) if (Date.now() - p.at > p.every * 0.5) { p.at = Date.now(); p.f(); } } else select(null); }
+  setInterval(() => { if (!active) return; for (const p of polls) if (Date.now() - p.at > p.every) { p.at = Date.now(); p.f(); } }, 2000);
+  setInterval(() => { if (active) paintLayers(); }, 10000);
+
+  // dead reckoning (aircraft ≤ 2 min, ships ≤ 30 min past their fix)
+  let drT = 0;
+  function reckon() {
+    const now = Date.now() / 1000;
+    if (D.air.length && D.airT) {
+      const dt = Math.min(120, now - D.airT);
+      for (const a of D.air) if (a.gs > 30 && a.trk != null && a.alt !== -1) { const d = a.gs * 0.5144 * (dt + a.seen); [a.lat, a.lon] = step(a.lat0, a.lon0, a.trk, d); }
+      fill(airPts, D.air, (r) => Math.max(1500, (r.alt > 0 ? r.alt : 0) * 0.3048));
+    }
+    if (D.sea.length && D.seaT && ++drT % 4 === 0) {
+      const dt = now - D.seaT;
+      for (const s of D.sea) if (s.sog > 0.5 && s.sog < 40 && s.trk != null) { const d = s.sog * 0.5144 * Math.min(1800, dt + s.age); [s.lat, s.lon] = step(s.lat0, s.lon0, s.trk, d); }
+      fill(seaPts, D.sea, () => 400);
+    }
+  }
+  let rT = 0;
+  function update(dt) { if (!active) return false; rT += dt; if (rT > 1.5) { rT = 0; reckon(); return true; } return false; }
+
+  // ─── side panel: markets, news ───
+  function paintMkt() {
+    const box = hud.querySelector('.gx-mkt-rows');
+    hud.querySelector('.gx-mkt small').textContent = L.mkt.st.t ? ago(L.mkt.st.t) : '';
+    box.innerHTML = D.mkt.map((q, i) => `<button type="button" class="gx-row" data-m="${i}"><span class="nm">${esc(q.name)}</span><b>${fmt(q.p, q.p < 100 ? 2 : 0)}</b>
+      <span class="ch ${q.c >= 0 ? 'up' : 'dn'}">${q.c >= 0 ? '▲' : '▼'} ${fmt(Math.abs(q.c), 2)}%</span><i class="st ${q.open ? 'open' : ''}">${q.open ? 'ABERTO' : 'FECHADO'}</i></button>`).join('');
+  }
+  function paintNews() {
+    hud.querySelector('.gx-news small').textContent = L.news.st.t ? ago(L.news.st.t) : '';
+    hud.querySelector('.gx-news-rows').innerHTML = D.news.slice(0, 10).map((c) => `<li><button type="button" class="gx-row gx-nrow" data-n="${c.id}">
+      <span class="pl">${esc(c.place)}</span><span class="hl">${esc(c.items[0]?.title || CAMEO[c.root] || '')}</span><b>${c.n}</b></button></li>`).join('');
+  }
+  hud.querySelector('.gx-body').addEventListener('click', (e) => {
+    const m = e.target.closest('[data-m]'), n = e.target.closest('[data-n]');
+    if (m) { const q = D.mkt[+m.dataset.m]; if (q?.lat != null) { flyTo(q.lat, q.lon, 2.2e6); select({ layer: 'mkt', d: q }); } }
+    if (n) { const c = D.news.find((x) => x.id === n.dataset.n); if (c) { flyTo(c.lat, c.lon, 1.8e6); select({ layer: 'news', d: c }); } }
+  });
+
+  // ─── labels on the globe ───
+  const pool = new Map();   // id → element
+  const elOf = (id, cls, html) => {
+    let el = pool.get(id);
+    if (!el) { el = document.createElement('div'); el.className = cls; marks.append(el); pool.set(id, el); el.dataset.id = id; }
+    if (el._h !== html) { el.innerHTML = html; el._h = html; el._w = 0; }
+    return el;
+  };
+  let placed = [];   // [{ id, x, y, w, h, hit }]
+  const _sp = { x: 0, y: 0 };
+  const LIS = { id: 'lisboa', lat: 38.7223, lon: -9.1393 };
+  function layout() {
+    if (!active) return;
+    W = innerWidth; H = innerHeight;
+    const range = gcam.position.distanceTo(frame.center) - frame.R;
+    const want = [];
+    const add = (id, pri, lat, lon, h, cls, html, layer, d, dx = 0, dy = 0) => {
+      const s = screen(lat, lon, h, _sp); if (!s) return;
+      want.push({ id, pri, x: s.x + dx, y: s.y + dy, cls, html, layer, d });
+    };
+    add(LIS.id, 1e12, LIS.lat, LIS.lon, 0, 'gx-mk gx-lis', `<i></i><b>LISBOA</b><small>ENTRAR NA CIDADE 3D</small>`, 'lisboa', LIS);
+    if (L.news.on) for (const c of D.news) {
+      const big = c.score > 12 || c.conflict;
+      add(c.id, 3e6 + c.score * 1e4, c.lat, c.lon, 0, `gx-mk gx-news${c.conflict ? ' amb' : ''}${big ? ' big' : ''}`,
+        `<i style="--s:${Math.round(10 + Math.min(26, Math.sqrt(c.score) * 4))}px"></i>${range < 9e6 || c.score > 25 ? `<span><b>${esc(c.place)}</b>${esc(c.items[0]?.title || CAMEO[c.root] || '')}</span>` : ''}`, 'news', c);
+    }
+    if (L.mkt.on) for (const q of D.mkt) if (q.lat != null) add('m' + q.s, 5e6, q.lat, q.lon, 0, `gx-mk gx-mkt-m ${q.c >= 0 ? 'up' : 'dn'}`,
+      `<b>${esc(q.short || q.name)}</b><span>${q.c >= 0 ? '▲' : '▼'}${fmt(Math.abs(q.c), 2)}%</span>`, 'mkt', q, 0, -18);
+    if (L.cities.on) {
+      const minPop = range > 1.5e7 ? 9e6 : range > 8e6 ? 4e6 : range > 3e6 ? 1.5e6 : 0;
+      for (const c of D.cities) if (c.pop >= minPop || (c.cap && range < 8e6)) add(c.id, c.pop / 10 + (c.cap ? 1e6 : 0), c.lat, c.lon, 0, `gx-mk gx-city${c.cap ? ' cap' : ''}`, `<i></i><span>${esc(c.name)}</span>`, 'cities', c);
+    }
+    if (sel && (sel.layer === 'air' || sel.layer === 'sea')) {
+      const d = sel.d; add('sel', 2e12, d.lat, d.lon, sel.layer === 'air' ? Math.max(1500, (d.alt > 0 ? d.alt : 0) * 0.3048) : 400, 'gx-mk gx-tag', `<b>${esc(sel.layer === 'air' ? d.cs || d.hex : d.name || d.mmsi)}</b>`, sel.layer, d, 14, -14);
+    }
+    want.sort((a, b) => b.pri - a.pri);
+    placed = []; const seen = new Set();
+    for (const w of want) {
+      const el = elOf(w.id, w.cls, w.html);
+      if (el.className !== w.cls) el.className = w.cls;
+      if (!el._w) { el.style.display = ''; el._w = el.offsetWidth || 60; el._hh = el.offsetHeight || 16; }
+      const r = { x: w.x - 6, y: w.y - el._hh / 2, w: el._w, h: el._hh };
+      if (w.id !== LIS.id && w.id !== 'sel' && placed.some((p) => r.x < p.x + p.w + 4 && r.x + r.w + 4 > p.x && r.y < p.y + p.h + 2 && r.y + r.h + 2 > p.y)) continue;
+      placed.push({ ...r, id: w.id, layer: w.layer, d: w.d, cx: w.x, cy: w.y });
+      el.style.transform = `translate3d(${w.x.toFixed(1)}px, ${w.y.toFixed(1)}px, 0)`; el.style.display = '';
+      el.classList.toggle('sel', !!sel && sel.d === w.d);
+      seen.add(w.id);
+    }
+    for (const [id, el] of pool) if (!seen.has(id)) { if (el.style.display !== 'none') el.style.display = 'none'; if (pool.size > 400 && !want.some((w) => w.id === id)) { el.remove(); pool.delete(id); } }
+  }
+
+  // ─── picking ───
+  function pickAt(x, y) {
+    // labels first (their whole plate), then aircraft, then ships
+    for (let i = placed.length - 1; i >= 0; i--) { const p = placed[i]; if (x >= p.x - 4 && x <= p.x + p.w + 4 && y >= p.y - 4 && y <= p.y + p.h + 4) return p; }
+    let best = null, bd = 13 * 13;
+    const scan = (rows, layer, h) => { for (const r of rows) { const s = screen(r.lat, r.lon, h(r), _sp); if (!s) continue; const d = (s.x - x) ** 2 + (s.y - y) ** 2; if (d < bd) { bd = d; best = { layer, d: r }; } } };
+    if (L.air.on) scan(D.air, 'air', (r) => Math.max(1500, (r.alt > 0 ? r.alt : 0) * 0.3048));
+    if (!best && L.sea.on) scan(D.sea, 'sea', () => 400);
+    return best;
+  }
+  function click(x, y) {
+    const p = pickAt(x, y);
+    if (!p) { select(null); return; }
+    if (p.layer === 'lisboa') { enterCity(); return; }
+    select({ layer: p.layer, d: p.d });
+  }
+  let hovering = false;
+  function hover(x, y) { const p = pickAt(x, y); const h = !!p; if (h !== hovering) { hovering = h; document.querySelector('.gx-input')?.classList.toggle('hot', h); } }
+
+  // ─── the card ───
+  let sel = null;
+  const row = (k, v) => (v == null || v === '' ? '' : `<div class="kv"><span>${k}</span><b>${v}</b></div>`);
+  const badge = (l) => { const s = L[l].st; return `<span class="gx-badge ${L[l].fresh}">${L[l].fresh === 'live' ? '<i class="gx-live"></i>' : ''}${FRESH[L[l].fresh]}${s.t ? ` · ${ago(s.t)}` : ''}</span>`; };
+  function select(s) {
+    sel = s;
+    airPts.material.uniforms.uSel.value = s?.layer === 'air' ? D.air.indexOf(s.d) : -1;
+    seaPts.material.uniforms.uSel.value = s?.layer === 'sea' ? D.sea.indexOf(s.d) : -1;
+    if (!s) { card.hidden = true; invalidate(); return; }
+    const d = s.d; let h = '';
+    if (s.layer === 'air') {
+      const em = SQK[d.sqk];
+      h = `<header><span class="gx-cap">${em ? 'SQUAWK ' + d.sqk : 'AERONAVE MILITAR'}</span><h3>${esc(d.cs || d.hex.toUpperCase())}</h3>${badge('air')}</header>
+        ${em ? `<p class="gx-alert">${em}</p>` : ''}
+        ${row('Tipo', esc(d.desc || d.type))}${row('Matrícula', esc(d.reg))}${row('ICAO 24', esc(d.hex.toUpperCase()))}
+        ${row('Altitude', d.alt === -1 ? 'no solo' : d.alt != null ? `${fmt(d.alt)} ft` : '—')}${row('Velocidade', d.gs != null ? `${fmt(d.gs)} kt` : '—')}${row('Rumo', d.trk != null ? `${fmt(d.trk)}°` : '—')}
+        ${row('Posição', `${d.lat.toFixed(3)}, ${d.lon.toFixed(3)}`)}${row('Motivo', esc(d.why))}
+        <p class="gx-note">Posição estimada entre leituras (rumo e velocidade). Só aparece quem transmite ADS-B/MLAT e é ouvido pela rede comunitária.</p>`;
+    } else if (s.layer === 'sea') {
+      h = `<header><span class="gx-cap">NAVIO · AIS</span><h3>${esc(d.name || 'MMSI ' + d.mmsi)}</h3>${badge('sea')}</header>
+        ${row('MMSI', d.mmsi)}${row('Tipo', esc(shipType(d.type)))}${row('Velocidade', d.sog != null ? `${fmt(d.sog, 1)} kn` : '—')}${row('Rumo', d.trk != null ? `${fmt(d.trk)}°` : '—')}
+        ${row('Destino', esc(d.dest))}${row('Última posição', `há ${ago(Date.now() / 1000 - d.age - (Date.now() / 1000 - D.seaT))}`)}
+        <p class="gx-note">AIS terrestre: só águas costeiras e rotas perto de recetores. Posição estimada entre leituras.</p>`;
+    } else if (s.layer === 'mkt') {
+      const sp = d.spark || [], lo = Math.min(...sp), hi = Math.max(...sp);
+      const path = sp.length > 1 ? sp.map((v, i) => `${((i / (sp.length - 1)) * 300).toFixed(1)},${(46 - ((v - lo) / Math.max(1e-9, hi - lo)) * 42).toFixed(1)}`).join(' ') : '';
+      h = `<header><span class="gx-cap">ÍNDICE · ${esc(d.place || '')}</span><h3>${esc(d.name)}</h3>${badge('mkt')}</header>
+        <div class="gx-big ${d.c >= 0 ? 'up' : 'dn'}"><b>${fmt(d.p, 2)}</b><span>${d.c >= 0 ? '▲' : '▼'} ${fmt(Math.abs(d.c), 2)}%</span></div>
+        ${path ? `<svg class="gx-spark" viewBox="0 0 300 48" preserveAspectRatio="none"><polyline points="${path}"/></svg>` : ''}
+        ${row('Fecho anterior', fmt(d.prev, 2))}${row('Mercado', d.open ? 'aberto' : 'fechado')}${row('Última cotação', d.t ? new Date(d.t * 1000).toLocaleString('pt-PT', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' }) : '—')}${row('Moeda', esc(d.cur))}
+        <p class="gx-note">Yahoo Finance; cotações com atraso até ~15 min.</p>`;
+    } else if (s.layer === 'news') {
+      h = `<header><span class="gx-cap">NOTÍCIAS · ${esc(CAMEO[d.root] || 'EVENTO')}</span><h3>${esc(d.place)}</h3>${badge('news')}</header>
+        ${row('Artigos (1 h)', d.n)}${row('Menções', fmt(d.mentions))}${row('Tom médio', fmt(d.tone, 1))}
+        <ol class="gx-heads">${d.items.map((it) => `<li><a href="${esc(it.url)}" target="_blank" rel="noopener noreferrer">${esc(it.title || (CAMEO[it.root] || 'Artigo') + ' · ' + it.host)}</a><small>${esc(it.host)} · ${esc(CAMEO[it.root] || '')}</small></li>`).join('')}</ol>
+        <p class="gx-note">GDELT: notícias codificadas e geolocalizadas por máquina; títulos lidos do endereço do artigo. Pistas, não factos confirmados.</p>`;
+    } else if (s.layer === 'cities') {
+      h = `<header><span class="gx-cap">${d.cap ? 'CAPITAL' : 'CIDADE'}</span><h3>${esc(d.name)}</h3></header>${row('País', esc(d.country))}${row('População (aglom.)', fmt(d.pop))}${row('Coordenadas', `${d.lat.toFixed(2)}, ${d.lon.toFixed(2)}`)}`;
+    }
+    card.innerHTML = h + `<footer><button type="button" class="gx-go">Centrar</button><button type="button" class="gx-x">Fechar</button></footer>`;
+    card.hidden = false;
+    card.querySelector('.gx-x').onclick = () => select(null);
+    card.querySelector('.gx-go').onclick = () => flyTo(d.lat, d.lon, s.layer === 'air' || s.layer === 'sea' ? 9e5 : 2e6);
+    invalidate();
+  }
+  const shipType = (t) => (t >= 70 && t < 80 ? 'Carga' : t >= 80 && t < 90 ? 'Petroleiro' : t >= 60 && t < 70 ? 'Passageiros' : t === 30 ? 'Pesca' : t === 35 ? 'Militar' : t === 36 ? 'Veleiro' : t === 37 ? 'Recreio' : t === 52 ? 'Rebocador' : t === 55 ? 'Autoridade' : t >= 40 && t < 50 ? 'Alta velocidade' : t ? `Tipo AIS ${t}` : '—');
+
+  function beforeRender() {
+    const pr = gcam.userData.pr || 1;
+    for (const p of [airPts, seaPts]) { p.material.uniforms.uPx.value = Math.min(2, devicePixelRatio || 1); p.material.uniforms.uAspect.value = gcam.aspect; }
+    const range = gcam.position.distanceTo(frame.center) - frame.R;
+    seaPts.material.uniforms.uSize.value = range > 1.2e7 ? 6 : range > 4e6 ? 8 : 11;
+    airPts.material.uniforms.uSize.value = range > 1.2e7 ? 12 : 15;
+    borders.material.uniforms.uA.value = 0.32 * (1 - Math.min(1, Math.max(0, (8e5 - range) / 6e5)) * 0.6);
+    void pr;
+  }
+
+  paintLayers(); apply();
+  return { setActive, update, layout, click, hover, select, groundAt, beforeRender, get selected() { return sel; }, data: D, layers: L };
+}
