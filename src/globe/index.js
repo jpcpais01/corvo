@@ -307,7 +307,11 @@ export function initGlobe({ renderer, camera, controls, canvas, origin, sunDir, 
   let mRT = null;
   function match(at) {
     const t0 = performance.now();
+    // (the same view in the same light and look as last time, e.g. landing back where we left: the last measurement holds)
+    const key = [at.lat, at.lon, at.range, at.tilt, at.head].map((v) => v.toFixed(4)).join() + sunDir.toArray().map((v) => v.toFixed(3)).join() + (renderer.toneMappingExposure < 0);
+    if (M.on && M.key === key) { M.ms = 0; return; }
     if (!snap.reduce(MW, MH, mA)) return;
+    M.key = key;
     const keep = { ...pose }; Object.assign(pose, at); flightCam(); Object.assign(pose, keep);   // (the frame's own camera)
     earth.update(gcam, focal());
     look(at.range); earth.uniforms.uMatchK.value = 0;
