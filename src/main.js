@@ -39,6 +39,7 @@ import { initOps } from './corvo/ops.js';
 import { view } from './corvo/view.js';
 import { initDeep } from './intel/deep/index.js';
 import { deriveVaryings } from './perf/derive.js';
+import { createFaceTable, FACETAB } from './perf/facetab.js';
 
 const isMobile = matchMedia('(pointer: coarse)').matches || Math.min(screen.width, screen.height) < 700;
 const BENCH = new URLSearchParams(location.search).has('bench');   // ?bench: fixed-view benchmark (src/bench.js); pins dpr + detail
@@ -128,7 +129,9 @@ const country = initCountry({ scene, camera, origin: manifest.origin, areas: ARE
 window.__country = country;
 oceanP.then((m) => { country.bend(m); invalidate(); });   // (on the Earth's curve with the country)
 
-const matBuildings = buildingMaterial();
+const faceTab = FACETAB ? createFaceTable(renderer) : null; window.__faceTab = faceTab;   // building constants from one table (src/perf/facetab.js; ?facetab=0: off)
+const matBuildings = buildingMaterial(faceTab?.uniform);
+let matBuildingsPlain = null;
 const matDetail = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
 matDetail.onBeforeCompile = (s) => { Object.assign(s.uniforms, overlayUniforms); };   // façade relief takes the map overlays too (line of sight, temperature…)
 const maxAniso = renderer.capabilities.getMaxAnisotropy();
@@ -176,7 +179,7 @@ async function loadMask(u) {
   t.userData.px = W * H / 4;   // (for the memory check: one byte a pixel)
   return t;
 }
-const freeMat = (m, map = true) => { for (const x of [].concat(m)) { if (x === matBuildings) continue; if (map) { x.map?.image?.close?.(); x.map?.dispose(); } x.dispose(); } };   // (ground meshes carry a [dry, wet] pair)
+const freeMat = (m, map = true) => { for (const x of [].concat(m)) { if (x === matBuildings || x === matBuildingsPlain) continue; if (map) { x.map?.image?.close?.(); x.map?.dispose(); } x.dispose(); } };   // (ground meshes carry a [dry, wet] pair)
 // Ground triangles nowhere near the water mask are drawn by a variant of the ground material without the mask test: one that
 // may discard costs the GPU its early depth test (measured: ~40 % of the far ground's cost). Triangles are sorted into two
 // groups, dry then wet, against a coarse "any water within 16 m" grid of the mask; the wet ones keep the per-pixel shoreline.
@@ -577,6 +580,7 @@ function adopt(tile, gltf, mode) {
       o.material = matBuildings;
       o.castShadow = o.receiveShadow = true; bigCaster(o);
       restyle(o);   // landmarks the generic rules drew as houses: palatial window grid, known colours (src/lmdetail.js)
+      if (faceTab && !faceTab.attach(o)) o.material = matBuildingsPlain || (matBuildingsPlain = buildingMaterial());   // (a tile format the table doesn't decode: per-vertex constants)
     } else if (o.name.startsWith('terrain')) {
       const map = o.material.map;
       map.anisotropy = maxAniso; map.wrapS = map.wrapT = THREE.ClampToEdgeWrapping; map.needsUpdate = true;   // glTF defaults to REPEAT: tile edges bled the opposite edge in
@@ -597,6 +601,7 @@ function dispose(tile) {
     o.traverse((m) => {
       if (m.isInstancedMesh) { m.dispose(); return; }
       if (!m.isMesh) return;
+      if (m.userData.faceRange) faceTab?.detach(m);
       m.geometry.dispose();
       freeMat(m.material);
     });
@@ -1293,7 +1298,7 @@ initPhoto({ renderer, camera, canvas, controls, mobile: isMobile, hooks: {
   },
 } });
 window.__scene = scene; if (SHOW_STATS) window.__dbg = { renderer, scene, camera, controls, sun, sunFar, THREE };
-if (Q.has('perfkit')) import('./perf/kit.js').then((m) => { window.P = m.kit({ renderer, scene, camera }); });   // engine measuring tools (src/perf/kit.js) window.__view = (arr) => { camera.position.fromArray(arr, 0); controls.target.fromArray(arr, 3); introT = 1; };
+if (Q.has('perfkit')) import('./perf/kit.js').then((m) => { window.P = m.kit({ renderer, scene, camera }); window.__mats = { buildingMaterial, matBuildings, faceTab }; });   // engine measuring tools (src/perf/kit.js) window.__view = (arr) => { camera.position.fromArray(arr, 0); controls.target.fromArray(arr, 3); introT = 1; };
 
 // ─── loop ───────────────────────────────────────────────────────────────
 const statsEl = document.getElementById('stats');
@@ -1353,6 +1358,7 @@ renderer.setAnimationLoop((now) => {
   if (rainK > 0) { _rainLight.copy(haze.color).multiplyScalar(1.6); rain.update(skyS, camera, live.ground.at(camera.position.x, -camera.position.z) || 0, _rainLight); }
   if (++nf % (chase.active ? 4 : 12) === 0 || !ready) { stream(!ready); relevel(); }   // a followed plane crosses a tile in seconds
   pumpUploads();   // (textures and far meshes the workers sent, a few per frame)
+  faceTab?.flush();
   if (subParts.length) subDraw();
   if (hideDirty) { hideDirty = false; hideTex.needsUpdate = true; if (RUNS) runsDirty = true; }
   if (runsDirty && RUNS) regroup();

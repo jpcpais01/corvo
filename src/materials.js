@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { faceTableShader } from './perf/facetab.js';
 
 export const cityUniforms = { uNight: { value: 0 }, uBounce: { value: new THREE.Color(0, 0, 0) }, uLit: { value: 0.42 } };   // uBounce: sunlight bounced off the city; uLit: share of windows lit by the hour (main.js setTime)
 // night lighting (src/nightlights.js): uKg turns lux on a surface of albedo a into the scene's night radiance (a·E·uKg; a
@@ -62,7 +63,7 @@ float fpulse(float x, float a, float b, float w) { w = max(w, 1e-4); float x0 = 
 float rect(vec2 lo, vec2 hi, vec2 p, float aa) { return box1(lo.x, hi.x, p.x, aa) * box1(lo.y, hi.y, p.y, aa); }
 `;
 
-export function buildingMaterial() {
+export function buildingMaterial(face = null) {   // face: the face-table uniform (src/perf/facetab.js), or null for per-vertex constants
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, metalness: 0 });
   m.onBeforeCompile = (s) => {
     s.uniforms.uNight = cityUniforms.uNight; s.uniforms.uLit = cityUniforms.uLit; Object.assign(s.uniforms, overlayUniforms, seismicUniforms);
@@ -451,8 +452,9 @@ diffuseColor.rgb = col;
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(rough, .12, glassAmt);')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vec3(1., .72, .4) * glow * uNight * 1.6 + diffuseColor.rgb * vec3(1., .8, .55) * flood * uNight * .55;')
       .replace('#include <tonemapping_fragment>', '#include <tonemapping_fragment>\n' + SEISMIC_GLSL);
+    if (face) faceTableShader(s, face);
   };
-  m.customProgramCacheKey = () => 'ilisboa-buildings-v16s';
+  m.customProgramCacheKey = () => 'ilisboa-buildings-v16s' + (face ? '-ft' : '');
   return m;
 }
 
