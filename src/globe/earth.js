@@ -172,8 +172,8 @@ void main() {
               + (1. - smoothstep(.5 * fwD, 1.4 * fwD, abs(dep - 200.))) * .8;
     sea0 = mix(sea0, vec3(.042, .082, .115), clamp(iso, 0., 1.) * .5 * (1. - smoothstep(60., 400., fwD)));
     pl = mix(pl, sea0, sea * (1. - uCap));
-    pl = mix(pl, vec3(.62, .70, .75) * .35, uCap);   // the ice caps: pale
-    pl = mix(pl, vec3(.62, .71, .76), ca * .22);       // clouds: a faint ice veil
+    pl = mix(pl, vec3(.020, .025, .030), uCap);        // the ice caps: a step above the land
+    pl = mix(pl, vec3(.030, .038, .046), ca * .55);    // clouds: a faint veil (weather stays readable, the chart stays dark)
     float far = (1. - exp(-length(p - uCamP) / 16.)) * .85 * (1. - smoothstep(30., 250., length(uCamP) - RG));
     pl = mix(pl, vec3(.0052, .0091, .0130), far);       // close to the city the far ground sinks into the horizon's ink (#101820)
     float nk = night * smoothstep(250., 2500., length(uCamP) - RG);
