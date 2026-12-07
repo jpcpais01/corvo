@@ -47,7 +47,7 @@ export function kit({ renderer, scene, camera }) {
     scene.traverse((o) => { if (o.isMesh && o.visible && o.onBeforeRender === base && !Array.isArray(o.material) && !o.material.isShaderMaterial) objs.push([o, o.material]); });
     return pair(() => objs.forEach(([o, m]) => { o.material = m; }), () => objs.forEach(([o]) => { o.material = FLAT; }), n);
   }
-  const patch = (mats, key, fn) => { for (const m of mats) { if (!m.__ob) { m.__ob = m.onBeforeCompile; m.__key = m.customProgramCacheKey; } const ob = m.__ob; m.onBeforeCompile = fn ? (s, r) => { ob(s, r); fn(s); } : ob; m.customProgramCacheKey = fn ? function () { return m.__key.call(this) + '|' + key; } : m.__key;   // (keeps the material's own key: cvClass and others read it) m.needsUpdate = true; } };
+  const patch = (mats, key, fn) => { for (const m of mats) { if (!m.__ob) { m.__ob = m.onBeforeCompile; m.__key = m.customProgramCacheKey; } const ob = m.__ob; m.onBeforeCompile = fn ? (s, r) => { ob(s, r); fn(s); } : ob; m.customProgramCacheKey = fn ? function () { return m.__key.call(this) + '|' + key; } : m.__key; m.needsUpdate = true; } };
   function restore() { window.requestAnimationFrame = R0; const fs = q; q = []; for (const f of fs) R0(f); renderer.render = r0; }
   return { run, pump, one, pair, shot, diff, groups, abl, floor, patch, restore, med, sleep, gl, ext, THREE };
 }
