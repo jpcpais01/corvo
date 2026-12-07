@@ -141,6 +141,7 @@ void main() {
     }
   }
   gl_FragColor = vec4(col, 1.);
+  cvDir = dh;
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`;
@@ -171,6 +172,9 @@ THREE.ShaderChunk.tonemapping_fragment = /* glsl */`
   float k = 1. / 1000., y0 = max(cameraPosition.y, 0.) * k, y1 = max(cameraPosition.y + vFogRel.y, 0.) * k, ry = y1 - y0;
   float od = fogDensity * fd * (abs(ry) > 1e-3 ? (exp(-y0) - exp(-y1)) / ry : exp(-y0) * (1. - ry * .5));
   float ff = 1. - exp(-od);
+  #ifdef CV_CLASS
+  if (toneMappingExposure < 0.) ff = 0.;   // (tactical: the plate draws its own distance)
+  #endif
   if (ff > .002) {   // the near city (most pixels) skips the sky lookup
   #ifdef ENVMAP_TYPE_CUBE_UV
   vec3 fc = textureCubeUV(envMap, envMapRotation * vec3(fdir.x, max(fdir.y, .01) * .5, fdir.z), 0.).rgb;
@@ -183,6 +187,20 @@ THREE.ShaderChunk.tonemapping_fragment = /* glsl */`
 #endif
 #if defined( TONE_MAPPING )
 gl_FragColor.rgb = toneMapping( gl_FragColor.rgb );
+#if defined( CV_CLASS )
+if ( toneMappingExposure < 0. ) {
+  #if CV_CLASS == 7
+  gl_FragColor.rgb = corvoPlate( vec3( 0., 1., 0. ), vec3( 0. ), vec3( 0. ) );
+  #else
+  #ifdef USE_FOG
+  vec3 cvRel = vFogRel;
+  #else
+  vec3 cvRel = vec3( 0. );
+  #endif
+  gl_FragColor.rgb = mix( corvoPlate( normalize( ( vec4( normal, 0. ) * viewMatrix ).xyz ), cvRel, diffuseColor.rgb ), gl_FragColor.rgb, clamp( cvKeep, 0., 1. ) );
+  #endif
+}
+#endif
 #endif`;
 
 // ─── grade: the film the light is shot on ──────────────────────────────────────────────────────────────────────────────
@@ -213,24 +231,98 @@ vec3 corvoFilm( vec3 color, float exposure ) {
   color *= np / peak;
   return mix( color, vec3( np ), 1. - 1. / ( DS * ( peak - np ) + 1. ) );
 }
-// CORVO tactical look (src/corvo/view.js): the city itself (every lit material, and the sky: CV_BASE) drops to a dark cool
-// steel, luminance kept so every edge, window and shadow stays readable. What sits on the city keeps its colour: unlit
-// materials (markers, lines, labels, lamp sprites) entirely, and map overlays painted into the city's own shaders
-// (src/layers/overlay.js) by their coverage, which they write to cvKeep.
-#if defined( STANDARD ) || defined( LAMBERT ) || defined( PHONG ) || defined( CV_BASE )
+// CORVO tactical look (src/corvo/view.js): not a filter over the photograph but a drawing of the city made from what each
+// surface IS. Every city material carries CV_CLASS (src/corvo/plate.js) and, in tactical, its pixel is redrawn from its class,
+// its world normal under a fixed drafting light (so form reads the same at noon and at 3 am), its height and its albedo's
+// own detail (windows, tiles, road paint stay as value): structure by height, the road network lifted out of the ground,
+// terrain as contours, water as a dark body, trees receding, live objects and infrastructure in high key. What sits on the
+// city keeps its colour: unlit materials (markers, lines, labels, lamp sprites) entirely, and map overlays painted into
+// the city's own shaders (src/layers/overlay.js) by their coverage, which they write to cvKeep. Same pass, same draws.
+#if defined( STANDARD ) || defined( LAMBERT ) || defined( PHONG ) || defined( CV_BASE ) || defined( CV_CLASS )
 float cvKeep = 0.;
 #else
 float cvKeep = 1.;
 #endif
-vec3 corvoTactical( vec3 c ) {
+// what the materials tell the plate (set in their own shader code; defaults = unknown)
+float cvH = -1., cvY = -1., cvGlow = 0.;   // structure: wall height (m), metres above its foot, lit-window light after dusk
+vec4 cvSurf = vec4( 0. );                  // ground: pavement, setts, asphalt, grass (terrainMaterial's surface weights)
+vec3 cvDir = vec3( 0., 1., 0. );           // sky: view direction
+#define CVC( h ) pow( vec3( float( ( h >> 16 ) & 255 ), float( ( h >> 8 ) & 255 ), float( h & 255 ) ) / 255., vec3( 2.2 ) )
+vec3 corvoTactical( vec3 c ) {   // anything without a class: the old luminance-to-steel, darker
   float L = dot( c, vec3( .2126, .7152, .0722 ) );
-  float Lt = pow( .5 * L / ( 1. + .6 * L ), 1.1 );
-  vec3 t = Lt * vec3( .68, .87, 1. ) + ( c - L ) * .035 + vec3( .00075, .00175, .0025 );
+  float Lt = pow( .42 * L / ( 1. + .7 * L ), 1.15 );
+  vec3 t = Lt * vec3( .7, .86, 1. ) + vec3( .0012, .0018, .0026 );
   return mix( t, c, clamp( cvKeep, 0., 1. ) );
 }
+#ifdef CV_CLASS
+vec3 corvoPlate( vec3 nW, vec3 rel, vec3 alb ) {
+  vec3 wp = cameraPosition + rel; float dist = length( rel );
+  float lam = max( dot( nW, vec3( -.46, .74, -.49 ) ), 0. );   // drafting light from the north-west, high: the cartographer's
+  float aL = dot( alb, vec3( .2126, .7152, .0722 ) );
+  vec3 col;
+#if CV_CLASS == 1
+  // structure: value is height. Roofs go from slate (a 2-storey house) to ice (a 70 m tower); walls stay darker and rise
+  // towards their top, so the height reads on the facade as well; a hairline draws every roofline.
+  float h = cvH < 0. ? 12. : cvH, hk = pow( smoothstep( 6., 80., h ), 1.25 );
+  float wall = 1. - smoothstep( .35, .6, abs( nW.y ) );
+  vec3 roof = mix( CVC( 0x1F262E ), CVC( 0xDCEAF0 ), hk );
+  float up = cvY < 0. ? .6 : clamp( cvY / max( h, 3. ), 0., 1. );
+  vec3 face = mix( CVC( 0x0C1014 ), mix( CVC( 0x1A2129 ), CVC( 0x7F97A6 ), hk ), .15 + .85 * up );
+  col = mix( roof, face, wall ) * ( .5 + .62 * lam );
+  col *= mix( .5, 1., smoothstep( .06, .42, aL ) );   // windows, shutters, tile rows, joints: the surface's own detail, in value
+  if ( cvY >= 0. ) {   // (only while the wall is big on screen: from afar a hairline per roof is noise)
+    float fy = fwidth( cvY ) + 1e-4;
+    col = mix( col, CVC( 0xC9D7DE ), ( 1. - smoothstep( fy * .6, fy * 1.6, h - cvY ) ) * .55 * wall * ( 1. - smoothstep( .25, .6, fy ) ) );
+  }
+  col += CVC( 0xF1E7CC ) * cvGlow * .35;              // lit windows after dusk: the city's occupancy, faint and warm
+#elif CV_CLASS == 2
+  // ground: ink, with the road network lifted out of it, squares a step above, parks a step below, and the terrain drawn as
+  // contours (every 10 m, heavier every 50 m) over a hillshade from the same drafting light
+  vec4 s = cvSurf;
+  col = CVC( 0x0D1115 );
+  col = mix( col, CVC( 0x232B33 ), clamp( s.x + s.y, 0., 1. ) );
+  col = mix( col, CVC( 0x4D5B68 ), s.z );
+  col = mix( col, CVC( 0x0E1813 ), s.w );
+  col *= .62 + .62 * lam;
+  col = mix( col, CVC( 0xA9B6BF ), s.z * smoothstep( .36, .55, aL ) * .6 );   // lane lines and crossings
+  float fy = fwidth( wp.y ) + 1e-4, fade = 1. - smoothstep( 1.2, 4., fy );
+  if ( fade > 0. ) {
+    float d10 = abs( fract( wp.y / 10. + .5 ) - .5 ) * 10., d50 = abs( fract( wp.y / 50. + .5 ) - .5 ) * 50.;
+    float l10 = 1. - smoothstep( .4 * fy, 1.2 * fy, d10 ), l50 = 1. - smoothstep( .6 * fy, 1.8 * fy, d50 );
+    col = mix( col, CVC( 0x7C8F9D ), max( l10 * .35, l50 * .7 ) * fade );
+  }
+#elif CV_CLASS == 3
+  // water: one dark body, its wave field just visible under the drafting light
+  // water: a nautical chart. Deeper is darker; isobaths every 5 m; the shoreline drawn as one line (the river's own depth and
+  // shore-distance fields, from waterMaterial: cvSurf = depth m, shore distance m, metres per pixel)
+  float dep = cvSurf.x, fwD = fwidth( dep ) + 1e-4, mpp = max( cvSurf.z, 1e-3 );
+  col = mix( CVC( 0x0F1D26 ), CVC( 0x060B0F ), smoothstep( 0., 18., dep ) ) * ( .85 + .35 * lam );
+  float iso = 1. - smoothstep( .5 * fwD, 1.4 * fwD, abs( fract( dep / 5. + .5 ) - .5 ) * 5. );
+  col = mix( col, CVC( 0x3B5160 ), iso * .32 * ( 1. - smoothstep( .3, 1.2, fwD ) ) * step( 2.5, dep ) );
+  col = mix( col, CVC( 0x9DB2BF ), ( 1. - smoothstep( 1.2 * mpp, 2.6 * mpp, cvSurf.y ) ) * .8 * ( 1. - smoothstep( 3., 8., mpp ) ) );
+#elif CV_CLASS == 4
+  // vegetation: present, but it recedes
+  col = CVC( 0x132019 ) * ( .55 + .7 * lam );
+#elif CV_CLASS == 5 || CV_CLASS == 6
+  // live objects (vehicles, aircraft, vessels, stand-ins) and infrastructure: high key, their own colour kept as a tint
+  col = ( CVC( 0xF4F4EB ) * .55 + alb * .7 ) * ( .45 + .75 * lam );
+#elif CV_CLASS == 7
+  // sky: ink, a breath of light along the horizon
+  col = mix( CVC( 0x101820 ), CVC( 0x05070A ), smoothstep( -.02, .45, cvDir.y ) );
+#endif
+#if CV_CLASS != 7 && CV_CLASS != 5 && CV_CLASS != 6
+  col = mix( col, CVC( 0x101820 ), ( 1. - exp( -dist / 16000. ) ) * .85 );   // the far city sinks into the horizon's ink
+#endif
+  return col;
+}
+#endif
 vec3 CustomToneMapping( vec3 color ) {
   vec3 c = corvoFilm( color, abs( toneMappingExposure ) );
+#ifdef CV_CLASS
+  return c;   // (the plate is drawn in tonemapping_fragment, where the surface's own values are in scope)
+#else
   return toneMappingExposure < 0. ? corvoTactical( c ) : c;   // negative exposure = tactical (uniform branch: free)
+#endif
 }`);
 
 // ─── shadows: two cascades on one sun ──────────────────────────────────────────────────────────────────────────────────
@@ -249,7 +341,7 @@ vec3 CustomToneMapping( vec3 color ) {
 	#if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS == 3
 	#define HF_AO_SET
 	float hfAO = 1.;
-	if ( receiveShadow ) hfAO = heightAO( directionalShadowMap[ 2 ], vDirectionalShadowCoord[ 2 ], ( vec4( geometryNormal, 0. ) * viewMatrix ).xyz );
+	if ( receiveShadow && toneMappingExposure > 0. ) hfAO = heightAO( directionalShadowMap[ 2 ], vDirectionalShadowCoord[ 2 ], ( vec4( geometryNormal, 0. ) * viewMatrix ).xyz );
 	#endif
 	#pragma unroll_loop_start
 	for ( int i = 0; i < NUM_DIR_LIGHTS; i ++ ) {
@@ -257,7 +349,7 @@ vec3 CustomToneMapping( vec3 color ) {
 		directionalLight = directionalLights[ i ];
 		getDirectionalLightInfo( directionalLight, directLight );
 		#if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS >= 2 && UNROLLED_LOOP_INDEX == 0
-		if ( directLight.visible && receiveShadow ) {
+		if ( directLight.visible && receiveShadow && toneMappingExposure > 0. ) {   // (tactical draws no sun shadows: skip the maps)
 			vec4 c0 = vDirectionalShadowCoord[ 0 ], c1 = vDirectionalShadowCoord[ 1 ];
 			vec3 p0 = c0.xyz / c0.w, p1 = c1.xyz / c1.w;
 			vec2 e0 = min( p0.xy, 1. - p0.xy ), e1 = min( p1.xy, 1. - p1.xy );
@@ -360,7 +452,7 @@ export function createSky(renderer, scene, { mobile = false } = {}) {
   const common = { uLut: { value: lut.texture }, uSunW: { value: new THREE.Vector3(0, 1, 0) }, uSunE: { value: 4 }, uNightSky: { value: new THREE.Vector3() }, uGlow: { value: new THREE.Vector3() } };
   const decode = halfOK ? '' : '#define LUT8\n';
   const fixLut = (s) => (halfOK ? s : s.replace('vec3 L = texture2D(uLut,', 'vec3 L8 = texture2D(uLut,').replace('.rgb * uSunE;', '.rgb; vec3 L = L8 / max(vec3(1e-4), 1. - L8) * uSunE;'));
-  const dome = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.ShaderMaterial({ defines: { CV_BASE: '' },   // (CORVO: the sky takes the tactical grade)
+  const dome = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.ShaderMaterial({ defines: { CV_CLASS: 7 },   // (CORVO: the sky takes the tactical plate)
     uniforms: { ...common, uInvVP: { value: new THREE.Matrix4() }, uSunDisc: { value: new THREE.Color() }, uSunCloud: { value: new THREE.Color() }, uAmbCloud: { value: new THREE.Color() },
       uCover: { value: 0.32 }, uTime: { value: 0 }, uStars: { value: 0 }, uCloudGlow: { value: 0 } },
     vertexShader: DOME_VERT, fragmentShader: decode + (mobile ? '#define SKY_LITE\n' : '') + fixLut(DOME_FRAG), depthWrite: false, depthTest: true, depthFunc: THREE.LessEqualDepth,

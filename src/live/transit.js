@@ -10,6 +10,7 @@ import { createBeacons } from './beacons.js';
 import { buildRibbons, drape, ribbonMaterial } from './ribbons.js';
 import { lisbonNow } from './clock.js';
 import { loadNetwork, measure, along } from './network.js';
+import { cvClass, CV } from '../corvo/plate.js';
 
 const POLL = 15000, MAXV = 1500;
 const COL = { bus: 0xf2a900, cm: 0xffd21f, tram: 0xd8402e, lift: 0xd8402e };
@@ -20,7 +21,7 @@ const OP = { bus: 'Carris', cm: 'Carris Metropolitana', tram: 'Carris', lift: 'C
 export function createTransit(ctx) {
   const { scene, ground } = ctx;
   const group = new THREE.Group(); group.visible = false; scene.add(group);
-  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55 });
+  const mat = cvClass(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55 }), CV.LIVE);
   const buses = new THREE.InstancedMesh(busGeometry(), mat, MAXV), trams = new THREE.InstancedMesh(tramGeometry(), mat, 200);
   for (const x of [buses, trams]) { x.count = 0; x.frustumCulled = false; x.receiveShadow = true; /* no shadow casting: the viewer caches its shadow map */ group.add(x); }
   const beacons = createBeacons(MAXV + 400, { size: 11, lift: 4 });

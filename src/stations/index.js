@@ -12,6 +12,7 @@ import { loadNetwork } from '../live/network.js';
 import { registerLayer } from '../layers/registry.js';
 import { claimTap, tapClaimed, setProbe } from '../pick.js';
 import { createEta, prepRoute } from '../../shared/eta.js';
+import { cvClass, CV } from '../corvo/plate.js';
 
 const R_MODEL = 650, R_PIN = 1500, R_METRO = 4200;   // m from the camera
 const MAXM = 1500;
@@ -22,7 +23,7 @@ const norm = (s) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().rep
 export function initStations({ scene, camera, canvas, live, mobile = false, invalidate = () => {} }) {
   const ground = live.ground, transit = live.layers.transit;
   const group = new THREE.Group(); group.visible = false; scene.add(group);
-  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.05 });
+  const mat = cvClass(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.05 }), CV.INFRA);
   const mk = (g, n) => { const m = new THREE.InstancedMesh(g, mat, n); m.count = 0; m.frustumCulled = false; m.receiveShadow = true; group.add(m); return m; };
   const poles = mk(stopPoleGeometry(), MAXM), shelters = mk(shelterGeometry(), MAXM), entrances = mk(metroEntranceGeometry(), 300);
   const busPins = createBeacons(2600, { size: 10, lift: 3.6 }), metroPins = createBeacons(120, { size: 15, lift: 6 });

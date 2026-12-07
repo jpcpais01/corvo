@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { cvClass, CV } from './corvo/plate.js';
 import { faceTableShader } from './perf/facetab.js';
 
 export const cityUniforms = { uNight: { value: 0 }, uBounce: { value: new THREE.Color(0, 0, 0) }, uLit: { value: 0.42 } };   // uBounce: sunlight bounced off the city; uLit: share of windows lit by the hour (main.js setTime)
@@ -448,14 +449,15 @@ if (kind < .5) {                                  // plain trims, chimneys
   flood = .55 + .45 * (1. - smoothstep(0., 30., t.y));             // monuments are floodlit from below after dusk
 }
 diffuseColor.rgb = col;
+cvH = vInfo.x; cvY = kind > .5 && kind < 2.5 ? vSurf.y : -1.;   // (tactical plate: structure by height, rooflines)
 `)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(rough, .12, glassAmt);')
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vec3(1., .72, .4) * glow * uNight * 1.6 + diffuseColor.rgb * vec3(1., .8, .55) * flood * uNight * .55;')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vec3(1., .72, .4) * glow * uNight * 1.6 + diffuseColor.rgb * vec3(1., .8, .55) * flood * uNight * .55; cvGlow = glow * uNight;')
       .replace('#include <tonemapping_fragment>', '#include <tonemapping_fragment>\n' + SEISMIC_GLSL);
     if (face) faceTableShader(s, face);
   };
   m.customProgramCacheKey = () => 'ilisboa-buildings-v16s' + (face ? '-ft' : '');
-  return m;
+  return cvClass(m, CV.STRUCTURE);
 }
 
 // Balconies: instanced slab + wrought-iron railing panels (bars cut with alpha test).
@@ -487,7 +489,7 @@ export function railingMaterial() {
 }`);
   };
   m.customProgramCacheKey = () => 'ilisboa-rail-v1';
-  return m;
+  return cvClass(m, CV.STRUCTURE);
 }
 
 export const waterUniformTime = { value: 0 };
@@ -554,6 +556,7 @@ float wn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
     float og = texture2D(alphaMap, vAlphaMapUv).g;
     depth = og > .01 ? og * og * 40. : 3.; shoreD = og > .01 ? 900. : 60.;
   }
+  cvSurf = vec4(depth, shoreD, fw, 0.);   // (tactical plate: a nautical chart of the river)
 
   // ─── wind: frame, sea state ───
   vec2 wd = normalize(uWind.xy + 1e-5), wc = vec2(-wd.y, wd.x);
@@ -700,7 +703,7 @@ float wn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
 }`);
   };
   m.customProgramCacheKey = () => 'ilisboa-water-v7';
-  return m;
+  return cvClass(m, CV.WATER);
 }
 
 // Terrain: ground-map texture; fragments under the river are dropped so the water plane
@@ -781,6 +784,7 @@ export function terrainMaterial(map, mask, bounds, surf = false, wet = true, lig
     float wPave = smoothstep(.5, .62, L) * grey, wAsph = smoothstep(.31, .25, L) * smoothstep(.1, .15, L) * grey;
     float wSett = smoothstep(.22, .17, L) * grey * (1. - wAsph), wGrass = smoothstep(.02, .06, c.g - max(c.r, c.b));
 #endif
+    cvSurf = vec4(wPave, wSett, wAsph, wGrass);   // (tactical plate: what the ground is)
     float dL = fwidth(L);   // derivatives stay outside the distance branches below
 #ifndef SURF
     if (fw < .35) {   // crisp kerbs: the filtered map blurs road/pavement edges over a metre; re-threshold the transition band to a sub-pixel edge up close
@@ -843,7 +847,7 @@ float th(vec2 p) { uvec2 q = uvec2(ivec2(p) + 32768); q = q * 1664525u + 1013904
 float tvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(th(i), th(i + vec2(1, 0)), f.x), mix(th(i + vec2(0, 1)), th(i + vec2(1, 1)), f.x), f.y); }`);
   };
   m.customProgramCacheKey = () => `ilisboa-terrain-v13${surf ? 's' : ''}${wet ? 'w' : ''}`;
-  return m;
+  return cvClass(m, CV.GROUND);
 }
 
 // Far blocks (one extruded footprint per building, past the mid tier): flat-shaded walls in the façade colour, with the same
@@ -875,8 +879,8 @@ float glow = 0.;
     glow = .8 * win * mix(step(h21(vec2(floor(u), floor(v)) + floor(vFW.xz / 40.)), uLit), uLit, smoothstep(.5, 1.5, fu));
   }
 }`)
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vec3(1., .72, .4) * glow * uNight * 1.6;');
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vec3(1., .72, .4) * glow * uNight * 1.6; cvGlow = glow * uNight;');
   };
   m.customProgramCacheKey = () => 'ilisboa-far-buildings-v3' + FAR_ROOF;
-  return m;
+  return cvClass(m, CV.STRUCTURE);
 }

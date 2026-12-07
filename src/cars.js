@@ -2,6 +2,7 @@
 // under the centre. Paint is white in the vertex colours and takes the instance colour; lamps, tyres and glass keep theirs.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { cvClass, CV } from './corvo/plate.js';
 
 // Lisbon's car paint mix (white and greys dominate), weights in %
 export const carPalette = [[0xf2f2ef, 30], [0xb9bcbf, 18], [0x7d8185, 12], [0x2a2c30, 15], [0x2b3e5c, 8], [0x8e2b2b, 7], [0xd8cdb4, 4], [0x3f5a46, 3], [0x5d6f86, 3]];
@@ -11,7 +12,7 @@ export const carPaint = (h) => { let x = h * TOT; for (const [c, w] of carPalett
 
 // sel −1: the box car (far), +1: the modelled car (near); carU = { uCamP, uHiR } picks per instance by distance
 export function carMaterial(sel, carU) {
-  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4, metalness: 0.15 });
+  const mat = cvClass(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4, metalness: 0.15 }), CV.LIVE);
   mat.onBeforeCompile = (s) => {
     s.uniforms.uCamP = carU.uCamP; s.uniforms.uHiR = carU.uHiR;
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform vec3 uCamP;\nuniform float uHiR;')

@@ -20,6 +20,7 @@ import { claimTap } from '../pick.js';
 import { prepare, energise, parseSvc, feeds, BACKUP, LABEL, SUBKIND, CAT, cellOf } from './model.js';
 import { createSim } from './sim.js';
 import './infra.css';
+import { cvClass, CV } from '../corvo/plate.js';
 
 export const KV_COL = (kv) => (kv >= 400 ? '#e0362c' : kv >= 220 ? '#f07d16' : kv >= 150 ? '#b04fd8' : kv >= 60 ? '#1f7fd6' : '#16a37f');
 export const CAT_COL = { p: '#1f7fd6', w: '#17a2c4', t: '#7b55d6', f: '#e09a00', h: '#e5356f', e: '#d23a26', a: '#56677a' };
@@ -107,7 +108,7 @@ export function initInfra({ scene, camera, controls, canvas, live, mobile = fals
       }
     });
   }
-  const steel = new THREE.MeshStandardMaterial({ color: 0x9aa1a6, roughness: 0.55, metalness: 0.55 });
+  const steel = cvClass(new THREE.MeshStandardMaterial({ color: 0x9aa1a6, roughness: 0.55, metalness: 0.55 }), CV.INFRA);
   const NEAR_N = mobile ? 500 : 1400, FAR_N = mobile ? 1500 : 4000;
   const pylNear = new THREE.InstancedMesh(pylonGeometry(true), steel, NEAR_N), pylFar = new THREE.InstancedMesh(pylonGeometry(false), steel, FAR_N);
   for (const m of [pylNear, pylFar]) { m.count = 0; m.frustumCulled = false; m.castShadow = !mobile; m.receiveShadow = true; group.add(m); }

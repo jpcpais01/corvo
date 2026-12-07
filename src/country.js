@@ -13,6 +13,7 @@
 //  · past the city's rectangle the ground follows the Earth's curve (drop = d²/2R from the rectangle), so from 100 km up the
 //    country rolls away over the horizon instead of ending at the far plane.
 import * as THREE from 'three';
+import { cvClass, CV } from './corvo/plate.js';
 
 const DEM = (z, x, y) => `https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${z}/${x}/${y}.png`;
 const IMG = (z, x, y) => `https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2024_3857/default/g/${z}/${y}/${x}.jpg`;
@@ -55,7 +56,7 @@ export function initCountry({ scene, camera, origin, areas, mobile, invalidate, 
     uGrid: { value: new THREE.Vector4(gx0, gy0, gx1, gy1) },
   };
   const material = (map, dem, demBox, cut) => {
-    const m = new THREE.MeshStandardMaterial({ map, roughness: 1, metalness: 0 });
+    const m = cvClass(new THREE.MeshStandardMaterial({ map, roughness: 1, metalness: 0 }), CV.GROUND);
     m.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, U); s.uniforms.uDem = { value: dem }; s.uniforms.uDemBox = { value: demBox };
       s.vertexShader = s.vertexShader

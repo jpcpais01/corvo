@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { loadNetwork } from '../live/network.js';
+import { cvClass, CV } from '../corvo/plate.js';
 
 const box = (w, h, l, x = 0, y = 0, z = 0) => new THREE.BoxGeometry(w, h, l).translate(x, y + h / 2, z);
 const cyl = (r, h, y = 0, n = 8) => new THREE.CylinderGeometry(r, r, h, n).translate(0, y + h / 2, 0);
@@ -27,7 +28,7 @@ const KINDS = Object.keys(SIZE);
 
 export function createStandins({ scene, ground }) {
   const group = new THREE.Group(); group.name = 'cam-standins'; scene.add(group);
-  const mat = new THREE.MeshStandardMaterial({ roughness: 0.45, metalness: 0.15, vertexColors: false, transparent: true });
+  const mat = cvClass(new THREE.MeshStandardMaterial({ roughness: 0.45, metalness: 0.15, vertexColors: false, transparent: true }), CV.LIVE);
   mat.onBeforeCompile = (s) => {
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float shade; attribute float aFade; varying float vShade; varying float vFade;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvShade = shade; vFade = aFade;');

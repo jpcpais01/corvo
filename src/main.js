@@ -42,6 +42,7 @@ import { createFaceTable, FACETAB } from './perf/facetab.js';
 import { createVisBuf, VISBUF } from './perf/visbuf.js';
 import { createMeshlets } from './perf/meshlets.js';
 import './corvo/tools.css';   // last: the tools' panels in the console's language (after every layer's own sheet)
+import { cvClass, CV } from './corvo/plate.js';
 
 const isMobile = matchMedia('(pointer: coarse)').matches || Math.min(screen.width, screen.height) < 700;
 const BENCH = new URLSearchParams(location.search).has('bench');   // ?bench: fixed-view benchmark (src/bench.js); pins dpr + detail
@@ -136,7 +137,7 @@ const faceTab = FACETAB ? createFaceTable(renderer) : null; window.__faceTab = f
 const matBuildings = buildingMaterial(faceTab?.uniform);
 let matBuildingsPlain = null;
 const visBuf = VISBUF && DERIVE && faceTab ? createVisBuf({ renderer, scene, camera, makeMaterial: () => buildingMaterial(faceTab.uniform) }) : null; window.__visBuf = visBuf;   // shade each building pixel once (src/perf/visbuf.js; opt-in ?vb=1)
-const matDetail = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
+const matDetail = cvClass(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 }), CV.STRUCTURE);
 matDetail.onBeforeCompile = (s) => { Object.assign(s.uniforms, overlayUniforms); };   // façade relief takes the map overlays too (line of sight, temperature…)
 const maxAniso = renderer.capabilities.getMaxAnisotropy();
 let done = 0, total = 1;
@@ -146,9 +147,9 @@ const tick = () => { progressEl.style.width = `${Math.min(1, ++done / total) * 1
 const url = (a, f) => `/tiles/${a.area}/${f}?v=${encodeURIComponent(a.built)}`;
 // street lighting after dusk: the ground lit by the lamps, the lamps as seen, their reflections in the river (src/nightlights.js)
 const night = initNight({ renderer, camera, isMobile, uNight: cityUniforms.uNight, url, onChange: () => invalidate() }); window.__night = night;
-const balconyParts = (() => { let g = null; return () => g || (g = (() => { const { slab, rail } = balconyGeometry(); return { slab, rail: mergeGeometries(rail), slabMat: new THREE.MeshStandardMaterial({ color: 0xe9e4d8, roughness: 0.8 }), railMat: railingMaterial() }; })()); })();
+const balconyParts = (() => { let g = null; return () => g || (g = (() => { const { slab, rail } = balconyGeometry(); return { slab, rail: mergeGeometries(rail), slabMat: cvClass(new THREE.MeshStandardMaterial({ color: 0xe9e4d8, roughness: 0.8 }), CV.STRUCTURE), railMat: railingMaterial() }; })()); })();
 const balconyChunks = [];
-const solidRailMat = new THREE.MeshStandardMaterial({ color: 0xeeebe4, roughness: 0.85, side: THREE.DoubleSide });
+const solidRailMat = cvClass(new THREE.MeshStandardMaterial({ color: 0xeeebe4, roughness: 0.85, side: THREE.DoubleSide }), CV.STRUCTURE);
 // iron balconies (positive width) and modern concrete ones with a solid parapet (negative width, twice as deep)
 function balconies(buf) {
   const d = new Float32Array(buf), n = d.length / 5, B = balconyParts();
@@ -291,7 +292,7 @@ function mergeFar(a, root) {
     free(parts.t);
   }
   if (parts.b.length) { add(mergeGeometries(parts.b.map((p) => bake(p, ['position', 'color']))), hideable(farBuildingMaterial(), H.b), `fb_${a.area}`, H.b); free(parts.b); }
-  if (parts.x.length) { add(mergeGeometries(parts.x.map((p) => bake(p, ['position', 'color']))), hideable(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, flatShading: true }), H.b), `fx_${a.area}`, H.b); free(parts.x); }
+  if (parts.x.length) { add(mergeGeometries(parts.x.map((p) => bake(p, ['position', 'color']))), hideable(cvClass(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, flatShading: true }), CV.STRUCTURE), H.b), `fx_${a.area}`, H.b); free(parts.x); }
   a.farHide = H;   // from here on tiles flag themselves
   for (const t of tiles) if (t.a === a) showFar(t);
 }
@@ -367,7 +368,7 @@ async function baseW(a) {
     water.receiveShadow = true;
     a.waterMesh = water; scene.add(still(water));
   }
-  const baseP = loader.loadAsync(url(a, 'base.glb')).then((g) => { g.scene.traverse((o) => { if (o.isMesh) o.material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }); }); return g.scene; }).catch(() => null);
+  const baseP = loader.loadAsync(url(a, 'base.glb')).then((g) => { g.scene.traverse((o) => { if (o.isMesh) o.material = cvClass(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }), CV.STRUCTURE); }); return g.scene; }).catch(() => null);
   try {
     if (a.far) {
       const ni = Math.max(...a.tiles.map((t) => t.i)) + 1, nj = Math.max(...a.tiles.map((t) => t.j)) + 1;
@@ -395,7 +396,7 @@ function addFar(a, R, ni) {
   if (BATCH) { for (const k of ['b', 'x']) if (R[k]) batchAppend(a, k, R[k]); }
   else {
     if (R.b) add(geo(R.b, ['color']), hideable(farBuildingMaterial(), H.b), `fb_${a.area}`, H.b);
-    if (R.x) add(geo(R.x, ['color']), hideable(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, flatShading: true }), H.b), `fx_${a.area}`, H.b);
+    if (R.x) add(geo(R.x, ['color']), hideable(cvClass(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, flatShading: true }), CV.STRUCTURE), H.b), `fx_${a.area}`, H.b);
   }
   a.farHide = H;
   for (const t of tiles) if (t.a === a) showFar(t);
@@ -427,7 +428,7 @@ function hideGlobal(mat, ch) {   // collapse the vertices of tiles whose flag (t
 }
 let batchMats = null;
 const batchMat = () => batchMats || (batchMats = {
-  b: hideGlobal(farBuildingMaterial(), 'g'), x: hideGlobal(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, flatShading: true }), 'g'),
+  b: hideGlobal(farBuildingMaterial(), 'g'), x: hideGlobal(cvClass(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, flatShading: true }), CV.STRUCTURE), 'g'),
   depth: hideGlobal(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), 'g'),
 });
 const batches = new Map();
@@ -534,7 +535,7 @@ function baseOld(a) {
       water.receiveShadow = true;
       scene.add(still(water));
     }
-    const baseP = loader.loadAsync(url(a, 'base.glb')).then((g) => { g.scene.traverse((o) => { if (o.isMesh) o.material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }); }); return g.scene; }).catch(() => null);
+    const baseP = loader.loadAsync(url(a, 'base.glb')).then((g) => { g.scene.traverse((o) => { if (o.isMesh) o.material = cvClass(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }), CV.STRUCTURE); }); return g.scene; }).catch(() => null);
     try {
       if (a.far) {
         const g = await loader.loadAsync(url(a, 'far.glb'));
@@ -878,7 +879,7 @@ function treeKinds() {
     lumpy(1.35, 1, 0.8, 5.3, -1.4, 0xd6d6d6, 4.4), lumpy(1.4, 1, 0.3, 7.0, -0.2, 0xffffff, 5.2), lumpy(1.15, 1, -1.0, 6.8, 0.7, 0xf6f6f6, 6.0), lumpy(1.1, 1, 1.2, 6.9, 1.0, 0xfafafa, 6.9), lumpy(0.95, 1, -0.2, 8.0, 0.3, 0xffffff, 7.7),
   ]);
   soften(hi, 0, 6.2, 0, 0.55);
-  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }), matHi = mat.clone();
+  const mat = cvClass(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }), CV.VEGETATION), matHi = mat.clone();
   leafy(mat, -1); leafy(matHi, 1);
   // far LOD: one squat lobe on a stub trunk, ~26 triangles
   const far = mergeGeometries([lobe(2.7, 0, 5.9, 0, 0xf0f0f0, 0.4).scale(1, 0.85, 1), paint(new THREE.CylinderGeometry(0.25, 0.32, 4.2, 3, 1, true).translate(0, 2.1, 0).toNonIndexed(), 0x5e4636)]);
@@ -903,7 +904,7 @@ function treeKinds() {
   const palmHi = mergeGeometries([palmTrunk(8, 8), paint(blades(16, 3.4, 7.4, 0, true), 0xffffff), paint(blades(10, 2.5, 7.75, 0.3, true), 0xe0e0e0), paint(new THREE.IcosahedronGeometry(0.55, 1).translate(0, 7.45, 0).toNonIndexed(), 0x9a8a70)].map(bare));
   palmHi.computeVertexNormals();
   const palmFar = mergeGeometries([palmTrunk(3, 1), paint(blades(6, 3.0, 7.4, 0), 0xffffff)].map(bare)); palmFar.computeVertexNormals();
-  const palmMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, flatShading: true, side: THREE.DoubleSide }), palmHiMat = palmMat.clone();
+  const palmMat = cvClass(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, flatShading: true, side: THREE.DoubleSide }), CV.VEGETATION), palmHiMat = palmMat.clone();
   leafy(palmMat, -1, false); leafy(palmHiMat, 1, false);
   // stone pines (pinheiro-manso): tall bare trunk, flat umbrella crown
   const flat = (r, x, y, z, shade, ry, sy) => paint(new THREE.IcosahedronGeometry(r, 0).rotateY(ry).rotateX(ry * 0.6).scale(1, sy, 1).translate(x, y, z).toNonIndexed(), shade);
@@ -1015,7 +1016,7 @@ function lampPost() {
     tint(new THREE.SphereGeometry(0.05, 6, 4).translate(0, 5.03, 0), ...iron)];
   for (let k = 0; k < 4; k++) { const a = (k / 4) * Math.PI * 2 + Math.PI / 4; parts.push(tint(new THREE.CylinderGeometry(0.012, 0.012, 0.56, 3).translate(Math.cos(a) * 0.17, 4.5, Math.sin(a) * 0.17), ...iron)); }
   const geo = mergeGeometries(parts); geo.computeVertexNormals();
-  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.3 });
+  const mat = cvClass(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.3 }), CV.STRUCTURE);
   mat.onBeforeCompile = (s) => {   // the lantern glows after dusk
     s.uniforms.uNight = cityUniforms.uNight;
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uNight;')

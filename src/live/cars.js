@@ -18,6 +18,7 @@ import { getFlow } from './flow.js';
 import { lisbonNow } from './clock.js';
 import { HOT, pressure } from './traffic.js';
 import { carPalette } from '../cars.js';
+import { cvClass, CV } from '../corvo/plate.js';
 
 // per road class: 0 motorway, 1 trunk, 2 primary, 3 secondary, 4 tertiary, 5 residential, 6 service/living
 const FREE = [92, 70, 50, 45, 40, 30, 20].map((k) => k / 3.6);   // free-flow speed, m/s
@@ -550,7 +551,7 @@ function carGeometry(max, plain) {
 }
 
 function carMaterial(night) {
-  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0.12 });
+  const mat = cvClass(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0.12 }), CV.LIVE);
   const pal = carPalette.map(([c]) => new THREE.Color(c));
   mat.onBeforeCompile = (s) => {
     s.uniforms.uPal = { value: pal };

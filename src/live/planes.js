@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { planeGeometry } from './models.js';
 import { createBeacons } from './beacons.js';
+import { cvClass, CV } from '../corvo/plate.js';
 
 const POLL = 8000, TRAIL = 48, MAX = 160;
 
@@ -12,7 +13,7 @@ export function createPlanes(ctx) {
   const { scene, ground } = ctx;
   const group = new THREE.Group(); scene.add(group);
   const marks = new THREE.Group(); marks.visible = false; group.add(marks);   // dot + trail, the only part the toggle hides
-  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, metalness: 0.15 });
+  const mat = cvClass(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, metalness: 0.15 }), CV.LIVE);
   const mesh = new THREE.InstancedMesh(planeGeometry(), mat, MAX);
   mesh.count = 0; mesh.frustumCulled = false;
   group.add(mesh);

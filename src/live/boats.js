@@ -5,6 +5,7 @@
 // (windows, deck and navigation lights).
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { cvClass, CV } from '../corvo/plate.js';
 
 function finish(g, hex, { tint = false, glow = 0 } = {}) {
   g = g.index ? g.toNonIndexed() : g;
@@ -190,7 +191,7 @@ export const BOAT_KINDS = {
 // Standard material with: instance colour only where the vertex alpha is 0 (the livery), and a warm/white glow at night
 // on aGlow (windows 0–1, lamps 2)
 export function boatMaterial(uNight) {
-  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.05 });
+  const m = cvClass(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.05 }), CV.LIVE);
   m.onBeforeCompile = (s) => {
     s.uniforms.uNight = uNight;
     s.vertexShader = s.vertexShader
