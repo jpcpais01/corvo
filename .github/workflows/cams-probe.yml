@@ -11,7 +11,7 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
-      - run: sudo apt-get -qq update && sudo apt-get -qq install -y ffmpeg >/dev/null && pip install -q yt-dlp requests
+      - run: sudo apt-get -qq update && sudo apt-get -qq install -y ffmpeg >/dev/null && pip install -q yt-dlp requests onnxruntime pillow numpy
       - run: python3 tools/cams/probe.py out
       - run: tar czf cams-probe.tgz out && ls -la out | head -100
       - env: { GH_TOKEN: '${{ github.token }}' }
