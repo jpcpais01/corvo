@@ -192,8 +192,8 @@ gl_FragColor.rgb = toneMapping( gl_FragColor.rgb );
 const GQ = new URLSearchParams(typeof location !== 'undefined' ? location.search : '');
 const G = { gain: +GQ.get('gg') || 1.08, con: +GQ.get('gc') || 1.2, sat: +GQ.get('gs') || 1.2, warm: GQ.has('gw') ? +GQ.get('gw') : 0.035 };
 THREE.ShaderChunk.tonemapping_pars_fragment = THREE.ShaderChunk.tonemapping_pars_fragment.replace('vec3 CustomToneMapping( vec3 color ) { return color; }', /* glsl */`
-vec3 CustomToneMapping( vec3 color ) {
-  color *= toneMappingExposure * ${(G.gain * 1.41).toFixed(4)};
+vec3 corvoFilm( vec3 color, float exposure ) {
+  color *= exposure * ${(G.gain * 1.41).toFixed(4)};
   float L = dot( color, vec3( .2126, .7152, .0722 ) );
   // contrast in log space about mid-grey (luminance only, so hues hold), then vibrance: duller colours gain more
   float Lc = .18 * pow( max( L, 1e-6 ) / .18, ${G.con.toFixed(3)} );
@@ -212,6 +212,20 @@ vec3 CustomToneMapping( vec3 color ) {
   float d = 1. - SC, np = 1. - d * d / ( peak + d - SC );
   color *= np / peak;
   return mix( color, vec3( np ), 1. - 1. / ( DS * ( peak - np ) + 1. ) );
+}
+// CORVO tactical look (src/corvo/view.js): the city's own colours drop to a dark cool steel (luminance kept, so every
+// edge, window and shadow stays readable); vivid colours (HSV saturation above ~0.8: overlays, lamps, alert reds) keep theirs.
+vec3 corvoTactical( vec3 c ) {
+  float L = dot( c, vec3( .2126, .7152, .0722 ) );
+  float mx = max( c.r, max( c.g, c.b ) ), mn = min( c.r, min( c.g, c.b ) );
+  float keep = smoothstep( .8, .95, ( mx - mn ) / max( mx, 1e-4 ) ) * smoothstep( .004, .03, mx );
+  float Lt = pow( .5 * L / ( 1. + .6 * L ), 1.1 );
+  vec3 t = Lt * vec3( .70, .88, 1. ) + ( c - L ) * .075 + vec3( .00075, .00175, .0025 );
+  return mix( t, c, keep );
+}
+vec3 CustomToneMapping( vec3 color ) {
+  vec3 c = corvoFilm( color, abs( toneMappingExposure ) );
+  return toneMappingExposure < 0. ? corvoTactical( c ) : c;   // negative exposure = tactical (uniform branch: free)
 }`);
 
 // ─── shadows: two cascades on one sun ──────────────────────────────────────────────────────────────────────────────────

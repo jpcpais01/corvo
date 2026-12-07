@@ -15,6 +15,8 @@ const layers = new Map();
 const subs = new Set();
 const Q = new URLSearchParams(location.search);
 const fromUrl = Q.get('layers') ?? Q.get('live');
+// CORVO's first load of this layer set starts from its own defaults (intel-first), not from an older session's choices
+try { if (localStorage.getItem('corvo.layers.v') !== '2') { localStorage.removeItem(KEY); localStorage.removeItem('ilisboa.layers.known'); localStorage.setItem('corvo.layers.v', '2'); } } catch { /* private mode */ }
 let saved;
 try { saved = JSON.parse(localStorage.getItem(KEY) ?? localStorage.getItem('ilisboa.live') ?? '[]'); } catch { saved = []; }
 const initial = new Set(fromUrl != null ? fromUrl.split(',').filter(Boolean) : saved);
@@ -23,7 +25,23 @@ let known; try { known = new Set(JSON.parse(localStorage.getItem('ilisboa.layers
 const emit = (id) => { for (const f of subs) try { f(id); } catch (e) { console.error(e); } };
 const persist = () => { try { localStorage.setItem(KEY, JSON.stringify([...layers.values()].filter((l) => l.on).map((l) => l.id))); } catch { /* private mode */ } };
 
-export const GROUPS = { live: 'Ao vivo', weather: 'Tempo', city: 'Cidade', analysis: 'Análise' };
+// CORVO groups the layers by what an analyst is doing, not by data source: sensors (what is moving now), intel (what the
+// sensors mean: anomalies, interference, crowds, reach, sight lines), environment, and the base map. Civic layers
+// (housing prices, floods, solar) are not part of CORVO and stay out of the dock, the palette and the analyst.
+export const GROUPS = { sensores: 'Sensores', intel: 'Intel', ambiente: 'Ambiente', mapa: 'Mapa' };
+const FROM = { live: 'sensores', weather: 'ambiente', city: 'mapa', analysis: 'intel' };
+const CORVO = {
+  traffic: { group: 'sensores', rank: 1 }, transit: { group: 'sensores', rank: 2, on: true }, planes: { group: 'sensores', rank: 3, label: 'Aeronaves' },
+  cams: { group: 'sensores', rank: 4 }, sismos: { group: 'sensores', rank: 5 }, stops: { group: 'mapa', rank: 4, on: false },
+  padroes: { group: 'intel', rank: 1, label: 'Padrões de vida' }, gnss: { group: 'intel', rank: 2 }, pessoas: { group: 'intel', rank: 3, label: 'Multidões' },
+  events: { group: 'intel', rank: 4, on: false }, infra: { group: 'intel', rank: 5 }, 'linha-vista': { group: 'intel', rank: 6 },
+  alcance: { group: 'intel', rank: 7 }, emergencia: { group: 'intel', rank: 8 }, mudanca: { group: 'intel', rank: 9 }, cenario: { group: 'intel', rank: 10 },
+  medir: { group: 'intel', rank: 11 },
+  temperatura: { group: 'ambiente', rank: 1 }, vento: { group: 'ambiente', rank: 2 }, chuva: { group: 'ambiente', rank: 3 }, ar: { group: 'ambiente', rank: 4 },
+  humidade: { group: 'ambiente', rank: 5 }, calor: { group: 'ambiente', rank: 6 }, vegetacao: { group: 'ambiente', rank: 7 }, ndvi: { group: 'ambiente', rank: 8 },
+  nomes: { group: 'mapa', rank: 1 }, freguesias: { group: 'mapa', rank: 2 }, densidade: { group: 'mapa', rank: 3 }, rapido: { group: 'mapa', rank: 9 },
+  habitacao: { hide: true }, cheias: { hide: true }, sol: { hide: true }, solar: { hide: true },
+};
 
 export function setLayer(id, v) {
   const l = layers.get(id);
@@ -36,7 +54,10 @@ export function setLayer(id, v) {
 
 export function registerLayer(def) {
   if (!def?.id || typeof def.set !== 'function') throw new Error('registerLayer needs { id, set }');
-  const l = { group: 'city', icon: '', status: () => '', ...def, on: false };
+  const o = CORVO[def.id] || {};
+  if (o.hide) return { id: def.id, hidden: true, setOn() {}, refresh() {}, get on() { return false; } };   // built, never offered
+  def = { ...def, ...o, group: o.group || FROM[def.group] || def.group || 'mapa', rank: o.rank ?? 50 };
+  const l = { icon: '', status: () => '', ...def, on: false };
   layers.set(l.id, l);
   for (const t of def.ask || []) registerAskTool({ ...t, layer: l.id });
   const handle = { id: l.id, setOn: (v) => setLayer(l.id, v), refresh: () => emit(l.id), get on() { return l.on; } };
@@ -46,7 +67,7 @@ export function registerLayer(def) {
   return handle;
 }
 
-export const listLayers = () => [...layers.values()];
+export const listLayers = () => [...layers.values()].sort((a, b) => a.rank - b.rank);
 export const getLayer = (id) => layers.get(id);
 export function onLayersChange(cb) { subs.add(cb); return () => subs.delete(cb); }
 

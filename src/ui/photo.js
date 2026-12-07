@@ -305,7 +305,8 @@ export function initPhoto({ renderer, camera, canvas, controls, mobile, hooks })
     const ctx = out.getContext('2d');
     ctx.fillStyle = '#e9dfcf'; ctx.fillRect(0, 0, W, H);   // (the page colour, under anything the sky leaves clear)
     const size = renderer.getSize(new THREE.Vector2()), ratio = renderer.getPixelRatio(), aspect = camera.aspect;
-    const unscale = hooks.scale(H);
+    const unscale = hooks.scale(H), exp = renderer.toneMappingExposure;
+    renderer.toneMappingExposure = Math.abs(exp);   // photos are always in the real look (CORVO's tactical grade is a screen view)
     try {
       for (let tries = 0; ; tries++) {
         try { tiles(W, H, T, ctx); break; }
@@ -316,7 +317,7 @@ export function initPhoto({ renderer, camera, canvas, controls, mobile, hooks })
       try { camera.clearViewOffset(); camera.aspect = W / H; camera.updateProjectionMatrix(); shotDepth = captureDepth(renderer, hooks.scene, camera, W, H); shotPlace = describe(camera, controls.target); }
       catch (e) { console.warn('depth', e); }
     } finally {
-      unscale(); camera.clearViewOffset(); camera.aspect = aspect; camera.updateProjectionMatrix();
+      unscale(); renderer.toneMappingExposure = exp; camera.clearViewOffset(); camera.aspect = aspect; camera.updateProjectionMatrix();
       renderer.setPixelRatio(ratio); renderer.setSize(size.x, size.y, false);
     }
     return out;

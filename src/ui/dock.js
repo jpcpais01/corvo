@@ -78,7 +78,7 @@ export function initDock() {
     body.insertBefore(s, next || null);
     return G;
   }
-  const isFolded = (G, g) => (G.folded != null ? G.folded : !(g === 'live' || [...G.grid.children].some((t) => t.getAttribute('aria-pressed') === 'true')));
+  const isFolded = (G, g) => (G.folded != null ? G.folded : !(g === 'sensores' || [...G.grid.children].some((t) => t.getAttribute('aria-pressed') === 'true')));
 
   // ─── search ───
   let query = '';

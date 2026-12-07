@@ -36,6 +36,7 @@ import { initPhoto } from './ui/photo.js';
 import { beaconUniforms } from './live/beacons.js';
 import './corvo/theme.css';
 import { initOps } from './corvo/ops.js';
+import { view } from './corvo/view.js';
 
 const isMobile = matchMedia('(pointer: coarse)').matches || Math.min(screen.width, screen.height) < 700;
 const BENCH = new URLSearchParams(location.search).has('bench');   // ?bench: fixed-view benchmark (src/bench.js); pins dpr + detail
@@ -1061,7 +1062,7 @@ function setTime(h, now = false) {
     // (the day's noon sun height against the equinox's, to the 0.35: about +7 % in summer, −15 % in winter, at every hour; ^0.25 → about +5 % / −11 %)
     const dec = 0.4091 * Math.sin((2 * Math.PI / 365) * (sunDay - 81)), noonEl = Math.PI / 2 - THREE.MathUtils.degToRad(manifest.origin.lat) + dec;
     const season = THREE.MathUtils.lerp(Math.pow(Math.sin(noonEl) / Math.sin(Math.PI / 2 - THREE.MathUtils.degToRad(manifest.origin.lat)), 0.25), 1, night);
-    renderer.toneMappingExposure = EXPOSURE * season * Math.min(1.9 / Math.max(E, 1e-3), THREE.MathUtils.clamp(Math.pow(3.6 / E, 0.5), 1, THREE.MathUtils.lerp(2.7, 1.8, night)));
+    renderer.toneMappingExposure = view.sign() * EXPOSURE * season * Math.min(1.9 / Math.max(E, 1e-3), THREE.MathUtils.clamp(Math.pow(3.6 / E, 0.5), 1, THREE.MathUtils.lerp(2.7, 1.8, night)));
     // the light the beam loses (beyond what the cloud absorbs) comes back from the cloud deck: grey-white, from everywhere
     // (the clear-sky environment is blue; under a full deck part of it hands over to that neutral light)
     const day = Math.max(0, sunDir.y + 0.05) / (Math.abs(sunDir.y) + 0.3);
@@ -1265,7 +1266,8 @@ measure = initMeasure({ scene, camera, canvas, farHidden, groundAt: (x, y) => li
 window.__sight = initSight({ renderer, scene, camera, controls, canvas, ground: live.ground, mobile: isMobile, invalidate, blocked: () => drive.active || chase.active });
 // Alfacinha, the Lisbon guide: a swallow in the corner that opens a chat (src/ui/assistant.js → /api/assistant)
 window.__alf = initAssistant({ camera, controls, canvas, marks, live, hud, ll, mobile: isMobile });
-try { initOps({ marks: { flyTo: (...a) => window.__marks?.flyTo(...a) }, alf: window.__alf }); } catch (e) { console.error('ops', e); }
+view.on(() => { renderer.toneMappingExposure = view.sign() * Math.abs(renderer.toneMappingExposure); invalidate(); });   // CORVO tactical/real look: one uniform
+try { initOps({ marks: { flyTo: (...a) => window.__marks?.flyTo(...a) }, alf: window.__alf, controls, camera }); } catch (e) { console.error('ops', e); }
 // the corner: live lat/lon · altitude · heading · tilt (a tap copies it with a view link), data credits behind ⓘ, compass round the nest
 const coords = initCoords({ camera, controls, canvas, origin: manifest.origin, waterY: manifest.waterY, curve: country.curve, invalidate, busy: () => chase.busy || drive.active }); window.__coords = coords;
 // photo mode (src/ui/photo.js): while a photo is being made, streaming and pixel-sized things see the photo's resolution

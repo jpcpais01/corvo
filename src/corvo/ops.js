@@ -1,90 +1,190 @@
-// CORVO ops bar (top centre) + command palette (⌘K / Ctrl+K).
-// The bar is the city's pulse in one line: live state, anomalies from the pattern-of-life detector, GNSS interference,
-// earthquakes, big crowds on now. Calm and grey while nothing happens; a new high-severity alert flashes red once.
-// Tap the bar for the alert list; tap an alert to fly there. The palette finds layers, modes, places and questions.
-import { listLayers, listActions, setLayer, geo } from '../layers/registry.js';
-import { raven } from './raven.js';
+// CORVO operations layer: everything that makes the viewer a watch floor.
+//   · ops bar (top centre): one threat word (NORMAL · VIGIA · ALERTA), the Lisbon clock, and a count per watch
+//     (anomalies, GNSS, quakes, crowds). Grey while quiet; amber is "watch"; red only for a real alert.
+//   · alerts panel (tap the bar): every item with why, where and how old; tap one to fly there with its layer on.
+//   · feeds strip (bottom left): each sensor feed with its health, so nothing on screen pretends to be live when it is not.
+//   · frame: hairline corner brackets and a centre reticle.
+//   · a NEW red alert hits hard: the screen edge flashes red twice and a two-tone chime sounds (after the first tap,
+//     browsers allow sound; mute in the alerts panel, remembered).
+//   · command palette (⌘K / Ctrl+K, or the ⌘K key on the bar): layers, modes, places, alerts, ask the analyst.
+// Severity is CORVO's own calibration of the backend scores (the pattern detector rates many routine bus deviations "high";
+// those are a watch, not an alert). Learning-phase detections are listed apart and never counted.
+import { listLayers, listActions, setLayer, registerAction, geo } from '../layers/registry.js';
+import { logo } from './raven.js';
+import { view } from './view.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-const ago = (t) => { const m = Math.round((Date.now() / 1000 - t) / 60); return m < 1 ? 'agora' : m < 60 ? `há ${m} min` : `há ${Math.round(m / 60)} h`; };
+const ago = (t) => { const m = Math.round((Date.now() / 1000 - t) / 60); return m < 1 ? 'agora' : m < 60 ? `${m} min` : m < 2880 ? `${Math.round(m / 60)} h` : `${Math.round(m / 1440)} d`; };
 const km = (a, b, c, d) => { const R = 6371, p = Math.PI / 180, x = Math.sin(((c - a) * p) / 2) ** 2 + Math.cos(a * p) * Math.cos(c * p) * Math.sin(((d - b) * p) / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(x)); };
 const LIS = [38.7223, -9.1393];
+const STATE = ['NORMAL', 'VIGIA', 'ALERTA'];
+const KIND = { ANOMALIA: 'Anomalias', GNSS: 'GNSS', SISMO: 'Sismos', MULTIDÃO: 'Multidões' };
+const SHORT = { ANOMALIA: 'ANOM', GNSS: 'GNSS', SISMO: 'SISM', MULTIDÃO: 'MULT' };
+const typing = () => /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName) || document.activeElement?.isContentEditable;
+const store = (k, v) => { try { localStorage.setItem(k, v); } catch { /* private mode */ } };
 
 export function initOps({ marks, alf }) {
-  // ── the bar ──
-  const bar = document.createElement('div'); bar.className = 'cv-ops';
-  bar.innerHTML = `<button class="cv-live" type="button" aria-label="Alertas"><i class="cv-dot"></i><b>AO VIVO</b><span class="cv-clock"></span></button>
-    <div class="cv-segs"></div><button class="cv-k" type="button" aria-label="Comandos">⌘K</button>`;
-  const list = document.createElement('div'); list.className = 'cv-alerts'; list.hidden = true;
-  document.body.append(bar, list);
-  const segs = bar.querySelector('.cv-segs'), clock = bar.querySelector('.cv-clock');
-  let alerts = [], seenHigh = new Set(), first = true;
+  // ── frame: corner brackets + reticle (pure CSS, pointer-transparent) ──
+  const frame = document.createElement('div'); frame.className = 'cv-frame'; frame.setAttribute('aria-hidden', 'true');
+  frame.innerHTML = '<i class="tl"></i><i class="tr"></i><i class="bl"></i><i class="br"></i><b class="cv-ret"></b>';
+  const edge = document.createElement('div'); edge.className = 'cv-edge'; edge.setAttribute('aria-hidden', 'true');
 
-  const tickClock = () => { clock.textContent = new Intl.DateTimeFormat('pt-PT', { timeZone: 'Europe/Lisbon', hour: '2-digit', minute: '2-digit', second: '2-digit' }).format(new Date()) + ' LIS'; };
+  // ── ops bar ──
+  const bar = document.createElement('div'); bar.className = 'cv-ops s0';
+  bar.innerHTML = `<button class="cv-state" type="button" aria-label="Alertas" aria-expanded="false"><i class="cv-dot"></i><b>NORMAL</b></button>
+    <span class="cv-clock" title="Hora de Lisboa"></span><div class="cv-segs"></div><button class="cv-k" type="button" aria-label="Comandos (⌘K)"><kbd>⌘K</kbd></button>`;
+  const list = document.createElement('div'); list.className = 'cv-alerts'; list.hidden = true;
+  const feeds = document.createElement('div'); feeds.className = 'cv-feeds';
+  document.body.append(frame, edge, bar, list, feeds);
+  const segs = bar.querySelector('.cv-segs'), clock = bar.querySelector('.cv-clock'), stateBtn = bar.querySelector('.cv-state');
+  let alerts = [], learning = 0, feedRows = [], seenHigh = new Set(), first = true, level = 0;
+  let muted = localStorage.getItem('corvo.mute') === '1';
+
+  const fmt = new Intl.DateTimeFormat('pt-PT', { timeZone: 'Europe/Lisbon', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' });
+  const tickClock = () => { clock.innerHTML = `${fmt.format(new Date())}<small>LIS</small>`; };
   tickClock(); setInterval(tickClock, 1000);
 
+  const get = (u) => fetch(u, { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  let evData = null, evAt = 0;
   async function poll() {
-    const get = (u) => fetch(u, { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+    if (!evData || Date.now() - evAt > 10 * 60e3) { evAt = Date.now(); get('/api/events').then((d) => { if (d) evData = d; }); }
     const [pat, qk, gn] = await Promise.all([get('/api/events?pattern=now'), get('/api/quakes?days=1&min=2'), get('/api/planes?kind=gnss')]);
     const A = [];
-    for (const e of pat?.events || []) A.push({ id: 'p:' + e.id, sev: e.sev ?? 0, kind: 'ANOMALIA', title: e.title, where: e.where, lat: e.lat, lon: e.lon, t: e.since, learning: e.learning });
-    for (const q of qk?.quakes || []) { const d = km(LIS[0], LIS[1], q.lat, q.lon); if (d < 400 && (q.mag ?? 0) >= 2.5) A.push({ id: 'q:' + (q.id || q.t), sev: q.mag >= 4.5 ? 2 : q.mag >= 3.5 ? 1 : 0, kind: 'SISMO', title: `M${(q.mag ?? 0).toFixed(1)} · ${Math.round(d)} km de Lisboa`, where: q.place || '', lat: q.lat, lon: q.lon, t: q.t / 1000 }); }
-    const deg = (gn?.live || []).filter((a) => a[4] < 8 || a[5]);
-    if (deg.length) A.push({ id: 'g:now', sev: deg.length >= 5 ? 2 : deg.length >= 2 ? 1 : 0, kind: 'GNSS', title: `${deg.length} aeronave(s) com GPS degradado`, where: deg.slice(0, 3).map((a) => a[6] || a[0]).join(' · '), lat: deg[0][1], lon: deg[0][2], t: gn.t, layer: 'gnss' });
-    for (const s of gn?.hist?.sources || []) A.push({ id: `g:src:${s.lat},${s.lon}`, sev: s.conf === 'alta' ? 2 : 1, kind: 'INTERFERÊNCIA', title: `Fonte provável de interferência GNSS ±${s.rmsKm} km`, where: `${s.lat.toFixed(2)}°, ${s.lon.toFixed(2)}° · confiança ${s.conf}`, lat: s.lat, lon: s.lon, t: gn.hist.t, layer: 'gnss' });
+    learning = 0;
+    for (const e of pat?.events || []) {
+      if (e.learning) { learning++; continue; }
+      const sev = e.sev >= 2 && e.score >= 20 ? 2 : e.sev >= 1 ? 1 : 0;
+      A.push({ id: 'p:' + e.id, sev, kind: 'ANOMALIA', title: e.title, where: e.where, why: (e.why || []).slice(0, 2).join(' · '), lat: e.lat, lon: e.lon, t: e.since, layer: 'padroes' });
+    }
+    for (const q of qk?.quakes || []) {
+      const d = km(LIS[0], LIS[1], q.lat, q.lon); if (d > 400 || (q.mag ?? 0) < 2.5) continue;
+      A.push({ id: 'q:' + (q.id || q.t), sev: q.mag >= 4.5 ? 2 : q.mag >= 3.5 ? 1 : 0, kind: 'SISMO', title: `M${(q.mag ?? 0).toFixed(1)} ${q.place || ''}`.trim(), where: `${Math.round(d)} km de Lisboa · ${q.depth ?? '?'} km de profundidade · ${(q.srcs || [q.src]).filter(Boolean).join(', ')}`, lat: q.lat, lon: q.lon, t: q.t / 1000, layer: 'sismos' });
+    }
+    const deg = (gn?.live || []).filter((a) => (a[4] < 8 || a[5]) && km(LIS[0], LIS[1], a[1], a[2]) < 500);
+    if (deg.length) A.push({ id: 'g:now', sev: deg.length >= 5 ? 2 : deg.length >= 2 ? 1 : 0, kind: 'GNSS', title: `${deg.length} aeronave${deg.length > 1 ? 's' : ''} com GPS degradado`, where: deg.slice(0, 4).map((a) => (a[6] || a[0]).trim()).join(' · '), why: 'ADS-B: NACp < 8 (precisão pior que 93 m)', lat: deg[0][1], lon: deg[0][2], t: gn.t, layer: 'gnss' });
+    for (const s of gn?.hist?.sources || []) {
+      const d = km(LIS[0], LIS[1], s.lat, s.lon), near = d < 800;
+      A.push({ id: `g:src:${s.lat},${s.lon}`, sev: near ? (s.conf === 'alta' ? 2 : 1) : 0, kind: 'GNSS', title: `Fonte provável de interferência ±${s.rmsKm} km`, where: `${s.lat.toFixed(2)}°, ${s.lon.toFixed(2)}° · ${Math.round(d)} km de Lisboa · confiança ${s.conf}`, why: `${s.n} aeronaves afetadas nas últimas 24 h`, lat: s.lat, lon: s.lon, t: gn.hist.t, layer: 'gnss' });
+    }
     const now = Date.now() / 1000;
-    for (const e of window.__events?.data?.ev || []) if (e.n >= 5000 && e.a - 7200 <= now && e.b + 3600 >= now) { const [lat, lon] = geo.toLatLon(e.x, e.y); A.push({ id: 'e:' + e.id, sev: e.n >= 30000 ? 1 : 0, kind: 'MULTIDÃO', title: `${e.t} · ~${Math.round(e.n / 1000)} mil pessoas`, where: e.s, lat, lon, t: e.a, layer: 'pessoas' }); }
+    for (const e of evData?.ev || []) if (e.n >= 5000 && e.a - 7200 <= now && e.b + 3600 >= now) {
+      const [lat, lon] = geo.toLatLon(e.x, e.y);
+      A.push({ id: 'e:' + e.id, sev: e.n >= 30000 ? 1 : 0, kind: 'MULTIDÃO', title: `${e.t} · ~${e.n >= 10000 ? Math.round(e.n / 1000) + ' mil' : e.n} pessoas`, where: e.s, lat, lon, t: e.a, layer: 'pessoas' });
+    }
     A.sort((a, b) => b.sev - a.sev || (b.t || 0) - (a.t || 0));
     const fresh = A.filter((a) => a.sev >= 2 && !seenHigh.has(a.id));
     fresh.forEach((a) => seenHigh.add(a.id));
-    alerts = A; render(!first && fresh.length > 0); first = false;
+    alerts = A;
+    // feeds: the pattern engine reports each collector's health (share of expected samples in its last cycle)
+    const f = pat?.feeds || {}, h = (v) => (v == null ? -1 : v >= 0.8 ? 2 : v >= 0.3 ? 1 : 0);
+    const age = pat?.age;
+    feedRows = [
+      ['TRÂNSITO', h(f.traffic), 'TomTom: velocidades nas estradas'], ['CARRIS', h(f.carris), 'Carris: autocarros e elétricos (GPS)'],
+      ['CMET', h(f.cm), 'Carris Metropolitana (GPS)'], ['ADS-B', h(f.planes), 'Aeronaves (adsb.lol, ADS-B aberto)'],
+      ['AIS', h(f.ships), 'Navios no Tejo (AIS)'], ['GNSS', gn ? (gn.liveOk === false ? 1 : 2) : 0, 'Interferência GPS a partir do ADS-B'],
+      ['SISMOS', qk ? (qk.status && qk.status !== 'ok' && typeof qk.status === 'string' ? 1 : 2) : 0, 'IPMA · EMSC · USGS'],
+    ];
+    paintFeeds(age);
+    render(!first && fresh.length > 0, fresh[0]); first = false;
   }
-  function render(flash) {
+
+  function render(hit, top) {
+    level = Math.max(0, ...alerts.map((a) => a.sev));
+    bar.className = `cv-ops s${level}`;
+    stateBtn.querySelector('b').textContent = STATE[level];
     const n = (k) => alerts.filter((a) => a.kind === k);
-    const seg = (label, arr, extra = '') => { const hi = Math.max(-1, ...arr.map((a) => a.sev)); return `<span class="seg s${hi}"><b>${arr.length}</b>${label}${extra}</span>`; };
-    segs.innerHTML = seg('ANOMALIAS', n('ANOMALIA')) + seg('GNSS', [...n('GNSS'), ...n('INTERFERÊNCIA')]) + seg('SISMOS', n('SISMO')) + seg('MULTIDÕES', n('MULTIDÃO'));
-    bar.classList.toggle('hot', alerts.some((a) => a.sev >= 2));
-    if (flash) { bar.classList.remove('cv-alert-flash'); void bar.offsetWidth; bar.classList.add('cv-alert-flash'); }
+    segs.innerHTML = Object.entries(KIND).map(([k, label]) => {
+      const arr = n(k), watch = arr.filter((a) => a.sev >= 1), hi = Math.max(-1, ...arr.map((a) => a.sev));
+      return `<button type="button" class="seg s${watch.length ? hi : -1}" data-k="${k}" data-s="${SHORT[k]}" title="${arr.length} no total, ${watch.length} em vigia ou alerta"><b>${watch.length}</b><span>${label}</span></button>`;
+    }).join('');
+    if (hit) strike(top);
     if (!list.hidden) paintList();
   }
-  function paintList() {
-    list.innerHTML = `<header><span class="smt-tag">ALERTAS</span><b>${alerts.length}</b><button class="smt-x" aria-label="Fechar">✕</button></header>` +
-      (alerts.length ? alerts.map((a, i) => `<button class="al s${a.sev}" data-i="${i}"><i></i><span class="k">${a.kind}</span><span class="t"><b>${esc(a.title)}</b><small>${esc(a.where || '')}${a.t ? ` · ${ago(a.t)}` : ''}${a.learning ? ' · a aprender' : ''}</small></span></button>`).join('')
-        : '<p class="muted">Sem alertas. A cidade está dentro do normal.</p>');
-    list.querySelector('.smt-x').onclick = () => (list.hidden = true);
+
+  // a new red alert: the edge flashes red twice, the bar flashes, a chime sounds
+  let actx = null;
+  addEventListener('pointerdown', () => { try { actx ??= new AudioContext(); if (actx.state === 'suspended') actx.resume(); } catch { /* no audio */ } }, { once: true });
+  function chime() {
+    if (muted || !actx || actx.state !== 'running') return;
+    const t0 = actx.currentTime;
+    for (const [f, dt] of [[880, 0], [660, 0.16]]) {
+      const o = actx.createOscillator(), g = actx.createGain();
+      o.type = 'sine'; o.frequency.value = f; o.connect(g); g.connect(actx.destination);
+      g.gain.setValueAtTime(0.0001, t0 + dt); g.gain.exponentialRampToValueAtTime(0.18, t0 + dt + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dt + 0.28);
+      o.start(t0 + dt); o.stop(t0 + dt + 0.3);
+    }
   }
-  list.addEventListener('click', (e) => {
-    const b = e.target.closest('button.al'); if (!b) return;
-    const a = alerts[+b.dataset.i]; if (!a) return;
+  function strike(a) {
+    for (const el of [edge, bar]) { el.classList.remove('hit'); void el.offsetWidth; el.classList.add('hit'); }
+    chime();
+    if (a) { const t = document.createElement('div'); t.className = 'cv-toast'; t.innerHTML = `<span class="k">ALERTA · ${a.kind}</span><b>${esc(a.title)}</b><small>${esc(a.where || '')}</small>`; t.onclick = () => { go(a); t.remove(); }; document.body.appendChild(t); setTimeout(() => t.classList.add('out'), 9000); setTimeout(() => t.remove(), 9600); }
+  }
+
+  function paintFeeds(age) {
+    const ok = feedRows.filter((r) => r[1] === 2).length;
+    feeds.innerHTML = `<span class="lbl">FONTES <b>${ok}/${feedRows.length}</b></span>` + feedRows.map(([k, s, about]) => `<span class="fd f${s}" title="${esc(about)} · ${['sem dados', 'parcial', 'ok', 'sem dados'][s < 0 ? 3 : s]}"><i></i>${k}</span>`).join('') +
+      (age != null ? `<span class="cyc" title="Idade do último ciclo do detetor de padrões">Δ ${age < 120 ? age + ' s' : Math.round(age / 60) + ' min'}</span>` : '');
+  }
+
+  let filterKind = null;
+  function paintList() {
+    const shown = filterKind ? alerts.filter((a) => a.kind === filterKind) : alerts;
+    const rows = shown.map((a) => `<button class="al s${a.sev}" data-id="${esc(a.id)}"><i></i><span class="k">${a.kind}<em>${a.t ? ago(a.t) : ''}</em></span><span class="t"><b>${esc(a.title)}</b><small>${esc(a.where || '')}</small>${a.why ? `<small class="why">${esc(a.why)}</small>` : ''}</span><span class="go" aria-hidden="true">→</span></button>`).join('');
+    list.innerHTML = `<header><span class="cv-tag s${level}">${STATE[level]}</span><span class="ttl">${filterKind ? KIND[filterKind] : 'Todos os alertas'} <b>${shown.length}</b></span>
+      ${filterKind ? '<button class="lnk all" type="button">ver todos</button>' : ''}<button class="ic mute" type="button" aria-pressed="${!muted}" title="${muted ? 'Som desligado' : 'Som ligado'}">${muted ? '◌' : '♪'}</button><button class="ic x" type="button" aria-label="Fechar">✕</button></header>
+      <div class="rows">${rows || `<p class="muted">Sem alertas${filterKind ? ' deste tipo' : ''}. A cidade está dentro do normal.</p>`}</div>
+      <footer>${learning ? `<span>${learning} deteções em aprendizagem (não contadas)</span>` : '<span>Padrões: modelo aprendido</span>'}<span>vigia = âmbar · alerta = vermelho</span></footer>`;
+  }
+  function openList(kind = null) { filterKind = kind; list.hidden = false; stateBtn.setAttribute('aria-expanded', 'true'); paintList(); }
+  function closeList() { list.hidden = true; stateBtn.setAttribute('aria-expanded', 'false'); }
+  function go(a) {
     if (a.layer) setLayer(a.layer, true);
     if (isFinite(a.lat) && km(LIS[0], LIS[1], a.lat, a.lon) < 120) { const [x, y] = geo.toLocal(a.lat, a.lon); marks?.flyTo?.(x, y, a.kind === 'SISMO' ? 30000 : 1200, { orbit: true }); }
-    list.hidden = true;
+  }
+  list.addEventListener('click', (e) => {
+    if (e.target.closest('.x')) return closeList();
+    if (e.target.closest('.all')) return openList(null);
+    if (e.target.closest('.mute')) { muted = !muted; store('corvo.mute', muted ? '1' : '0'); return paintList(); }
+    const b = e.target.closest('button.al'); if (!b) return;
+    const a = alerts.find((x) => x.id === b.dataset.id); if (a) { go(a); closeList(); }
   });
-  bar.querySelector('.cv-live').onclick = () => { list.hidden = !list.hidden; if (!list.hidden) paintList(); };
+  stateBtn.onclick = () => (list.hidden || filterKind ? openList(null) : closeList());
+  segs.addEventListener('click', (e) => { const b = e.target.closest('.seg'); if (b) (!list.hidden && filterKind === b.dataset.k ? closeList() : openList(b.dataset.k)); });
   bar.querySelector('.cv-k').onclick = () => openPalette();
+  addEventListener('keydown', (e) => { if (e.key === 'Escape' && !list.hidden) closeList(); });
   poll(); setInterval(poll, 60000);
+
+  // ── the look: tactical / real (src/corvo/view.js), a mode button by the dock + key V ──
+  const vista = registerAction({ id: 'vista', label: 'Vista tática', key: 'V', icon: '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/><path d="M12 2v2M12 20v2M2 12h0M22 12h0"/>', run: () => view.toggle() });
+  vista.setActive(view.tactical); view.on((v) => vista.setActive(v));
+  addEventListener('keydown', (e) => { if (e.key.toLowerCase() === 'v' && !e.metaKey && !e.ctrlKey && !e.altKey && !typing() && !document.body.classList.contains('driving')) view.toggle(); });
 
   // ── command palette ──
   let pal = null, places = null;
   const loadPlaces = () => (places ??= fetch('/landmarks.json').then((r) => r.json()).then((j) => j.items.map((it) => ({ name: it[1], x: it[6], y: it[7], kind: it[5] }))).catch(() => []));
+  const fold = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
   function openPalette() {
     if (pal) { pal.querySelector('input').focus(); return; }
     loadPlaces();
     pal = document.createElement('div'); pal.className = 'cv-pal';
-    pal.innerHTML = `<div class="box"><div class="in">${raven()}<input type="text" placeholder="Camadas, modos, locais… ou pergunte ao analista" autocomplete="off" spellcheck="false"/><kbd>ESC</kbd></div><div class="res"></div></div>`;
+    pal.innerHTML = `<div class="box" role="dialog" aria-label="Comandos"><div class="in">${logo('cv-pal-mark')}<input type="text" placeholder="Camada, modo, local, alerta… ou uma pergunta" autocomplete="off" spellcheck="false" enterkeyhint="go"/><kbd>ESC</kbd></div><div class="res"></div>
+      <footer><span><kbd>↑</kbd><kbd>↓</kbd> escolher</span><span><kbd>↵</kbd> executar</span><span><kbd>V</kbd> vista</span><span><kbd>/</kbd> camadas</span></footer></div>`;
     document.body.appendChild(pal);
     const inp = pal.querySelector('input'), res = pal.querySelector('.res');
     let items = [], sel = 0;
     const close = () => { pal?.remove(); pal = null; };
     async function search() {
-      const q = inp.value.trim().toLowerCase(), m = (s) => !q || String(s).toLowerCase().includes(q);
-      const L = listLayers().filter((l) => m(l.label) || m(l.about || '') || m(l.group)).slice(0, 8).map((l) => ({ k: l.on ? 'DESLIGAR' : 'CAMADA', t: l.label, run: () => setLayer(l.id, !l.on), on: l.on }));
-      const Ac = listActions().filter((a) => m(a.label)).map((a) => ({ k: 'MODO', t: a.label, run: () => a.run() }));
-      const P = q.length >= 2 ? [...new Map((await loadPlaces()).filter((p) => m(p.name)).map((p) => [p.name, p])).values()].slice(0, 6).map((p) => ({ k: 'LOCAL', t: p.name, run: () => marks?.flyTo?.(p.x, p.y, 700, { orbit: true }) })) : [];
-      const Al = alerts.filter((a) => q && (m(a.title) || m(a.kind))).slice(0, 4).map((a) => ({ k: a.kind, t: a.title, run: () => { list.hidden = false; paintList(); } }));
-      const Q = q.length >= 3 && alf ? [{ k: 'ANALISTA', t: `Perguntar: “${inp.value.trim()}”`, run: () => alf.ask(inp.value.trim()) }] : [];
-      items = [...Al, ...L, ...Ac, ...P, ...Q]; sel = Math.min(sel, Math.max(0, items.length - 1));
-      res.innerHTML = items.length ? items.map((it, i) => `<button class="${i === sel ? 'sel' : ''}${it.on ? ' on' : ''}" data-i="${i}"><span class="k">${it.k}</span>${esc(it.t)}</button>`).join('') : '<p class="muted">Nada encontrado.</p>';
+      const raw = inp.value.trim(), q = fold(raw), m = (s) => !q || fold(s).includes(q);
+      const Al = (q ? alerts.filter((a) => m(a.title) || m(a.kind) || m(a.where)) : alerts.filter((a) => a.sev >= 1)).slice(0, 4).map((a) => ({ g: 'ALERTAS', k: a.kind, s: a.sev, t: a.title, d: a.where, run: () => go(a) }));
+      const Ac = listActions().filter((a) => m(a.label)).map((a) => ({ g: 'MODOS', k: a.active ? 'ATIVO' : 'MODO', t: a.label, d: a.key ? `tecla ${a.key}` : '', run: () => a.run(), on: a.active }));
+      const L = listLayers().filter((l) => m(l.label) || m(l.about || '') || m(l.group)).slice(0, q ? 8 : 6).map((l) => ({ g: 'CAMADAS', k: l.on ? 'LIGADA' : 'CAMADA', t: l.label, d: l.on ? 'desligar' : '', run: () => setLayer(l.id, !l.on), on: l.on }));
+      const P = q.length >= 2 ? [...new Map((await loadPlaces()).filter((p) => m(p.name)).map((p) => [p.name, p])).values()].slice(0, 6).map((p) => ({ g: 'LOCAIS', k: 'IR PARA', t: p.name, run: () => marks?.flyTo?.(p.x, p.y, 700, { orbit: true }) })) : [];
+      const Q = raw.length >= 3 && alf ? [{ g: 'ANALISTA', k: 'PERGUNTAR', t: `“${raw}”`, run: () => alf.ask(raw) }] : [];
+      if (pal == null) return;
+      items = [...Al, ...Ac, ...L, ...P, ...Q]; sel = Math.min(sel, Math.max(0, items.length - 1));
+      let g = '';
+      res.innerHTML = items.length ? items.map((it, i) => (it.g !== g ? `<h6>${(g = it.g)}</h6>` : '') + `<button class="${i === sel ? 'sel' : ''}${it.on ? ' on' : ''}${it.s != null ? ' s' + it.s : ''}" data-i="${i}"><span class="k">${it.k}</span><span class="t">${esc(it.t)}</span>${it.d ? `<small>${esc(it.d)}</small>` : ''}</button>`).join('') : '<p class="muted">Nada encontrado.</p>';
+      res.querySelector('.sel')?.scrollIntoView({ block: 'nearest' });
     }
     inp.addEventListener('input', () => { sel = 0; search(); });
     inp.addEventListener('keydown', (e) => {
@@ -98,5 +198,5 @@ export function initOps({ marks, alf }) {
     search(); inp.focus();
   }
   addEventListener('keydown', (e) => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); openPalette(); } });
-  window.__ops = { poll, get alerts() { return alerts; }, openPalette };
+  window.__ops = { poll, get alerts() { return alerts; }, get level() { return level; }, openPalette, openList, strike, view };
 }
