@@ -326,8 +326,12 @@ export function initGlobe({ renderer, camera, controls, canvas, origin, sunDir, 
       for (let c = 0; c < 3; c++) { a[c] += lin(mA[k + c]); a[c + 3] += lin(mB[k + c]); }
       a[6]++;
     }
+    // per channel: a gain (0.4–2.5), and what it can't reach as a lift (linear, mean over the class)
     const gains = (a) => (a[6] < 24 ? [1, 1, 1] : [0, 1, 2].map((c) => THREE.MathUtils.clamp(a[c] / Math.max(1e-5, a[c + 3]), 0.4, 2.5)));
-    M.L = gains(acc.L); M.W = acc.W[6] < 24 ? M.L : gains(acc.W); M.on = true; M.rs = at.range; M.n = [acc.L[6], acc.W[6]];
+    const lift = (a, g) => (a[6] < 24 ? [0, 0, 0] : [0, 1, 2].map((c) => Math.max(0, (a[c] - a[c + 3] * g[c]) / a[6])));
+    M.L = gains(acc.L); M.W = acc.W[6] < 24 ? M.L : gains(acc.W);
+    M.BL = lift(acc.L, M.L); M.BW = acc.W[6] < 24 ? M.BL : lift(acc.W, M.W);
+    earth.uniforms.uMatchBL.value.fromArray(M.BL); earth.uniforms.uMatchBW.value.fromArray(M.BW); M.on = true; M.rs = at.range; M.n = [acc.L[6], acc.W[6]];
     earth.uniforms.uMatchL.value.fromArray(M.L); earth.uniforms.uMatchW.value.fromArray(M.W);
     frame.pos(at.lat, at.lon, 0, earth.uniforms.uMatchC.value).sub(frame.center).multiplyScalar(0.001);
     M.ms = performance.now() - t0;

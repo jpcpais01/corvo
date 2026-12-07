@@ -72,7 +72,7 @@ export function createEarth({ frame, mobile, invalidate, sun }) {
     uTrans: { value: trans }, uSun: { value: new THREE.Vector3(0, 1, 0) }, uSunI: { value: 22 }, uCamP: { value: new THREE.Vector3() },
     uAxis: { value: frame.axis.clone() }, uExposure: { value: 1 }, uGrade: { value: 1 }, uCloudK: { value: 1 }, uLightK: { value: 1 }, uTime: { value: 0 }, uTac: { value: 0 }, uCoastK: { value: 0 },
     // the colour match with the city's frame (src/globe/index.js match()): gains for land and water, around a point, by height
-    uMatchL: { value: new THREE.Vector3(1, 1, 1) }, uMatchW: { value: new THREE.Vector3(1, 1, 1) }, uMatchC: { value: new THREE.Vector3() }, uMatchR: { value: new THREE.Vector2(25, 150) }, uMatchK: { value: 0 }, uProbe: { value: 0 },
+    uMatchL: { value: new THREE.Vector3(1, 1, 1) }, uMatchW: { value: new THREE.Vector3(1, 1, 1) }, uMatchBL: { value: new THREE.Vector3() }, uMatchBW: { value: new THREE.Vector3() }, uMatchC: { value: new THREE.Vector3() }, uMatchR: { value: new THREE.Vector2(25, 150) }, uMatchK: { value: 0 }, uProbe: { value: 0 },
   };
 
   // The air between the camera and the ground is solved per vertex (33×33 a tile, ~25k vertices for the whole globe instead
@@ -96,7 +96,7 @@ void main() {
   const frag = /* glsl */ `
 uniform sampler2D uTrans, uMap, uNrm, uLit, uCld;
 uniform vec4 uNrmBox, uLitBox, uCldBox;
-uniform vec3 uSun, uCamP, uAxis, uMatchL, uMatchW, uMatchC; uniform vec2 uMatchR; uniform float uSunI, uExposure, uGrade, uCloudK, uLightK, uCap, uTac, uCoastK, uMatchK, uProbe;
+uniform vec3 uSun, uCamP, uAxis, uMatchL, uMatchW, uMatchBL, uMatchBW, uMatchC; uniform vec2 uMatchR; uniform float uSunI, uExposure, uGrade, uCloudK, uLightK, uCap, uTac, uCoastK, uMatchK, uProbe;
 varying vec3 vP, vIns, vT; varying vec2 vUv;
 ${ATMOS_GLSL}
 vec3 lin(vec3 c) { return pow(c, vec3(2.2)); }
@@ -198,7 +198,9 @@ void main() {
   if (uProbe > .5) { gl_FragColor = vec4(sea * (1. - uCap), 0., 0., 1.); return; }   // (the colour match's water mask)
   // matched to the city's frame around the city (measured per flight: src/globe/index.js match()); none from orbit
   float mk = uMatchK * (1. - smoothstep(uMatchR.x, uMatchR.y, length(p - uMatchC)));
-  if (mk > 0.) c = pow(pow(max(c, 0.), vec3(2.2)) * mix(vec3(1.), mix(uMatchL, uMatchW, sea * (1. - uCap)), mk), vec3(1. / 2.2));
+  // (a gain, and a lift where the globe is darker than any gain reaches: at night the city glows and the picture is black)
+  float sw = sea * (1. - uCap);
+  if (mk > 0.) c = pow(pow(max(c, 0.), vec3(2.2)) * mix(vec3(1.), mix(uMatchL, uMatchW, sw), mk) + mix(uMatchBL, uMatchBW, sw) * mk, vec3(1. / 2.2));
   gl_FragColor = vec4(c, 1.);
 }`;
   const ATM_PX = /[?&]gatm=px\b/.test(location.search);   // (?gatm=px: the air per pixel, for A/B checks)
