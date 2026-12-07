@@ -12,21 +12,21 @@ import './assistant.css';
 
 const PT = !/^en/i.test(navigator.language || 'pt');
 const T = PT ? {
-  title: 'Alfacinha', sub: 'a tua guia de Lisboa', ph: 'Pergunta sobre Lisboa…', hello: 'Olá! Sou a Alfacinha. Pergunta-me o que quiseres sobre Lisboa: transportes ao vivo, o tempo, os bairros, os monumentos…',
-  tips: ['Onde anda o elétrico 28?', 'Vai chover hoje?', 'Mostra-me o Castelo', 'Qual a freguesia mais densa?', 'Há aviões a aterrar?'],
-  open: 'Falar com a Alfacinha', close: 'Fechar', reset: 'Nova conversa', send: 'Enviar', thinking: 'a pensar', back: 'Toca para voltar à conversa',
+  title: 'CORVO', sub: 'analista · Lisboa', ph: 'Pergunte ao analista…', hello: 'Analista CORVO. Pergunte o que se passa na cidade: anomalias, trânsito, multidões, voos, interferência GPS, linha de vista.',
+  tips: ['Há anomalias na cidade agora?', 'Onde há mais gente neste momento?', 'Há interferência GPS em Portugal?', 'O que se vê do topo do Castelo?', 'Se a Ponte 25 de Abril fechar, o que acontece?'],
+  open: 'Falar com o analista', close: 'Fechar', reset: 'Nova conversa', send: 'Enviar', thinking: 'a pensar', back: 'Toca para voltar à conversa',
   busy: 'Estou com muita gente a perguntar ao mesmo tempo. Tenta outra vez daqui a um minuto.', minute: 'Muitas perguntas seguidas! Dá-me um minuto para respirar.', day: 'Por hoje já falámos muito. Volta amanhã!',
   off: 'Ainda estou a acordar: o assistente não está configurado neste site.', fail: 'Perdi o fio à meada. Tenta outra vez?', retry: 'Tentar outra vez', sources: 'Fontes',
 } : {
-  title: 'Alfacinha', sub: 'your Lisbon guide', ph: 'Ask about Lisbon…', hello: "Olá! I'm Alfacinha. Ask me anything about Lisbon: live transport, the weather, neighbourhoods, landmarks…",
-  tips: ['Where is tram 28 now?', 'Will it rain today?', 'Show me the castle', 'Densest parish?', 'Any planes landing?'],
-  open: 'Talk to Alfacinha', close: 'Close', reset: 'New chat', send: 'Send', thinking: 'thinking', back: 'Tap to go back to the chat',
+  title: 'CORVO', sub: 'analyst · Lisbon', ph: 'Ask the analyst…', hello: 'CORVO analyst. Ask what is happening in the city: anomalies, traffic, crowds, flights, GPS interference, line of sight.',
+  tips: ['Any anomalies in the city now?', 'Where are the crowds right now?', 'Any GPS interference over Portugal?', 'What can you see from the castle?', 'What if the 25 de Abril bridge closes?'],
+  open: 'Talk to the analyst', close: 'Close', reset: 'New chat', send: 'Send', thinking: 'thinking', back: 'Tap to go back to the chat',
   busy: 'Lots of people are asking right now. Try again in a minute.', minute: 'Lots of questions in a row! Give me a minute.', day: "We've talked a lot today. Come back tomorrow!",
   off: "I'm still waking up: the assistant isn't configured on this site.", fail: 'I lost the thread. Try again?', retry: 'Try again', sources: 'Sources',
 };
 
 // the guide's look comes from the region being viewed: Lisbon's ceramic swallow, or a neighbour's mascot (./mascots.js)
-export const BIRD = MASCOTS.lisboa.svg;
+export const BIRD = MASCOTS.corvo.svg;
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 // tiny, safe markdown: paragraphs, - lists, 1. lists, **bold**, *italic*, `code`, [text](https://…)
@@ -266,7 +266,7 @@ export function initAssistant({ camera, controls, canvas = document.querySelecto
     for (let i = 0; i < 10; i++) { const m = (prev + hit) / 2; if (cz + dz * m <= gz(cx + dx * m, cy + dy * m)) hit = m; else prev = m; }
     ray.x = cx + dx * hit; ray.y = cy + dy * hit; ray.z = cz + dz * hit; return ray;
   }
-  let region = 'lisboa', want = null, wantT = 0, swapping = null;
+  let region = 'corvo', want = null, wantT = 0, swapping = null;
   const who = () => MASCOTS[region][PT ? 'pt' : 'en'];
   const nameEl = $('.alf-name b'), subEl = $('.alf-name small'), whoEl = $('.alf-who');
   function label() {

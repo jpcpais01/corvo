@@ -34,6 +34,8 @@ import { initAssistant } from './ui/assistant.js';
 import { initCoords } from './ui/coords.js';
 import { initPhoto } from './ui/photo.js';
 import { beaconUniforms } from './live/beacons.js';
+import './corvo/theme.css';
+import { initOps } from './corvo/ops.js';
 
 const isMobile = matchMedia('(pointer: coarse)').matches || Math.min(screen.width, screen.height) < 700;
 const BENCH = new URLSearchParams(location.search).has('bench');   // ?bench: fixed-view benchmark (src/bench.js); pins dpr + detail
@@ -1263,6 +1265,7 @@ measure = initMeasure({ scene, camera, canvas, farHidden, groundAt: (x, y) => li
 window.__sight = initSight({ renderer, scene, camera, controls, canvas, ground: live.ground, mobile: isMobile, invalidate, blocked: () => drive.active || chase.active });
 // Alfacinha, the Lisbon guide: a swallow in the corner that opens a chat (src/ui/assistant.js → /api/assistant)
 window.__alf = initAssistant({ camera, controls, canvas, marks, live, hud, ll, mobile: isMobile });
+try { initOps({ marks: { flyTo: (...a) => window.__marks?.flyTo(...a) }, alf: window.__alf }); } catch (e) { console.error('ops', e); }
 // the corner: live lat/lon · altitude · heading · tilt (a tap copies it with a view link), data credits behind ⓘ, compass round the nest
 const coords = initCoords({ camera, controls, canvas, origin: manifest.origin, waterY: manifest.waterY, curve: country.curve, invalidate, busy: () => chase.busy || drive.active }); window.__coords = coords;
 // photo mode (src/ui/photo.js): while a photo is being made, streaming and pixel-sized things see the photo's resolution

@@ -20,7 +20,7 @@ const F = {
   peak: ['600 11px', 0, 0], ref: ['700 10.5px', 0.02, 0], st0: ['600 12px', 0.01, 0], st: ['500 11px', 0.01, 0],
 };
 const SERIF = new Set(['cap', 'city', 'city2', 'town', 'sq', 'park', 'water', 'sea', 'beach', 'cape', 'bay', 'isl']);
-const fam = (k) => (SERIF.has(k) ? "'Lisboa Display', Georgia, serif" : 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif');
+const fam = (k) => (SERIF.has(k) ? "var(--sans)" : 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif');
 
 export function createPlaces({ camera, canvas, ground, curve = () => 0, bounds, mobile, invalidate = () => {} }) {
   const root = document.createElement('div'); root.className = 'placenames'; root.hidden = true; document.body.appendChild(root);

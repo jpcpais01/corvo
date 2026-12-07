@@ -228,10 +228,6 @@ body.driving .hud, body.driving .sun, body.driving .dock, body.driving .live-car
 }
 body.driving .lm-card { display: none !important; }
 /* ─── heads-up display: wordmark, day, time, weather ─── */
-@font-face {
-  font-family: 'Lisboa Display'; font-style: italic; font-weight: 400 800; font-display: swap;
-  src: url('/fonts/lisboa-display.woff2') format('woff2');   /* Fraunces (SIL OFL) italic, soft + wonky, Latin subset */
-}
 :root {
   --azul: #1b4c9c; --azul-deep: #123a7d; --glaze: #fbf8f1;
   --halo: 0 0 10px rgba(250, 246, 238, 0.9), 0 0 2px rgba(250, 246, 238, 0.95);
@@ -244,7 +240,7 @@ body.night { --azul: #c9d8ff; --azul-deep: #9fb6ec; --glaze: #e9edf6; --halo: 0 
 }
 .wordmark {
   margin: 0; display: flex; align-items: center; gap: 10px; pointer-events: none;
-  font: italic 650 36px/1 'Lisboa Display', 'Fraunces', Georgia, serif; font-variation-settings: 'opsz' 144;
+  font: 600 15px/1 var(--mono); letter-spacing: .32em;
   letter-spacing: -0.012em; color: var(--azul); text-shadow: var(--halo);
 }
 .wordmark span { padding: 2px 4px 4px 0; }
@@ -282,7 +278,7 @@ body.night .hud-line:hover { background: rgba(40, 46, 62, 0.8); }
 body.night .hud-wx .cloud { fill: #4a5470; stroke: #aab4c8; }
 .hud-wx .drop { stroke: #2f74d0; stroke-width: 1.8; }
 .hud-wx .bolt { stroke: #e7a51f; stroke-width: 1.8; }
-.hud-temp { font: italic 650 18px/1 'Lisboa Display', Georgia, serif; letter-spacing: -0.01em; color: var(--azul); }
+.hud-temp { font: 650 18px/1 var(--sans); letter-spacing: -0.01em; color: var(--azul); }
 .hud-more {
   min-width: 230px; padding: 10px 14px 9px; border-radius: 16px; background: var(--glass); border: 1px solid var(--line);
   backdrop-filter: blur(16px) saturate(1.2); -webkit-backdrop-filter: blur(16px) saturate(1.2); box-shadow: 0 8px 28px rgba(40, 30, 20, 0.14);
@@ -292,7 +288,7 @@ body.night .hud-wx .cloud { fill: #4a5470; stroke: #aab4c8; }
 .hud-more p { margin: 0; display: flex; justify-content: space-between; gap: 18px; padding: 3px 0; }
 .hud-more p span { color: var(--muted); }
 .hud-more p.cond { flex-direction: column; gap: 0; padding: 0 0 6px; margin-bottom: 4px; border-bottom: 1px solid var(--line); }
-.hud-more p.cond b { font: italic 650 19px/1.2 'Lisboa Display', Georgia, serif; color: var(--azul); }
+.hud-more p.cond b { font: 650 19px/1.2 var(--sans); color: var(--azul); }
 .hud-more p.cond span { font-size: 11.5px; }
 .hud-more small { display: block; margin-top: 5px; font-size: 10px; color: var(--muted); opacity: 0.8; }
 .hud-picks { display: grid; gap: 6px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
@@ -491,11 +487,11 @@ button.maplabel { pointer-events: auto; background: none; border: 0; padding: 2p
 .maplabel span { font-weight: 500; font-size: 10px; color: var(--muted); }
 .maplabel.wx-st { padding: 3px 7px 2px; border-radius: 10px; background: var(--glass); border: 1px solid var(--line); text-shadow: none;
   backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
-.maplabel.wx-st b { font: italic 650 15px/1 'Lisboa Display', Georgia, serif; color: var(--azul, #1b4c9c); }
+.maplabel.wx-st b { font: 650 15px/1 var(--sans); color: var(--azul, #1b4c9c); }
 .maplabel.wx-st::after { content: ''; position: absolute; bottom: -5px; left: 50%; width: 1px; height: 5px; background: var(--muted); }
-.maplabel.frg b { font: italic 650 13px/1.1 'Lisboa Display', Georgia, serif; letter-spacing: -0.005em; }
+.maplabel.frg b { font: 650 13px/1.1 var(--sans); letter-spacing: -0.005em; }
 .maplabel.dens b { font: 700 12px/1.1 system-ui, sans-serif; font-variant-numeric: tabular-nums; }
-.maplabel.conc b { font: italic 700 20px/1 'Lisboa Display', Georgia, serif; color: var(--azul, #1b4c9c); letter-spacing: 0.01em; }
+.maplabel.conc b { font: 700 20px/1 var(--sans); color: var(--azul, #1b4c9c); letter-spacing: 0.01em; }
 .dock .legend.wx-legend, .wx-legend { display: flex; align-items: stretch; padding: 6px 10px 5px; flex-direction: column; gap: 3px; min-width: 190px; max-width: 260px; font-size: 10.5px; color: var(--muted); }
 .wx-legend .bar { height: 7px; border-radius: 4px; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08); }
 .wx-legend .ends { display: flex; justify-content: space-between; font-variant-numeric: tabular-nums; color: var(--ink); font-weight: 600; }
@@ -505,7 +501,7 @@ button.maplabel { pointer-events: auto; background: none; border: 0; padding: 2p
   background: var(--glass); border: 1px solid var(--line); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
   box-shadow: 0 6px 24px rgba(0, 0, 0, 0.12); color: var(--ink); animation: mapcard-in 0.3s cubic-bezier(.2, .8, .2, 1); }
 .map-card[hidden] { display: none; }
-.map-card .ti { display: block; font: italic 650 20px/1.15 'Lisboa Display', Georgia, serif; color: var(--azul, #1b4c9c); padding-right: 18px; }
+.map-card .ti { display: block; font: 650 20px/1.15 var(--sans); color: var(--azul, #1b4c9c); padding-right: 18px; }
 .map-card small { display: block; color: var(--muted); font-size: 12px; margin-bottom: 6px; }
 .map-card dl { margin: 0; display: flex; flex-direction: column; gap: 2px; }
 .map-card dl div { display: flex; justify-content: space-between; gap: 16px; font-size: 13px; }
@@ -541,7 +537,7 @@ body.night .hab-yoy.up, body.night .hab-cmp .up { color: #ff9b85; } body.night .
 .card-note { color: var(--azul); font-weight: 600; }
 .hab-cmp { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; margin: 2px 0 4px; table-layout: fixed; }
 .hab-cmp th, .hab-cmp td { padding: 3px 4px; text-align: right; border-bottom: 1px solid var(--line); overflow: hidden; text-overflow: ellipsis; }
-.hab-cmp thead th { font: italic 650 13px/1.15 'Lisboa Display', Georgia, serif; color: var(--azul); white-space: normal; vertical-align: bottom; }
+.hab-cmp thead th { font: 650 13px/1.15 var(--sans); color: var(--azul); white-space: normal; vertical-align: bottom; }
 .hab-cmp tbody th { text-align: left; font-weight: 500; color: var(--muted); font-size: 12px; width: 30%; }
 .hab-cmp td:nth-child(2), .hab-cmp td:nth-child(3) { font-weight: 600; }
 .hab-cmp th:last-child, .hab-cmp td:last-child { width: 17%; font-size: 12px; font-weight: 600; }
@@ -704,7 +700,7 @@ body.night .placenames { --pn-halo: rgba(12, 16, 30, 0.88); --pn-ink: #f4efe6; -
 .pn.on { opacity: var(--o, 1); }
 .pn b { font-weight: inherit; }
 .pn i { font: 500 9.5px/1.1 system-ui, sans-serif; font-style: normal; color: var(--pn-soft); letter-spacing: 0.02em; }
-.pn-cap, .pn-city, .pn-city2, .pn-town, .pn-sq, .pn-park, .pn-water, .pn-sea, .pn-beach, .pn-cape, .pn-bay, .pn-isl { font-family: 'Lisboa Display', Georgia, serif; font-style: italic; }
+.pn-cap, .pn-city, .pn-city2, .pn-town, .pn-sq, .pn-park, .pn-water, .pn-sea, .pn-beach, .pn-cape, .pn-bay, .pn-isl { font-family: var(--sans); }
 .pn-cap { font-size: 28px; font-weight: 700; color: var(--azul, #1b4c9c); letter-spacing: -0.01em; }
 .pn-city { font-size: 20px; font-weight: 650; }
 .pn-city2 { font-size: 17px; font-weight: 650; }
@@ -804,7 +800,7 @@ body.night .placenames { --pn-halo: rgba(12, 16, 30, 0.88); --pn-ink: #f4efe6; -
 body.night .ms-modes button[aria-selected="true"] { background: rgba(255, 255, 255, 0.16); }
 .measure .x { border: 0; background: none; color: var(--muted); font-size: 22px; line-height: 1; padding: 0 2px 2px; cursor: pointer; }
 .ms-head { display: flex; align-items: baseline; gap: 6px; margin-top: 8px; }
-.ms-val { font: italic 650 30px/1 'Lisboa Display', Georgia, serif; color: var(--azul, #1b4c9c); font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+.ms-val { font: 650 30px/1 var(--sans); color: var(--azul, #1b4c9c); font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
 .ms-unit { font-weight: 600; color: var(--muted); font-size: 14px; }
 .ms-hint { display: block; color: var(--muted); font-size: 12px; margin: 3px 0 4px; }
 .ms-rows { margin: 4px 0 0; display: grid; grid-template-columns: 1fr; gap: 2px; }
@@ -896,7 +892,7 @@ body.driving .measure, body.driving .measure-layer { display: none !important; }
 .sight-card[hidden] { display: none; }
 @keyframes sight-in { from { opacity: 0; transform: translateY(12px); } }
 .sight-card header { display: flex; align-items: center; justify-content: space-between; }
-.sight-card .ti { font: italic 650 20px/1.1 'Lisboa Display', Georgia, serif; color: var(--azul); letter-spacing: -0.01em; }
+.sight-card .ti { font: 650 20px/1.1 var(--sans); color: var(--azul); letter-spacing: -0.01em; }
 .sight-card .x { border: 0; background: none; color: var(--muted); font-size: 21px; line-height: 1; cursor: pointer; padding: 2px 4px; }
 .sight-card .seg { display: grid; grid-template-columns: 1fr 1fr; padding: 3px; border-radius: 11px; background: rgba(60, 45, 30, 0.07); }
 .sight-card .seg button { border: 0; background: none; font: inherit; font-size: 12.5px; font-weight: 650; color: var(--muted); padding: 6px 0; border-radius: 8px; cursor: pointer; }
@@ -916,10 +912,10 @@ body.driving .measure, body.driving .measure-layer { display: none !important; }
 .sight-card .sub { font-size: 11px; color: var(--muted); }
 .sight-card .facts { display: flex; gap: 12px; align-items: baseline; font-size: 12px; color: var(--muted); flex-wrap: wrap; }
 .sight-card .facts b { color: var(--ink); font-size: 15px; font-variant-numeric: tabular-nums; }
-.sight-card .facts.big b { font: italic 700 21px/1 'Lisboa Display', Georgia, serif; color: var(--azul); }
+.sight-card .facts.big b { font: 700 21px/1 var(--sans); color: var(--azul); }
 .sight-card .swap { margin-left: auto; border: 0; background: none; color: var(--azul); font: inherit; font-size: 12px; font-weight: 650; cursor: pointer; padding: 0; }
 .sight-card .verdict { font-size: 13px; color: var(--muted); }
-.sight-card .verdict b { font: italic 700 19px/1.1 'Lisboa Display', Georgia, serif; }
+.sight-card .verdict b { font: 700 19px/1.1 var(--sans); }
 .sight-card .verdict.ok b { color: #2f8a4c; } .sight-card .verdict.no b { color: #c23b2c; }
 .sight-card .prof { width: 100%; height: 74px; display: block; border-radius: 8px; background: linear-gradient(#eaf1f8, #f7f3ea); }
 .sight-card .prof .gnd { fill: #b9a88c; } .sight-card .prof .bld { fill: #8f8a86; }
@@ -971,7 +967,7 @@ body.night .an-legend .chips button[aria-pressed="true"] { background: #f2a93b; 
   color: var(--ink); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); box-shadow: 0 6px 24px rgba(0, 0, 0, 0.12); }
 .seis-panel[hidden] { display: none; }
 .seis-panel .hd { display: flex; align-items: baseline; gap: 8px; padding: 10px 12px 6px 14px; }
-.seis-panel .hd b { font: italic 650 19px/1.1 'Lisboa Display', Georgia, serif; color: var(--azul, #1b4c9c); }
+.seis-panel .hd b { font: 650 19px/1.1 var(--sans); color: var(--azul, #1b4c9c); }
 .seis-panel .hd small { flex: 1; color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .seis-panel .hd button { border: 0; background: none; color: var(--muted); font-size: 18px; cursor: pointer; padding: 0 2px; }
 .seis-panel .body { overflow-y: auto; padding: 0 12px 10px 14px; display: flex; flex-direction: column; gap: 8px; min-height: 0; }

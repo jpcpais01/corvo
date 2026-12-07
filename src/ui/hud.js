@@ -5,6 +5,7 @@
 // The card under the line also holds two pickers, both "Ao vivo" by default: the time of year (the sun of the 15th of any
 // month, ?mes=1…12) and the weather (?tempo=limpo|pouco|parcial|nublado|chuva|nevoeiro), which overrides the real one.
 //   const hud = initHud({ onTime(h, now, L), onWeather(fx) }) → hud.sunDay(), hud.utcOffset(), hud.hour(), hud.weatherPick()
+import { raven } from '../corvo/raven.js';
 const TZ = 'Europe/Lisbon';
 const LAT = 38.7223, LON = -9.1393;
 const Q = new URLSearchParams(location.search);
@@ -89,7 +90,7 @@ export function initHud({ onTime, onWeather = () => {} }) {
   const el = document.createElement('header');
   el.className = 'hud';
   el.innerHTML = `
-    <h1 class="wordmark">${TILE}<span>Lisboa</span></h1>
+    <h1 class="wordmark">${raven()}<span>CORVO</span><small class="cv-sub"><i class="cv-dot"></i>LISBOA · 38.72°N 9.14°W</small></h1>
     <button type="button" class="hud-line" aria-expanded="false" aria-label="Tempo em Lisboa">
       <span class="hud-day"></span><i class="dot-sep"></i><span class="hud-time"><b></b><em class="live-dot" title="ao vivo"></em></span>
       <span class="hud-wx" hidden><i class="dot-sep"></i><svg viewBox="0 0 24 24" aria-hidden="true"></svg><b class="hud-temp"></b></span>
