@@ -69,18 +69,29 @@ export function createEarth({ frame, mobile, invalidate, sun }) {
     uAxis: { value: frame.axis.clone() }, uExposure: { value: 1 }, uGrade: { value: 1 }, uCloudK: { value: 1 }, uLightK: { value: 1 }, uTime: { value: 0 },
   };
 
+  // The air between the camera and the ground is solved per vertex (33×33 a tile, ~25k vertices for the whole globe instead
+  // of ~250k+ pixels: measured 6 ms → see below on an Intel Arc iGPU at 1024×768). It varies slowly across the ground; where it
+  // varies fast (towards the limb) the vertices crowd together on screen anyway.
   const vert = /* glsl */ `
 uniform vec3 uTileP;   // the tile's centre in planet space, km (computed in double on the CPU)
-varying vec3 vP; varying vec2 vUv;
+uniform sampler2D uTrans; uniform vec3 uSun, uCamP; uniform float uSunI;
+varying vec3 vP, vIns, vT; varying vec2 vUv;
+${ATMOS_GLSL}
 void main() {
   vUv = uv; vP = uTileP + position * .001;
+  vec3 d = vP - uCamP; float t1 = length(d); d /= t1;
+  vec2 ta = aSphere(uCamP, d, RT); float t0 = max(ta.x, 0.);
+  vT = vec3(1.); vIns = vec3(0.);
+#ifndef ATM_PX
+  if (t0 < t1) vIns = aScatter(uCamP, d, t0, t1, 8, vT);
+#endif
   gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);
 }`;
   const frag = /* glsl */ `
 uniform sampler2D uTrans, uMap, uNrm, uLit, uCld;
 uniform vec4 uNrmBox, uLitBox, uCldBox;
 uniform vec3 uSun, uCamP, uAxis; uniform float uSunI, uExposure, uGrade, uCloudK, uLightK, uCap;
-varying vec3 vP; varying vec2 vUv;
+varying vec3 vP, vIns, vT; varying vec2 vUv;
 ${ATMOS_GLSL}
 vec3 lin(vec3 c) { return pow(c, vec3(2.2)); }
 void main() {
@@ -96,11 +107,7 @@ void main() {
   vec3 tex = texture2D(uMap, vUv).rgb;
   if (uGrade > 0.) { vec3 mn = textureLod(uMap, vUv, 4.5).rgb; tex = mix(tex, max(mn + (tex - mn) * .6, 0.) * vec3(.9, .93, .78), uGrade); }
   vec3 alb = lin(tex);
-  // the air between the camera and here
-  vec3 d = p - uCamP; float t1 = length(d); d /= t1;
-  vec2 ta = aSphere(uCamP, d, RT); float t0 = max(ta.x, 0.);
-  vec3 T = vec3(1.), ins = vec3(0.);
-  if (t0 < t1) ins = aScatter(uCamP, d, t0, t1, 8, T);
+  vec3 d = normalize(p - uCamP);
   // sunlight here, the sky's light, the planet's shadow
   vec3 sunL = aSunAt(p * (RG + .05) / length(p)) * uSunI;
   float mus = dot(up, uSun);
@@ -124,11 +131,17 @@ void main() {
   vec3 li = texture2D(uLit, uLitBox.xy + vUv * uLitBox.zw).rgb;
   float night = 1. - smoothstep(-.14, .04, mus);
   col += lin(max(li - .06, 0.)) * vec3(1., .78, .52) * 2.4 * uLightK * night * (1. - .8 * ca) + lin(li) * .004 * night;
+#ifdef ATM_PX
+  vec3 T = vec3(1.), ins = vec3(0.); { float t1 = length(p - uCamP); vec2 ta = aSphere(uCamP, d, RT); float t0 = max(ta.x, 0.); if (t0 < t1) ins = aScatter(uCamP, d, t0, t1, 8, T); }
   col = col * T + ins;
+#else
+  col = col * vT + vIns;
+#endif
   gl_FragColor = vec4(aTone(col * uExposure), 1.);
 }`;
+  const ATM_PX = /[?&]gatm=px\b/.test(location.search);   // (?gatm=px: the air per pixel, for A/B checks)
   const mat = (map, nrm, nBox, lit, lBox, cld, cBox, tileP, cap = 0) => new THREE.ShaderMaterial({
-    vertexShader: vert, fragmentShader: frag,
+    vertexShader: vert, fragmentShader: frag, defines: ATM_PX ? { ATM_PX: 1 } : {},
     uniforms: { ...shared, uMap: { value: map }, uNrm: { value: nrm }, uNrmBox: { value: nBox }, uLit: { value: lit }, uLitBox: { value: lBox }, uCld: { value: cld }, uCldBox: { value: cBox }, uTileP: { value: tileP }, uCap: { value: cap } },
   });
 
