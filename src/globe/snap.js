@@ -45,7 +45,7 @@ void main() {
   float f = dot(a, a) + dot(b, b), d = abs(a.x * b.y - a.y * b.x), smin = sqrt(max(0., (f - sqrt(max(0., f * f - 4. * d * d))) * .5));
   // the frame's own border fades into the globe, except where it still lies on the screen's border (the first frames)
   vec2 e = min(vUv, 1. - vUv) * uSize, sc = min(gl_FragCoord.xy, uScreen - gl_FragCoord.xy);
-  float edge = min(sc.x, sc.y) < 3. ? 1. : smoothstep(0., 6., min(e.x, e.y));
+  float me = min(e.x, e.y), wd = clamp((min(sc.x, sc.y) - me) * 4., 0., 48.), edge = wd < 1. ? 1. : smoothstep(0., wd, me);   // (wider as it leaves the screen's edge)
   float k = uA * smoothstep(.3, .65, smin) * edge * mix(1., uSkyA, vSky);
   if (k < .004) discard;
   gl_FragColor = vec4(c.rgb, k);   // (already the screen's colours)

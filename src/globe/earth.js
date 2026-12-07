@@ -132,9 +132,18 @@ void main() {
   vec3 cloud = mix(vec3(.9), lin(cc) * 1.15, .35) / 3.14159 * (sunL * (max(mus, 0.) * .85 + .15 * smoothstep(-.1, .2, mus)) + sky * 1.6);
   col = mix(col, cloud, ca);
   // city lights on the night side (dimmed through cloud): kept apart, so the tactical look greys the Earth but not them
-  vec3 li = texture2D(uLit, uLitBox.xy + vUv * uLitBox.zw).rgb;
+  // (Black Marble is ~600 m a pixel: read through a cubic B-spline (4 bilinear taps) so a close view shows soft pools of
+  // light, not squares; the curve keeps the cores and lets the faint spill go)
   float night = 1. - smoothstep(-.14, .04, mus);
-  vec3 lights = lin(max(li - .06, 0.)) * vec3(1., .78, .52) * 2.4 * uLightK * night * (1. - .8 * ca);
+  vec3 li = vec3(0.), lights = vec3(0.);
+  if (night > 0. && uLightK > 0.) {
+    vec2 ts = vec2(textureSize(uLit, 0)), q = (uLitBox.xy + vUv * uLitBox.zw) * ts - .5, f = fract(q), i0 = q - f;
+    vec2 w0 = (1. - f) * (1. - f) * (1. - f) / 6., w1 = (4. - 6. * f * f + 3. * f * f * f) / 6., w3 = f * f * f / 6., w2 = 1. - w0 - w1 - w3;
+    vec2 s0 = w0 + w1, s1 = w2 + w3, o0 = (i0 - .5 + w1 / s0) / ts, o1 = (i0 + 1.5 + w3 / s1) / ts;
+    li = (texture2D(uLit, vec2(o0.x, o0.y)).rgb * s0.x + texture2D(uLit, vec2(o1.x, o0.y)).rgb * s1.x) * s0.y
+       + (texture2D(uLit, vec2(o0.x, o1.y)).rgb * s0.x + texture2D(uLit, vec2(o1.x, o1.y)).rgb * s1.x) * s1.y;
+    lights = pow(lin(max(li - .07, 0.)), vec3(1.25)) * vec3(1., .74, .46) * 2.6 * uLightK * night * (1. - .8 * ca);
+  }
   col += lin(li) * .004 * night * uLightK;
 #ifdef ATM_PX
   vec3 T = vec3(1.), ins = vec3(0.); { float t1 = length(p - uCamP); vec2 ta = aSphere(uCamP, d, RT); float t0 = max(ta.x, 0.); if (t0 < t1) ins = aScatter(uCamP, d, t0, t1, 8, T); }

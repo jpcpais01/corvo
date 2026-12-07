@@ -258,7 +258,7 @@ export function initGlobe({ renderer, camera, controls, canvas, origin, sunDir, 
     // Black Marble is ~600 m a pixel: from close up its glow would smear over the city's own lamps, so it gives way below ~400 km
     // and from orbit a pixel averages a city with the dark around it (mip-mapping): the lights are lifted so the night side
     // still reads as it does in a long-exposure photograph of the Earth at night
-    earth.uniforms.uLightK.value = (intel.layers.lights.on ? 1 : 0) * sstep(5e4, 4e5, alt) * (1 + 3 * sstep(1.5e6, 1.8e7, alt));
+    earth.uniforms.uLightK.value = (intel.layers.lights.on ? 1 : 0) * sstep(6e4, 9e5, alt) * (1 + 3 * sstep(1.5e6, 1.8e7, alt));
     // yesterday's clouds are ~2 km pixels: from close up they would be blocks, so they fade in from ~600 km
     earth.uniforms.uCloudK.value = (intel.layers.clouds.on ? 1 : 0) * sstep(4e5, 1.2e6, alt);
     // the city's look (TÁTICA / REAL: the sign of the renderer's exposure, src/corvo/view.js), and the coast as a hairline
