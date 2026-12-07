@@ -16,7 +16,7 @@ import { planes, ships, startTracks, onTracks, want, dist, bearing, angDiff, tur
 const FT = 0.3048, KT = 0.514444;
 // runway landing ends: [airfield, runway, threshold lat, lon, landing heading °true] (others: approximate, ±200 m)
 const RWY = [
-  ['LPPT', '02', 38.76643, -9.14390, 22.7], ['LPPT', '20', 38.79233, -9.13005, 202.7]   // LPPT from the eAIP AD 2.12,
+  ['LPPT', '02', 38.76643, -9.14390, 22.7], ['LPPT', '20', 38.79233, -9.13005, 202.7],   // LPPT from the eAIP AD 2.12
   ['LPMT', '01', 38.6912, -9.0398, 12], ['LPMT', '19', 38.7184, -9.0329, 192], ['LPMT', '08', 38.7063, -9.0517, 82], ['LPMT', '26', 38.7069, -9.0182, 262],
   ['LPCS', '17', 38.7329, -9.3576, 168], ['LPCS', '35', 38.7180, -9.3540, 348],
   ['LPAR', '04', 38.8770, -9.0350, 42], ['LPST', '17', 38.8410, -9.3410, 172], ['LPST', '35', 38.8215, -9.3370, 352],
