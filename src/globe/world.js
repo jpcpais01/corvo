@@ -42,7 +42,7 @@ export function createWorld({ frame, group, invalidate, esc, fmt, ago }) {
   // ─── GL primitives ───
   const vtx = 'attribute vec4 aC; varying vec4 vC; void main() { vC = aC; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }';
   const frg = 'uniform float uA; varying vec4 vC; void main() { gl_FragColor = vec4(vC.rgb, vC.a * uA); }';
-  const mat = () => new THREE.ShaderMaterial({ uniforms: { uA: { value: 1 } }, vertexShader: vtx, fragmentShader: frg, transparent: true, depthWrite: false });
+  const mat = () => new THREE.ShaderMaterial({ uniforms: { uA: { value: 1 } }, vertexShader: vtx, fragmentShader: frg, transparent: true, depthWrite: false, side: THREE.DoubleSide });
   function obj(T, name, order) { const o = new T(new THREE.BufferGeometry(), mat()); o.name = name; o.frustumCulled = false; o.renderOrder = order; o.visible = false; group.add(o); return o; }
   const conflictFill = obj(THREE.Mesh, 'w-conflict', 3), conflictLine = obj(THREE.LineSegments, 'w-conflict-l', 4);
   const jamFill = obj(THREE.Mesh, 'w-jam', 3), jamLine = obj(THREE.LineSegments, 'w-jam-l', 4);
