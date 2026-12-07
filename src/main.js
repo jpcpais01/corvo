@@ -1292,7 +1292,8 @@ initPhoto({ renderer, camera, canvas, controls, mobile: isMobile, hooks: {
     return () => { lampUniforms.uScale.value = l; beaconUniforms.uDpr.value = d; };
   },
 } });
-window.__scene = scene; if (SHOW_STATS) window.__dbg = { renderer, scene, camera, controls, sun, sunFar, THREE }; window.__view = (arr) => { camera.position.fromArray(arr, 0); controls.target.fromArray(arr, 3); introT = 1; };
+window.__scene = scene; if (SHOW_STATS) window.__dbg = { renderer, scene, camera, controls, sun, sunFar, THREE };
+if (Q.has('perfkit')) import('./perf/kit.js').then((m) => { window.P = m.kit({ renderer, scene, camera }); });   // engine measuring tools (src/perf/kit.js) window.__view = (arr) => { camera.position.fromArray(arr, 0); controls.target.fromArray(arr, 3); introT = 1; };
 
 // ─── loop ───────────────────────────────────────────────────────────────
 const statsEl = document.getElementById('stats');
