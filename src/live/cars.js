@@ -166,7 +166,7 @@ export function createCars(ctx) {
 
   // which streets to simulate: in front of the camera, out to where a car is still worth a couple of pixels
   const frustum = new THREE.Frustum(), pm = new THREE.Matrix4(), sph = new THREE.Sphere(), cp = new THREE.Vector3();
-  let viewKey = '', viewList = [], viewClosed;
+  let viewKey = '', viewList = [], viewClosed, viewT = -1e9;
   function activate(now) {
     lastActive = now; lastCam.copy(camera.position); lastQ.copy(camera.quaternion);
     const { h, weekend } = lisbonNow(), hh = h % 24, i0 = Math.floor(hh), f = hh - i0, T = weekend ? END : DAY;
@@ -177,10 +177,11 @@ export function createCars(ctx) {
     for (const l of lanes.values()) l.active = false;
     let want = 0;
     // which streets are in view only changes with the camera (and closures): a still view (re-run every 4 s for the clock's
-    // demand) reuses the list and its order, and only the densities are new — the same result without the 5-15 ms walk
-    const vk = `${cp.x},${cp.y},${cp.z},${camera.quaternion.toArray()},${camera.projectionMatrix.elements},${R},${scen?.closed?.size ?? -1},${ground.version},${info.length}`;
-    if (vk !== viewKey || scen?.closed !== viewClosed) {
-      viewKey = vk; viewClosed = scen?.closed; viewList = [];
+    // demand) reuses the list and its order for up to 30 s, and only the densities are new (the ground under far streets keeps
+    // refining while tiles stream: re-walked on the 30 s turn, not on every refinement) — no 5-15 ms walk every 4 s
+    const vk = `${cp.x},${cp.y},${cp.z},${camera.quaternion.toArray()},${camera.projectionMatrix.elements},${R},${scen?.closed?.size ?? -1},${info.length}`;
+    if (vk !== viewKey || scen?.closed !== viewClosed || now - viewT > 30000) {
+      viewKey = vk; viewT = now; viewClosed = scen?.closed; viewList = [];
       for (let e = 0; e < info.length; e++) {
         const I = info[e]; if (!I || scen?.closed?.has(e)) continue;
         const dx = I.mid[0] - cp.x, dy = I.mid[1] + cp.z, dd = Math.hypot(dx, dy);
