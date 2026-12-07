@@ -94,7 +94,7 @@ export function initGlobe({ renderer, camera, controls, canvas, origin, sunDir, 
   // ─── state ───
   let mode = 'city', fl = null, mix = 0;
   const handCam = new THREE.PerspectiveCamera(), cityCam = new THREE.PerspectiveCamera(), _tg = new THREE.Vector3();
-  const snap = createSnap(renderer);
+  const snap = createSnap(renderer, mobile);
   function toGlobe() {
     if (mode !== 'city') return;
     const from = cityPose(); saved = from; Object.assign(pose, from);
@@ -303,7 +303,7 @@ export function initGlobe({ renderer, camera, controls, canvas, origin, sunDir, 
       if (u >= 1) {
         api.lastFlight = { kind: fl.kind, ms: Math.round(performance.now() - fl.t0) };
         const k = fl.kind; settle(k === 'in' ? 'city' : 'globe');
-        if (k === 'in') { applyCity(pose); snap.dispose(); mix = 0; return 'city'; }
+        if (k === 'in') { applyCity(pose); mix = 0; return 'city'; }
       }
     } else if (mode === 'globe') {
       // inertia, smooth zoom
@@ -321,7 +321,7 @@ export function initGlobe({ renderer, camera, controls, canvas, origin, sunDir, 
     const now = performance.now();
     const moving = fl || drag || zoomTo != null || Math.abs(vel.lat) + Math.abs(vel.lon) > 1e-3;
     earth.update(gcam, focal());
-    earth.warm(renderer, 2);
+    earth.warm(renderer, fl ? 1 : 2);   // (~3 ms of GPU a texture on an Intel Arc: one tile a frame while flying)
     if (intel.update(dt, moving)) dirty.n = Math.max(dirty.n, 1);
     if (moving || dirty.n > 0 || now - last > 250) {
       if (dirty.n > 0) dirty.n--;
@@ -360,7 +360,7 @@ export function initGlobe({ renderer, camera, controls, canvas, origin, sunDir, 
       const p = { lat: c.lat, lon: c.lon, h: 0, range, head: 0, tilt: 0 };
       const keep = { ...pose }; Object.assign(pose, p); applyGlobe(p); Object.assign(pose, keep);
       handCam.copy(gcam);
-      if (!compiled) { compiled = true; renderer.compileAsync(scene, handCam).then(() => renderer.compileAsync(snap.scene, handCam)).catch(() => {}); }
+      if (!compiled) { snap.target(); snap.prime(); compiled = true; renderer.compileAsync(scene, handCam).then(() => renderer.compileAsync(snap.scene, handCam)).catch(() => {}); }
       const done = earth.update(handCam, focal(), false, true) && earth.settled();
       earth.warm(renderer, 8);
       if (done || ++prog > 40) { pi = (pi + 1) % (PATH.length + 1); prog = 0; }

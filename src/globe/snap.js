@@ -13,7 +13,7 @@
 // city programs: a 700 ms frame on an Intel Arc) and the stored pixels are the screen's pixels.
 import * as THREE from 'three';
 
-export function createSnap(renderer) {
+export function createSnap(renderer, mobile) {
   let rt = null, grid = null, ok = false;
   const size = new THREE.Vector2();
   const cap = { invProj: new THREE.Matrix4(), world: new THREE.Matrix4(), pos: new THREE.Vector3(), far: 1 };
@@ -65,13 +65,14 @@ void main() {
     g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array((nx + 1) * (ny + 1) * 3), 3)); g.setIndex(new THREE.BufferAttribute(idx, 1));
     mesh.geometry.dispose(); mesh.geometry = g; grid = `${w}x${h}`;
   }
-  // the target the city draws its frame into (the drawing buffer's size, MSAA like the canvas, depth kept)
+  // the target the city draws its frame into (the drawing buffer's size, MSAA like the canvas, depth kept). Kept between
+  // flights on desktop (~70 MB at 1536×1152); phones take it without MSAA.
   function target() {
     renderer.getDrawingBufferSize(size);
     const w = size.x, h = size.y;
     if (!rt || rt.width !== w || rt.height !== h) {
       rt?.dispose();
-      rt = new THREE.WebGLRenderTarget(w, h, { samples: 4, depthBuffer: true, colorSpace: THREE.SRGBColorSpace });
+      rt = new THREE.WebGLRenderTarget(w, h, { samples: mobile ? 0 : 4, depthBuffer: true, colorSpace: THREE.SRGBColorSpace });
       rt.isXRRenderTarget = true; rt.texture.internalFormat = 'RGBA8';   // (raw sRGB bytes, as on screen)
       rt.depthTexture = new THREE.DepthTexture(w, h, THREE.FloatType);
       rt.texture.minFilter = THREE.LinearFilter; rt.texture.generateMipmaps = false;
@@ -98,6 +99,8 @@ void main() {
     renderer.clearDepth(); renderer.render(scene, cam);
     renderer.autoClear = ac;
   }
+  // allocate and bind the target once while idle (its first use otherwise costs the flight's first frame)
+  function prime() { const prev = renderer.getRenderTarget(); renderer.setRenderTarget(rt); renderer.clear(); renderer.setRenderTarget(prev); }
   const dispose = () => { rt?.dispose(); rt = null; ok = false; };
-  return { target, captured, draw, dispose, get ok() { return ok; }, scene, cam, mat };
+  return { target, captured, draw, dispose, prime, get ok() { return ok; }, scene, cam, mat };
 }
