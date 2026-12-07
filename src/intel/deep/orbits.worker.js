@@ -54,6 +54,9 @@ self.onmessage = ({ data: { sats, lat, lon, t0, t1 } }) => {
       out.push({ id: o.NORAD_CAT_ID, name: o.OBJECT_NAME, cospar: o.OBJECT_ID, epoch: o.EPOCH, s, a: w.a, b: w.b, tc, off: +c.off.toFixed(1), el: +c.el.toFixed(1), az: +c.az.toFixed(1), rng: Math.round(c.rng), alt: Math.round(c.alt), track, sky });
     }
   }
+  // a right/left-looking radar sees the city on both sides of the track: one pass, not two windows minutes apart
+  out.sort((x, y) => x.id - y.id || x.a - y.a);
+  for (let i = out.length - 1; i > 0; i--) { const p = out[i - 1], q = out[i]; if (p.id === q.id && q.a - p.b < 240000) { if (q.off < p.off) Object.assign(p, { tc: q.tc, off: q.off, el: q.el, az: q.az, rng: q.rng }); p.b = q.b; p.sky = [...p.sky, ...q.sky.filter((s) => s[0] > p.sky[p.sky.length - 1]?.[0])]; out.splice(i, 1); } }
   out.sort((x, y) => x.a - y.a);
   self.postMessage({ passes: out, persistent, t0, t1 });
 };

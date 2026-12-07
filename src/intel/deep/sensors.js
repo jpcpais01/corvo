@@ -36,5 +36,7 @@ export const SENSORS = [
   [/^DMSP/, { kind: 'mil', wx: 1, max: 56, res: '0,6 km', own: 'US Space Force (meteorologia)', agile: 0 }],
   [/^(METOP|FENGYUN 3|METEOR-M|AQUA|TERRA)\b/, { kind: 'wide', max: 55, res: '250 m–1 km', own: 'meteorologia', agile: 0 }],
 ];
-export function sensorOf(name) { for (const [re, s] of SENSORS) if (re.test(name)) return s; return null; }
+// in orbit but no longer imaging (public mission status) — and fragments that carry the parent's name
+const DEAD = /^SENTINEL-1B\b| DEB\b|R\/B|\bOBJECT [A-Z]+$|\bAKM\b/;
+export function sensorOf(name) { if (DEAD.test(name)) return null; for (const [re, s] of SENSORS) if (re.test(name)) return s; return null; }
 export const KIND_PT = { opt: 'ótico', sar: 'radar SAR', wide: 'largo campo', dnb: 'luzes noturnas', mil: 'militar' };
