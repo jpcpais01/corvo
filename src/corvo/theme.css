@@ -46,7 +46,9 @@ kbd { font: 500 9.5px/1 var(--mono); color: var(--muted); border: 1px solid var(
 #loading { z-index: 1000; will-change: opacity; }
 #loading .cv-loop { position: relative; display: block; }
 #loading .cv-loop img { display: none; width: 100%; height: 100%; }
-#loading .cv-loop video { position: absolute; left: -16.5px; top: -14.6px; width: 165px; height: 165px; display: block; background: var(--bg); }
+/* the video's ground is pure black and blends with lighten: whatever colour a decoder gives that ground, it stays darker than
+   the page and disappears, so no square shows (tools/logo-loop/rec.cjs). No isolation on .cv-loop: it must blend with #loading. */
+#loading .cv-loop video { position: absolute; left: -16.5px; top: -14.6px; width: 165px; height: 165px; display: block; mix-blend-mode: lighten; }
 #loading.cv-still .cv-loop img { display: block; } #loading.cv-still .cv-loop video { display: none; }
 #loading.done { transition: opacity 0.9s ease; }
 #loading .cv-title { font: 600 26px/1 var(--serif); letter-spacing: 0.42em; color: var(--hi); margin: 0 0 22px 0.42em; }

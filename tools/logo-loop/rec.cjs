@@ -1,4 +1,6 @@
 // render the CORVO loading loop frame by frame: entrance (4.2 s) · hold with the eye pulse (5 s = 2 pulses) · fade (0.8 s)
+// The ground is pure black on purpose: the page shows the video with mix-blend-mode: lighten, so any decoder's colour shift
+// of the ground stays below the page's #06080B and vanishes into it (a #06080B ground decoded to 5,7,11 and showed a square).
 // usage: OUT=/tmp/f node tools/logo-loop/rec.cjs, then
 //   ffmpeg -framerate 30 -i $OUT/%04d.png -c:v libx264 -preset veryslow -crf 16 -pix_fmt yuv420p -colorspace bt709 -color_primaries bt709 -color_trc bt709 -movflags +faststart -tune animation public/icons/logo-loop.mp4
 //   ffmpeg -framerate 30 -i $OUT/%04d.png -c:v libvpx-vp9 -crf 28 -b:v 0 -row-mt 1 -pix_fmt yuv420p public/icons/logo-loop.webm
@@ -9,7 +11,7 @@ const S = 480, FPS = 30, T_IN = 4.2, T_HOLD = 5.0, T_OUT = 0.8, N = Math.round((
   const svg = fs.readFileSync(require('path').join(__dirname, '../../public/icons/logo-entrance.svg'), 'utf8');
   const b = await chromium.launch();
   const p = await b.newPage({ viewport: { width: S, height: S }, deviceScaleFactor: 1 });
-  await p.setContent(`<!doctype html><html><body style="margin:0;background:#06080B;width:${S}px;height:${S}px;overflow:hidden">
+  await p.setContent(`<!doctype html><html><body style="margin:0;background:#000;width:${S}px;height:${S}px;overflow:hidden">
     <div id="w" style="width:${S}px;height:${S}px">${svg}</div><style>#w svg{width:${S}px;height:${S}px;display:block}</style></body></html>`);
   await p.waitForTimeout(300);
   for (let i = 0; i < N; i++) {
