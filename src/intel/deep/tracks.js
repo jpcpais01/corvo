@@ -57,6 +57,7 @@ function schedule(now) {
   if (now) { tP = setTimeout(loopP, Date.now() - pT > 4000 ? 0 : 4000); tS = setTimeout(loopS, Date.now() - sT > 25000 ? 200 : 25000); pT = sT = Date.now(); }
 }
 let started = false;
+window.__tracks = { planes, ships, stats: () => stats };   // (checks: inject a track, read the store)
 export function startTracks() { if (started) return; started = true; schedule(true); }
 
 // ── geometry helpers on tracks ──
