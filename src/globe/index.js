@@ -321,7 +321,7 @@ export function initGlobe({ renderer, camera, controls, canvas, origin, sunDir, 
     const now = performance.now();
     const moving = fl || drag || zoomTo != null || Math.abs(vel.lat) + Math.abs(vel.lon) > 1e-3;
     earth.update(gcam, focal());
-    earth.warm(renderer, 3);
+    earth.warm(renderer, 2);
     if (intel.update(dt, moving)) dirty.n = Math.max(dirty.n, 1);
     if (moving || dirty.n > 0 || now - last > 250) {
       if (dirty.n > 0) dirty.n--;
@@ -360,9 +360,10 @@ export function initGlobe({ renderer, camera, controls, canvas, origin, sunDir, 
       const p = { lat: c.lat, lon: c.lon, h: 0, range, head: 0, tilt: 0 };
       const keep = { ...pose }; Object.assign(pose, p); applyGlobe(p); Object.assign(pose, keep);
       handCam.copy(gcam);
+      if (!compiled) { compiled = true; renderer.compileAsync(scene, handCam).then(() => renderer.compileAsync(snap.scene, handCam)).catch(() => {}); }
       const done = earth.update(handCam, focal(), false, true) && earth.settled();
-      earth.warm(renderer, 6);
-      if (done || ++prog > 40) { pi = (pi + 1) % (PATH.length + 1); prog = 0; if (pi === 0 && !compiled) { compiled = true; renderer.compileAsync(scene, gcam).then(() => renderer.compileAsync(snap.scene, gcam)).catch(() => {}); } }
+      earth.warm(renderer, 8);
+      if (done || ++prog > 40) { pi = (pi + 1) % (PATH.length + 1); prog = 0; }
       if (mode === 'globe') { applyGlobe(pose); }
     }
     setTimeout(step, busy ? 1000 : pi === 0 && prog === 0 ? 4000 : 250);

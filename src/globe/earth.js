@@ -257,8 +257,8 @@ void main() {
     const mesh = new THREE.Mesh(g, m);
     mesh.position.copy(t.c); mesh.updateMatrix(); mesh.matrixAutoUpdate = false; mesh.frustumCulled = false; mesh.visible = false;
     mesh.name = `gt_${t.k}`;
-    t.mesh = mesh; t.layers = [img, dem, lit, cld]; t.ready = true;
-    group.add(mesh); fresh.push(t); invalidate();
+    t.mesh = mesh; t.layers = [img, dem, lit, cld]; t.built = true;   // (ready once warm() has sent it to the GPU)
+    group.add(mesh); fresh.push(t);
   }
   // the poles past mercator's edge: caps of ice
   for (const s of [1, -1]) {
@@ -280,7 +280,7 @@ void main() {
   const MAXQ = mobile ? 8 : 16, K = mobile ? 1.5 : 1.15, CAP = mobile ? 260 : 520;
   const frustum = new THREE.Frustum(), _m = new THREE.Matrix4(), _s = new THREE.Sphere();
   let keepNow = false, nowT = 0;   // (keep: a preload's tiles are loaded and kept for 30 s even while no frame shows them)
-  const request = (t, pri) => { if (!t.ready && !t.loading && t.fails < 3) { t.pri = pri; if (!t.queued) { t.queued = true; queue.push(t); } else t.pri = Math.min(t.pri, pri); } };
+  const request = (t, pri) => { if (!t.built && !t.loading && t.fails < 3) { t.pri = pri; if (!t.queued) { t.queued = true; queue.push(t); } else t.pri = Math.min(t.pri, pri); } };
   const show = [];
   let cam = null, camR = 0, camD = new THREE.Vector3(), focal = 1000;
   function visible(t) {
@@ -309,7 +309,7 @@ void main() {
     queue.sort((a, b) => a.pri - b.pri);
     while (queue.length && inflight < MAXQ) {
       const t = queue.shift(); t.queued = false;
-      if (t.ready || t.loading || (frameN - t.used > 3 && t.z > Z0 && !(t.keep >= nowT))) continue;
+      if (t.built || t.loading || (frameN - t.used > 3 && t.z > Z0 && !(t.keep >= nowT))) continue;
       t.loading = true; inflight++;
       build(t).catch((e) => { t.fails++; if (t.fails >= 3) console.warn('globe tile', t.k, e.message); }).finally(() => { t.loading = false; inflight--; pump(); });
     }
@@ -317,13 +317,13 @@ void main() {
   function release(l) { if (l && --l.users <= 0) { l.tex.image?.close?.(); l.tex.dispose(); cache.delete(l.k); if (l.k.startsWith('dem/')) heights.delete(l.k.slice(4)); } }
   function evict() {
     if (tiles.size < CAP) return;
-    const old = [...tiles.values()].filter((t) => t.ready && !t.mesh.visible && t.z > Z0 && !(t.keep >= nowT)).sort((a, b) => a.used - b.used);
+    const old = [...tiles.values()].filter((t) => t.built && !t.mesh.visible && t.z > Z0 && !(t.keep >= nowT)).sort((a, b) => a.used - b.used);
     for (const t of old.slice(0, tiles.size - CAP * 0.8)) {
       group.remove(t.mesh); t.mesh.geometry.dispose(); t.mesh.material.dispose();
       for (const l of t.layers) release(l);
       tiles.delete(t.k); t.dead = true;
     }
-    for (const [k, t] of tiles) if (!t.ready && !t.loading && frameN - t.used > 600) tiles.delete(k);
+    for (const [k, t] of tiles) if (!t.built && !t.loading && frameN - t.used > 600) tiles.delete(k);
   }
   // pull the tiles a view needs (also used to preload the hand-over view before the city leaves the screen)
   let lastKey = '';
@@ -346,12 +346,14 @@ void main() {
   }
   // Send built tiles to the GPU a few at a time (geometry buffers + textures + mip-maps), drawn into a 1×1 target: a tile's
   // first real frame then uploads nothing. (Measured on an Intel Arc: the first globe frame of a flight uploaded ~70 tiles at
-  // once, 215 buffers, ~400 ms.)
+  // once, 215 buffers, ~400 ms; ~3 ms of GPU a tile.) A tile counts as ready only once warmed, so the view refines at a
+  // steady 2 tiles a frame instead of in bursts.
   const fresh = [], warmScene = new THREE.Scene(), warmCam = new THREE.PerspectiveCamera();
   let warmRT = null;
   function warm(renderer, n) {
     if (!fresh.length) return 0;
     const batch = [];
+    if (fresh.length > n) fresh.sort((a, b) => b.used - a.used);   // (what the view needs now first)
     while (fresh.length && batch.length < n) { const t = fresh.shift(); if (!t.dead && t.mesh) batch.push(t); }
     if (!batch.length) return 0;
     warmRT ||= new THREE.WebGLRenderTarget(1, 1, { depthBuffer: true });
@@ -359,11 +361,12 @@ void main() {
     for (const t of batch) { t.mesh.visible = true; warmScene.add(t.mesh); }
     const prev = renderer.getRenderTarget();
     renderer.setRenderTarget(warmRT); renderer.render(warmScene, warmCam); renderer.setRenderTarget(prev);
-    batch.forEach((t, i) => { t.mesh.visible = vis[i]; group.add(t.mesh); });
+    batch.forEach((t, i) => { t.mesh.visible = vis[i]; group.add(t.mesh); t.ready = true; });
+    invalidate();
     return batch.length;
   }
   // is the view (as last updated) fully refined? (nothing it needs still loading)
-  const settled = () => inflight === 0 && !queue.some((t) => frameN - t.used <= 1);
+  const settled = () => inflight === 0 && !queue.some((t) => frameN - t.used <= 1) && !fresh.some((t) => frameN - t.used <= 1);
   const stats = () => ({ tiles: tiles.size, shown: show.length, loading: inflight, queued: queue.length, maxZ: Math.max(0, ...show.map((t) => t.z)), cache: cache.size });
     return { group, update, settled, stats, uniforms: shared, trans, warm };
 }
