@@ -18,7 +18,7 @@ import * as THREE from 'three';
 import { BOAT_KINDS, boatMaterial } from './boats.js';
 import { riverAt, riverReady, onLand, eta, wind } from '../water.js';
 import { waterUniforms, NWAKE, cityUniforms } from '../materials.js';
-import { $t } from '../i18n/index.js';
+import { $t, CITY } from '../i18n/index.js';
 
 const POLL = 30000, DR_MAX = 600;   // s: the longest a moving ship is sailed on by dead reckoning
 const MAXK = { ferry: 40, container: 24, cruise: 12, tanker: 24, bulk: 24, cargo: 40, tug: 30, sail: 160, moored: 1500, motor: 500, launch: 120, fishing: 60 };
@@ -28,7 +28,7 @@ const SHIPS_SHADOW = new Set(['container', 'cruise', 'tanker', 'bulk', 'cargo'])
 const Q = new URLSearchParams(location.search);
 
 // Lisbon calendar date + seconds into the day (for the timetable). ?livehour=… pins the hour, like the other layers.
-const fmt = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Lisbon', hour12: false, year: 'numeric', month: '2-digit', day: '2-digit', weekday: 'short', hour: 'numeric', minute: 'numeric', second: 'numeric' });
+const fmt = new Intl.DateTimeFormat('en-GB', { timeZone: CITY.tz, hour12: false, year: 'numeric', month: '2-digit', day: '2-digit', weekday: 'short', hour: 'numeric', minute: 'numeric', second: 'numeric' });
 const pinH = parseFloat(Q.get('livehour')), t0 = performance.now();
 function lisbon(offsetDays = 0) {
   const d = new Date(Date.now() + offsetDays * 86400000);
@@ -58,7 +58,7 @@ export function createShips(ctx) {
   // ─── a vessel ───
   function vessel(id, o) {
     const def = BOAT_KINDS[o.kind];
-    const v = { id, x: 0, y: 0, hd: 0, sog: 0, L: def.L, B: def.B, name: '', dest: '', src: 'ilustrativo', col: 0xffffff,
+    const v = { id, x: 0, y: 0, hd: 0, sog: 0, L: def.L, B: def.B, name: '', dest: '', src: $t('illustrative'), col: 0xffffff,
       ex: 0, ey: 0, run: 0, runHd: 0, heave: [0, 0], pitch: [0, 0], roll: [0, 0], heel: 0, seen: performance.now() / 1000, ...o };
     v.runHd = v.hd; vessels.set(id, v);
     return v;
@@ -79,7 +79,7 @@ export function createShips(ctx) {
       m.berths.forEach(([x, y, h, L], i) => {
         const motor = r() < 0.22;
         vessel(`m:${m.name}:${i}`, { kind: motor ? 'motor' : 'moored', x, y, hd: Math.PI / 2 - h, L: motor ? L * 1.05 : L, B: (motor ? 0.3 : 0.32) * L + 0.6, moored: true, place: m.name,
-          col: r() < 0.12 ? [0x1f3b6e, 0x8a1c1c, 0x2d2d2d, 0xe8e2cf][Math.floor(r() * 4)] : 0xffffff, src: 'ilustrativo' });
+          col: r() < 0.12 ? [0x1f3b6e, 0x8a1c1c, 0x2d2d2d, 0xe8e2cf][Math.floor(r() * 4)] : 0xffffff, src: $t('illustrative') });
       });
     }
   }
@@ -398,20 +398,20 @@ export function createShips(ctx) {
 
   function info(v) {
     const kn = v.sog / 0.5144, lines = [];
-    const sp = v.sog > 0.3 ? $t`${(v.sog * 3.6).toFixed(0)} km/h (${kn.toFixed(1)} knots)` : v.moored || v.at ? 'atracado' : 'parado';
+    const sp = v.sog > 0.3 ? $t`${(v.sog * 3.6).toFixed(0)} km/h (${kn.toFixed(1)} knots)` : v.moored || v.at ? 'atracado' : $t('stopped');
     if (v.src === 'horário') {
-      lines.push(v.at ? `no cais · ${v.at}` : sp, `partida ${hhmm(v.dep)} · chegada ${hhmm(v.arr)}`);
+      lines.push(v.at ? `no cais · ${v.at}` : sp, $t`departure ${hhmm(v.dep)} · arrival ${hhmm(v.arr)}`);
       return { icon: ICON, title: `${v.route.code} · ${v.from} → ${v.to}`, sub: `Transtejo Soflusa · ${v.route.name}`, lines, src: $t('TTSL timetable (GTFS) · position estimated from the timetable'), speedKnown: true };
     }
     if (v.ais) {
       showTrail(v);
-      const dur = (sec) => { const m = Math.round(sec / 60); return m < 60 ? `${m} min` : m < 2880 ? `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}` : `${Math.round(m / 1440)} dias`; };
+      const dur = (sec) => { const m = Math.round(sec / 60); return m < 60 ? `${m} min` : m < 2880 ? `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}` : $t`${Math.round(m / 1440)} days`; };
       const nowS = Date.now() / 1000;
-      if (v.stopSince) lines.push($t`${v.stopPlace === 'fundeado' ? 'fundeado' : v.stopPlace ? 'atracado' : 'parado'} ${dur(nowS - v.stopSince)} ago${v.stopPlace && v.stopPlace !== 'fundeado' ? ` · ${v.stopPlace}` : ''}`);
+      if (v.stopSince) lines.push($t`${v.stopPlace === 'fundeado' ? 'fundeado' : v.stopPlace ? 'atracado' : $t('stopped')} ${dur(nowS - v.stopSince)} ago${v.stopPlace && v.stopPlace !== 'fundeado' ? ` · ${v.stopPlace}` : ''}`);
       else lines.push(v.sog <= 0.3 && v.sogR > 0.4 && !v.lost ? $t`was doing ${(v.sogR * 3.6).toFixed(0)} km/h (${(v.sogR / 0.5144).toFixed(1)} knots) at the last signal` : sp);
       const ago = nowS - (v.fixAt || nowS);
       if (ago > 90) lines.push(v.sogR > 0.4 && !v.stopSince ? $t`last AIS position ${dur(ago)} ago · position estimated from heading and speed${v.sog > 0 ? '' : $t(' (moored at the bank or at the 10 min limit)')}` : $t`last AIS position ${dur(ago)} ago`);
-      if (v.dest) lines.push(`destino: ${v.dest}`);
+      if (v.dest) lines.push($t`destination: ${v.dest}`);
       for (const f of (v.flags || '').split(' ').filter(Boolean)) {
         const [k, sec] = f.split(':');
         if (k === 'gap') lines.push($t`⚠ unusual AIS silence: ${dur(+sec)} (was doing ${(v.sogR / 0.5144).toFixed(0)} knots; longer than 99.5% of this feed's normal gaps)`);

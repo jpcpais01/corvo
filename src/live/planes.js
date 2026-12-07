@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { planeGeometry } from './models.js';
 import { createBeacons } from './beacons.js';
 import { cvClass, CV } from '../corvo/plate.js';
-import { $t } from '../i18n/index.js';
+import { $t, LOC } from '../i18n/index.js';
 
 const POLL = 8000, TRAIL = 48, MAX = 160;
 
@@ -141,7 +141,7 @@ export function createPlanes(ctx) {
     return {
       icon: '✈', title: p.call || p.reg || p.hex.toUpperCase(),
       sub: [p.type, p.reg].filter(Boolean).join(' · '),
-      lines: p.onGround ? [$t('On the ground · airport')] : [`${Math.round(p.z).toLocaleString('pt-PT')} m (${ft.toLocaleString('pt-PT')} ft)`, `${Math.round(p.gs * 3.6)} km/h (${kt} kt)${p.vr > 2 ? ' · a subir' : p.vr < -2 ? ' · a descer' : ''}`],
+      lines: p.onGround ? [$t('On the ground · airport')] : [`${Math.round(p.z).toLocaleString(LOC)} m (${ft.toLocaleString(LOC)} ft)`, `${Math.round(p.gs * 3.6)} km/h (${kt} kt)${p.vr > 2 ? $t(' · climbing') : p.vr < -2 ? $t(' · descending') : ''}`],
       src: $t('live · ADS-B (adsb.lol)'),
     };
   }

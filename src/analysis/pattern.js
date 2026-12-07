@@ -12,17 +12,17 @@ import { createLabels } from '../layers/labels.js';
 import { ramp } from '../layers/palette.js';
 import { registerLayer, GROUPS, geo } from '../layers/registry.js';
 import './pattern.css';
-import { $t } from '../i18n/index.js';
+import { $t, CITY, LOC } from '../i18n/index.js';
 
 const ICON = '<path d="M3 12h3l2.5-6 4 12 3-8 2 4H21"/>';
-const SEVC = ['#e0a100', '#ef6c00', '#c62828'], SEVN = ['baixo', $t('medium'), 'alto'];
+const SEVC = ['#e0a100', '#ef6c00', '#c62828'], SEVN = [$t('low'), $t('medium'), $t('high')];
 const KIND = { tr: $t('Traffic'), bs: $t('Buses'), ln: $t('Route'), op: $t('Operator'), ap: $t('Airport'), lo: $t('Helicopter'), sh: $t('River'), sx: $t('Ship') };
 const UNIT = { tr: (v) => $t`${Math.round(v * 100)}% of free-flow`, bs: (v) => `${Math.round(v * 3.6)} km/h`, ln: (v) => $t`${fmt1(v)} veh.`, op: (v) => $t`${Math.round(v)} veh.`, ap: (v) => `${fmt1(v)} /15 min`, lo: (v) => `${fmt1(v)} min`, sh: (v) => $t`${fmt1(v)} ships` };
 const SLOW = ['#fde39a', '#f98e52', '#e8553f', '#b8234f', '#7a1260'], FAST = ['#cfe8f3', '#7fb8da', '#3d85c6', '#1f4e9c'];
-const fmt1 = (v) => (Math.round(v * 10) / 10).toLocaleString('pt-PT');
+const fmt1 = (v) => (Math.round(v * 10) / 10).toLocaleString(LOC);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const hm = (t) => new Date(t * 1000).toLocaleTimeString('pt-PT', { timeZone: 'Europe/Lisbon', hour: '2-digit', minute: '2-digit' });
-const ago = (s) => (s < 90 ? 'agora mesmo' : s < 3600 ? $t`${Math.round(s / 60)} min ago` : $t`${fmt1(s / 3600)} h ago`);
+const hm = (t) => new Date(t * 1000).toLocaleTimeString(LOC, { timeZone: CITY.tz, hour: '2-digit', minute: '2-digit' });
+const ago = (s) => (s < 90 ? $t('just now') : s < 3600 ? $t`${Math.round(s / 60)} min ago` : $t`${fmt1(s / 3600)} h ago`);
 
 export function initPattern({ scene, ground, camera, canvas, bounds, mobile, invalidate = () => {} }) {
   const box = [Math.min(-15000, bounds.minX - 500), Math.min(-9000, bounds.minY - 500), Math.max(12000, bounds.maxX + 500), Math.max(12000, bounds.maxY + 500)];
@@ -75,10 +75,10 @@ export function initPattern({ scene, ground, camera, canvas, bounds, mobile, inv
   function paintLegend() {
     const evs = data?.events || [], n = evs.length, L = data?.learn || {};
     const days = Math.max(L.tr || 0, L.bs || 0);
-    legend.innerHTML = `<b class="pat-h">${err && !data ? $t('No data yet') : n ? $t`${n} ${n === 1 ? 'anomalia' : 'anomalias'} now` : $t('All within normal')}</b>`
+    legend.innerHTML = `<b class="pat-h">${err && !data ? $t('No data yet') : n ? $t`${n} ${n === 1 ? $t('anomaly') : $t('anomalies')} now` : $t('All within normal')}</b>`
       + `<div class="bar" style="background:linear-gradient(90deg, ${[...SLOW].reverse().join(', ')}, transparent 50%, ${FAST.join(', ')})"></div>`
       + $t('<div class="pat-ends"><span>slower</span><span>normal</span><span>more fluid</span></div>')
-      + (data ? $t`<small>Normal = ${esc(data.slot?.dtypeName || '')} at ${String(data.slot?.h ?? '').padStart(2, '0')}h, learned from ${days < 1 ? $t('less than 1 day') : `${fmt1(days)} dias`} of history${days < 7 ? $t(' (still learning: only large deviations count)') : ''}</small>` : `<small>${esc(err ? $t('The collector hasn\'t published yet (pattern-collector).') : $t('loading…'))}</small>`)
+      + (data ? $t`<small>Normal = ${esc(data.slot?.dtypeName || '')} at ${String(data.slot?.h ?? '').padStart(2, '0')}h, learned from ${days < 1 ? $t('less than 1 day') : $t`${fmt1(days)} days`} of history${days < 7 ? $t(' (still learning: only large deviations count)') : ''}</small>` : `<small>${esc(err ? $t('The collector hasn\'t published yet (pattern-collector).') : $t('loading…'))}</small>`)
       + (n || data?.recent?.length ? $t('<button type="button" class="pat-list-btn">See list</button>') : '');
     legend.querySelector('.pat-list-btn')?.addEventListener('click', (ev) => { ev.stopPropagation(); showList(); });
   }
@@ -108,12 +108,12 @@ export function initPattern({ scene, ground, camera, canvas, bounds, mobile, inv
     if (e.sigs?.length > 1) rows.push([$t('Covers'), `${e.sigs.length}${e.sigs.length >= 8 ? '+' : ''} ${k === 'ln' ? 'carreiras' : $t('1 km zones')}`]);
     const why = (e.why || []).map((w) => `<li>${esc(w)}</li>`).join('');
     card.innerHTML = $t`<button type="button" class="x" aria-label="Close">×</button>`
-      + `<span class="pat-sev s${e.sev}">${SEVN[e.sev]}${e.learning ? ' · a aprender' : ''}</span>`
+      + `<span class="pat-sev s${e.sev}">${SEVN[e.sev]}${e.learning ? $t(' · learning') : ''}</span>`
       + `<b class="ti">${esc(e.title)}</b><small>${esc(e.where || '')}</small>`
       + `<dl>${rows.map(([a, b]) => `<div><dt>${esc(a)}</dt><dd>${esc(b)}</dd></div>`).join('')}</dl>`
       + (why ? `<ul class="pat-why">${why}</ul>` : $t('<p class="pat-why none">No known explanation: nothing on the calendar, no rain, no reported closures.</p>'))
       + spark(e.series, k, e.dir)
-      + $t`<em>Patterns · normal learned per place, day type and quarter-hour · ${esc(SRC[k] || '')} · ${data ? `atualizado ${ago(Math.max(0, Date.now() / 1000 - data.t))}` : ''}</em>`;
+      + $t`<em>Patterns · normal learned per place, day type and quarter-hour · ${esc(SRC[k] || '')} · ${data ? $t`updated ${ago(Math.max(0, Date.now() / 1000 - data.t))}` : ''}</em>`;
     card.hidden = false;
     card.querySelector('.x').onclick = () => { card.hidden = true; sel = null; paint(); };
   }
@@ -145,7 +145,7 @@ export function initPattern({ scene, ground, camera, canvas, bounds, mobile, inv
       else { clearInterval(timer); ov.hide(api); card.hidden = true; sel = null; }
       labels.show(v); invalidate();
     },
-    status: () => (!on ? $t('what is out of the ordinary') : err && !data ? 'sem dados' : !data ? $t('loading…') : data.events.length ? $t`${data.events.length} out of the ordinary` : 'tudo normal'),
+    status: () => (!on ? $t('what is out of the ordinary') : err && !data ? 'sem dados' : !data ? $t('loading…') : data.events.length ? $t`${data.events.length} out of the ordinary` : $t('all normal')),
     legend,
     update() { if (on) labels.update(); },
     get data() { return data; },

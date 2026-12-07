@@ -10,12 +10,12 @@ import { createLabels } from '../../layers/labels.js';
 import { ramp } from '../../layers/palette.js';
 import { archiveDays, archiveDay, archiveToday, sigXY } from './archive.js';
 import { esc } from './bus.js';
-import { $t } from '../../i18n/index.js';
+import { $t, LOC, KILO } from '../../i18n/index.js';
 
 const SLOW = ['#fde39a', '#f98e52', '#e8553f', '#b8234f', '#7a1260'], FAST = ['#cfe8f3', '#7fb8da', '#3d85c6', '#1f4e9c'];
 const BOX = [-17000, -11000, 15000, 15000], CELL = 1000, W = (BOX[2] - BOX[0]) / CELL, H = (BOX[3] - BOX[1]) / CELL;
 const hhmm = (s) => `${String(Math.floor(s / 4)).padStart(2, '0')}:${String((s % 4) * 15).padStart(2, '0')}`;
-const dLabel = (d) => new Date(d + 'T12:00:00Z').toLocaleDateString('pt-PT', { weekday: 'short', day: 'numeric', month: 'short' });
+const dLabel = (d) => new Date(d + 'T12:00:00Z').toLocaleDateString(LOC, { weekday: 'short', day: 'numeric', month: 'short' });
 
 export function initReplay({ camera, canvas, invalidate = () => {} }) {
   let on = false, dates = [], date = '', day = null, slot = 0, playing = false, mode = 'cong', timer = 0, err = '';
@@ -58,7 +58,7 @@ export function initReplay({ camera, canvas, invalidate = () => {} }) {
       const arr = day.sig['ap:arr']?.[slot], dep = day.sig['ap:dep']?.[slot];
       if (arr != null || dep != null) { const [x, y] = geo.toLocal(38.7742, -9.1342); L.push({ x, y, z: 60, maxD: 60000, cls: 'int-pin', html: `<i></i><b>${Math.round(arr ?? 0)}↓ ${Math.round(dep ?? 0)}↑</b><span>LPPT /15 min</span>` }); }
       const tS = Date.parse(`${day.date}T00:00:00Z`) / 1000 + slot * 900;   // (Lisbon = UTC in winter; events list in epoch s)
-      for (const [id, e] of Object.entries(day.ev || {})) { const [kind, title, where, a, b, x, y, n] = e; if (!n || n < 1500 || b - a > 2 * 86400) continue; if (tS < a - 3600 || tS > b + 3600) continue; L.push({ x, y, z: 50, maxD: 50000, cls: 'int-pin s1', html: `<i></i><b>${n >= 1000 ? Math.round(n / 1000) + ' mil' : n}</b><span>${esc(title)}</span>` }); }
+      for (const [id, e] of Object.entries(day.ev || {})) { const [kind, title, where, a, b, x, y, n] = e; if (!n || n < 1500 || b - a > 2 * 86400) continue; if (tS < a - 3600 || tS > b + 3600) continue; L.push({ x, y, z: 50, maxD: 50000, cls: 'int-pin s1', html: `<i></i><b>${n >= 1000 ? Math.round(n / 1000) + KILO : n}</b><span>${esc(title)}</span>` }); }
     }
     ov.upload(); labels.set(L);
     if (on) { ov.show(me, { k: 0.8, mode: 1 }); labels.show(true); }

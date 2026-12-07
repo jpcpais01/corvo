@@ -1,3 +1,4 @@
+import { CITY } from '../i18n/index.js';
 // One shared travel-time worker (src/reach/worker.js) for every layer that needs routing: Alcance (src/reach),
 // Emergência (src/analysis) and anything else. Tiles and timetables load once.
 //   call(msg, onProgress) → Promise of the worker's reply (see the header of worker.js for the messages)
@@ -19,8 +20,8 @@ export function call(msg, progress) {
   const w = get();
   return new Promise((resolve, reject) => { const id = ++seq; pending.set(id, { resolve, reject, progress }); w.postMessage({ ...msg, id }); });
 }
-const lisbonDay = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Lisbon' }).format(new Date()).replaceAll('-', '');
-const lisbonSec = () => { const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Lisbon', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' }).formatToParts(new Date()).map((x) => [x.type, x.value])); return +p.hour * 3600 + +p.minute * 60 + +p.second; };
+const lisbonDay = () => new Intl.DateTimeFormat('en-CA', { timeZone: CITY.tz }).format(new Date()).replaceAll('-', '');
+const lisbonSec = () => { const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: CITY.tz, hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' }).formatToParts(new Date()).map((x) => [x.type, x.value])); return +p.hour * 3600 + +p.minute * 60 + +p.second; };
 export async function run({ sources, mode = 'car', reverse = false, siren = false, maxT = 1800, box, res, sec = lisbonSec(), day = lisbonDay(), closed, live = false, flow } = {}) {
   const g = await call({ type: 'reach', mode, sources, reverse, siren, maxT, box, res, sec, day, closed, live, flow });
   const label = new Int16Array(g.label.length); for (let i = 0; i < label.length; i++) label[i] = g.label[i] - 1;

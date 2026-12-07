@@ -5,13 +5,13 @@
 // The map paints the chosen measure; a tap gives the freguesia's card (trend since 2019, change in a year, what a T2
 // costs, gross yield, rank on the map, how many deals the median rests on) and "Comparar" sets two side by side.
 import { ramp, rampCss } from './palette.js';
-import { $t } from '../i18n/index.js';
+import { $t, LOC, KILO } from '../i18n/index.js';
 
 export const HAB_STOPS = ['#f6f1e1', '#ebe2b4', '#d3d58f', '#98c47e', '#4fa785', '#2a8090', '#2b5a8f', '#2d3577'];
 const RANGE = { sale: [1000, 9000], rent: [6, 26] };   // log scale ends until the data sets them (2nd percentile to the dearest parish on the map)
 const T2 = 80;   // m² of a typical T2, for the "what it costs" line
 
-const nf = (n, d = 0) => (n == null ? '—' : n.toLocaleString('pt-PT', { minimumFractionDigits: d, maximumFractionDigits: d, useGrouping: 'always' }));
+const nf = (n, d = 0) => (n == null ? '—' : n.toLocaleString(LOC, { minimumFractionDigits: d, maximumFractionDigits: d, useGrouping: 'always' }));
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 // "2.º Trimestre de 2025" / "1.º Semestre de 2024" / "2025" → { y, q } (q in quarters, 0 for a year)
 function parseP(label) {
@@ -107,7 +107,7 @@ export function createHousing() {
   }
   function vsRef(v, k) {
     const out = [];
-    for (const [key, lab] of [['PT', 'Portugal']]) { const r = data?.ref?.[key]; const l = last(r?.[k]); if (l) out.push(`${v >= l.v ? '+' : ''}${nf((v / l.v - 1) * 100)} % que ${lab}`); }
+    for (const [key, lab] of [['PT', 'Portugal']]) { const r = data?.ref?.[key]; const l = last(r?.[k]); if (l) out.push($t`${v >= l.v ? '+' : ''}${nf((v / l.v - 1) * 100)} % than ${lab}`); }
     return out.join(' · ');
   }
   // the card body for one freguesia (the shared map card adds title and source)
@@ -117,7 +117,7 @@ export function createHousing() {
     if (sa || re) rows.push($t`<div class="hab-t2"><span>A 2-bed flat of ${T2} m²</span><b>${sa ? `≈ ${nf(Math.round((sa.v * T2) / 1000) * 1000)} €` : ''}${sa && re ? ' · ' : ''}${re ? $t`≈ ${nf(Math.round((re.v * T2) / 10) * 10)} €/month` : ''}</b></div>`);
     // rents and sales can be published for different years: say which rent year the yield uses when they differ
     const ry = (s) => +(String(s?.period).match(/\d{4}/)?.[0] || 0);
-    if (sa && re) rows.push($t`<div><span>Gross yield${ry(re) !== ry(sa) ? ` (rendas ${re.period})` : ''}</span><b>${nf(((re.v * 12) / sa.v) * 100, 1)} % a year</b></div>`);
+    if (sa && re) rows.push($t`<div><span>Gross yield${ry(re) !== ry(sa) ? $t` (rents ${re.period})` : ''}</span><b>${nf(((re.v * 12) / sa.v) * 100, 1)} % a year</b></div>`);
     if (rk) rows.push($t`<div><span>${metric === 'sale' ? $t('Buy') : $t('Rent')}</span><b>${rk.r}th most expensive of ${rk.n} on the map</b></div>`);
     const s = stat(f); if (s) { const v = vsRef(s.v, metric); if (v) rows.push(`<div><span></span><b class="dim">${v}</b></div>`); }
     const own = (sa || re)?.own;
@@ -135,10 +135,10 @@ export function createHousing() {
     const ch = (k) => (f) => { const s = stat(f, k); return s?.yoy == null ? '—' : `${s.yoy >= 0 ? '+' : ''}${nf(s.yoy * 100, 1)} %`; };
     const cmpYoy = (lab, k) => `<tr><th>${lab}</th><td>${ch(k)(a)}</td><td>${ch(k)(b)}</td><td></td></tr>`;
     const yld = (f) => { const x = stat(f, 'sale'), y = stat(f, 'rent'); return x && y ? `${nf(((y.v * 12) / x.v) * 100, 1)} %` : '—'; };
-    const t2 = (f) => { const x = stat(f, 'sale'); return x ? `${nf(Math.round((x.v * T2) / 1000))} mil €` : '—'; };
+    const t2 = (f) => { const x = stat(f, 'sale'); return x ? `${nf(Math.round((x.v * T2) / 1000))}${KILO} €` : '—'; };
     return `<table class="hab-cmp"><thead><tr><th></th><th>${esc(a.name)}</th><th>${esc(b.name)}</th><th></th></tr></thead><tbody>`
-      + line($t('Buy €/m²'), 'sale', (v) => nf(v)) + cmpYoy('num ano', 'sale')
-      + (P.rent?.length ? line($t('Rent €/m²'), 'rent', (v) => nf(v, 1)) + cmpYoy('num ano', 'rent') : '')
+      + line($t('Buy €/m²'), 'sale', (v) => nf(v)) + cmpYoy($t('in a year'), 'sale')
+      + (P.rent?.length ? line($t('Rent €/m²'), 'rent', (v) => nf(v, 1)) + cmpYoy($t('in a year'), 'rent') : '')
       + `<tr><th>T2 ${T2} m²</th><td>${t2(a)}</td><td>${t2(b)}</td><td></td></tr>`
       + (P.rent?.length ? $t`<tr><th>Gross yield</th><td>${yld(a)}</td><td>${yld(b)}</td><td></td></tr>` : '')
       + `</tbody></table>`

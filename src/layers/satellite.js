@@ -10,12 +10,12 @@ import * as THREE from 'three';
 import { createIndexOverlay } from './overlay.js';
 import { ramp, rampCss } from './palette.js';
 import { geo } from './registry.js';
-import { $t } from '../i18n/index.js';
+import { $t, LOC } from '../i18n/index.js';
 
 const BASE = '/layers/analise/';
 // diverging: cool parks and water blue, the city's median a neutral cream (no tint), hot roofs and tarmac red
 export const HEAT_STOPS = ['#2b5fae', '#5fa3d6', '#b9dcea', '#f4ecd2', '#f6c27a', '#ec7a3c', '#c9352b', '#7e1028'];
-const nf = (v, d = 1) => v.toLocaleString('pt-PT', { minimumFractionDigits: d, maximumFractionDigits: d });
+const nf = (v, d = 1) => v.toLocaleString(LOC, { minimumFractionDigits: d, maximumFractionDigits: d });
 const sgn = (v, d = 1) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${nf(Math.abs(v), d)}`;
 const hex = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
 
@@ -108,7 +108,7 @@ export function createSatellite({ ground, camera, canvas, card }) {
       const ha = patchArea(L, c, (u) => u && Math.floor((u - 1) / NM) % NC === cl && within(L, u));
       card.show({
         title: CLS[cl].label, sub: $t`between the summer of ${yr - 1} and that of ${yr}`,
-        rows: [[$t('Intensity'), ['fraca', 'fraca', $t('medium'), $t('medium'), 'forte', 'muito forte'][Math.min(5, Math.round((m / (NM - 1)) * 5))]],
+        rows: [[$t('Intensity'), [$t('weak'), $t('weak'), $t('medium'), $t('medium'), $t('strong'), $t('very strong')][Math.min(5, Math.round((m / (NM - 1)) * 5))]],
           [$t('Patch'), ha < 1 ? `${nf(ha * 10000, 0)} m²` : `${nf(ha, ha < 10 ? 1 : 0)} ha`], ['', CLS[cl].long]],
         src: $t`Sentinel-2 (Copernicus/ESA) · yearly composites from ${years[0]} to ${years.at(-1)} · 20 m`, onClose: () => { selected = null; },
       });

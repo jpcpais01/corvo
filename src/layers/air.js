@@ -14,7 +14,7 @@ import { createOverlay } from './overlay.js';
 import { ramp } from './palette.js';
 import { loadNetwork } from '../live/network.js';
 import { geo } from './registry.js';
-import { $t } from '../i18n/index.js';
+import { $t, CITY, LOC } from '../i18n/index.js';
 
 const POLS = {
   no2: { label: 'NO₂', name: $t('Nitrogen dioxide'), edges: [40, 90, 120, 230, 340], k0: 45, sign: 1, dec: 0 },
@@ -42,7 +42,7 @@ export function bandOf(p, v) {
   return Math.min(5.999, 5 + (v - e[4]) / (e[4] * 0.5));
 }
 
-const lisbon = (ms, o) => Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Lisbon', hourCycle: 'h23', ...o }).formatToParts(new Date(ms)).map((q) => [q.type, q.value]));
+const lisbon = (ms, o) => Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: CITY.tz, hourCycle: 'h23', ...o }).formatToParts(new Date(ms)).map((q) => [q.type, q.value]));
 const hhmm = (s) => { const p = lisbon(s * 1000, { hour: '2-digit', minute: '2-digit' }); return `${p.hour}:${p.minute}`; };
 function demand(s) {   // traffic demand at epoch seconds s, interpolated between Lisbon hours
   const p = lisbon(s * 1000, { weekday: 'short', hour: '2-digit', minute: '2-digit' }), T = /Sat|Sun/.test(p.weekday) ? END : DAY;
@@ -64,7 +64,7 @@ export function createAir({ ground, bounds, labels, card, hud, mobile, box, onCh
     loading = (async () => {
       try {
         const r = await fetch('/api/weather?kind=air'); if (!r.ok) throw new Error(r.status);
-        data = await r.json(); err = data.model ? '' : 'sem modelo';
+        data = await r.json(); err = data.model ? '' : $t('no model');
       } catch {
         // without the API route (vite dev): the CAMS model straight from Open-Meteo, no stations
         try { data = await modelDirect(); err = ''; } catch (e) { err = 'sem dados'; }
@@ -200,8 +200,8 @@ export function createAir({ ground, bounds, labels, card, hud, mobile, box, onCh
   function show() { ov.show(api, { k: 0.8, lev: 6, mode: 0 }); }
 
   // ─── stations ───
-  const fmt = (p, v) => (v == null ? '—' : v.toLocaleString('pt-PT', { maximumFractionDigits: p === 'pm25' ? 1 : 0 }));
-  const ago = (dt) => (dt < 5400 ? 'agora' : dt < 86400 ? $t`${Math.round(dt / 3600)} h ago` : $t`${Math.round(dt / 86400)} d ago`);
+  const fmt = (p, v) => (v == null ? '—' : v.toLocaleString(LOC, { maximumFractionDigits: p === 'pm25' ? 1 : 0 }));
+  const ago = (dt) => (dt < 5400 ? $t('now') : dt < 86400 ? $t`${Math.round(dt / 3600)} h ago` : $t`${Math.round(dt / 86400)} d ago`);
   // worst sub-index among the pollutants a station measured nearest to s; fresh = within 3 h
   function stationBand(st, s) {
     let b = -1, t = 0;

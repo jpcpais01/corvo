@@ -11,7 +11,7 @@ import { createLabels } from '../../layers/labels.js';
 import { theatre } from './panel.js';
 import { report, esc, hm, kmBetween, LIS } from './bus.js';
 import { planes } from './tracks.js';
-import { $t } from '../../i18n/index.js';
+import { $t, CITY, KILO } from '../../i18n/index.js';
 
 const KC = { air: '#7FE7FF', sea: '#6fa8b8', orb: '#c9a2ff', event: '#ffb020', rain: '#7fb8da', power: '#ff7a59', traffic: '#e8553f' };
 const KN = { air: $t('Landing'), sea: $t('Ship'), orb: $t('Satellite'), event: $t('Event'), rain: $t('Rain'), power: $t('Power cut'), traffic: $t('Traffic') };
@@ -53,8 +53,8 @@ export function initHorizon({ camera, canvas, invalidate = () => {}, engines }) 
     for (const e of ev?.ev || []) {
       if (!e.n || e.n < 1000 || e.b - e.a > 18 * 3600) continue;
       const [lat, lon] = geo.toLatLon(e.x, e.y), r = e.imp?.r || 600;
-      if (e.a > now && e.a - 3600 < end) L.push({ k: 'event', t: e.a - 3600, t2: e.a, title: $t`Arrival of ~${e.n >= 10000 ? Math.round(e.n / 1000) + ' mil' : e.n} people · ${e.t}`, where: $t`${e.s || ''} · heavy traffic within ${r} m in the hour before`, lat, lon, src: e.src || $t('calendar'), conf: 0.7, n: e.n });
-      if (e.b > now && e.b < end) L.push({ k: 'event', t: e.b, t2: e.b + 2700, title: $t`Departure of ~${e.n >= 10000 ? Math.round(e.n / 1000) + ' mil' : e.n} people · ${e.t}`, where: $t`${e.s || ''} · egress peak 45 min, transport and roads within ${r} m`, lat, lon, src: e.src || $t('calendar'), conf: 0.65, n: e.n, sev: e.n >= 20000 ? 1 : 0 });
+      if (e.a > now && e.a - 3600 < end) L.push({ k: 'event', t: e.a - 3600, t2: e.a, title: $t`Arrival of ~${e.n >= 10000 ? Math.round(e.n / 1000) + KILO : e.n} people · ${e.t}`, where: $t`${e.s || ''} · heavy traffic within ${r} m in the hour before`, lat, lon, src: e.src || $t('calendar'), conf: 0.7, n: e.n });
+      if (e.b > now && e.b < end) L.push({ k: 'event', t: e.b, t2: e.b + 2700, title: $t`Departure of ~${e.n >= 10000 ? Math.round(e.n / 1000) + KILO : e.n} people · ${e.t}`, where: $t`${e.s || ''} · egress peak 45 min, transport and roads within ${r} m`, lat, lon, src: e.src || $t('calendar'), conf: 0.65, n: e.n, sev: e.n >= 20000 ? 1 : 0 });
     }
     // rain (15-minute forecast)
     const T = wx?.minutely_15?.time || [], P = wx?.minutely_15?.precipitation || [];
@@ -81,7 +81,7 @@ export function initHorizon({ camera, canvas, invalidate = () => {}, engines }) 
     // the ops bar: what is coming within the hour that matters
     report('horizon', items.filter((i) => i.t < now + 3600 && !i.far && (i.sev || i.k === 'power')).map((i) => ({ id: `h:${i.k}:${Math.round(i.t)}:${i.title}`, sev: i.sev || 0, kind: $t('FORECAST'), title: `${hm(i.t)} · ${i.title}`, where: i.where, lat: i.lat, lon: i.lon, t: now, layer: 'horizonte' })));
   }
-  const lisOffset = () => { const d = new Date(); const l = new Date(d.toLocaleString('en-US', { timeZone: 'Europe/Lisbon' })); const u = new Date(d.toLocaleString('en-US', { timeZone: 'UTC' })); return (l - u) / 1000; };
+  const lisOffset = () => { const d = new Date(); const l = new Date(d.toLocaleString('en-US', { timeZone: CITY.tz })); const u = new Date(d.toLocaleString('en-US', { timeZone: 'UTC' })); return (l - u) / 1000; };
   const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z]/g, '');
 
   // ── ETA scoring against touchdown ──

@@ -17,7 +17,7 @@ import { riverAt } from '../../water.js';
 import { theatre } from './panel.js';
 import { report, esc, hm, LIS, kmBetween } from './bus.js';
 import { planes, ships, startTracks, onTracks, want, dist, bearing, angDiff, turned, feedStats } from './tracks.js';
-import { $t } from '../../i18n/index.js';
+import { $t, DP } from '../../i18n/index.js';
 
 const SEVC = ['#7FE7FF', '#ffb020', '#ff3b3b'];
 const CONF = (c) => (c >= 0.75 ? 'alta' : c >= 0.45 ? $t('medium') : 'baixa');
@@ -57,7 +57,7 @@ export function initDeception({ scene, camera, canvas, invalidate = () => {}, ma
       // one stray frame of 7700 is a known decoder/entry glitch: it must hold over two reports (or be confirmed by status)
       p._em = em ? (p._em || 0) + 1 : 0;
       if (em && (p._em >= 2 || (p.emer && p.emer !== 'none'))) {
-        put({ ...base, id: `em:${p.hex}`, kind: em[1] ? 'EMERGÊNCIA' : $t('INTENT'), rule: 'squawk', sev: em[1], conf: 0.9, title: `${who}: ${em[0]}`, ev: [$t`transponder code ${sq || '—'} · ADS-B status ${p.emer || '—'}`, `${f.alt < 0 ? 'em terra' : Math.round(f.alt) + ' ft'} · ${Math.round(f.gs ?? 0)} kt · rumo ${Math.round(f.trk ?? 0)}°`], keep: 300 }, now);
+        put({ ...base, id: `em:${p.hex}`, kind: em[1] ? 'EMERGÊNCIA' : $t('INTENT'), rule: 'squawk', sev: em[1], conf: 0.9, title: `${who}: ${em[0]}`, ev: [$t`transponder code ${sq || '—'} · ADS-B status ${p.emer || '—'}`, $t`${f.alt < 0 ? $t('on the ground') : Math.round(f.alt) + ' ft'} · ${Math.round(f.gs ?? 0)} kt · heading ${Math.round(f.trk ?? 0)}°`], keep: 300 }, now);
       }
       if (p.cs) { if (!byCs.has(p.cs)) byCs.set(p.cs, []); byCs.get(p.cs).push(p); }
       if (h.length < 2 || f.alt < 0) continue;
@@ -137,8 +137,8 @@ export function initDeception({ scene, camera, canvas, invalidate = () => {}, ma
       if (gap) {
         const quiet = +gap[1], cov = feedStats().cover;
         put({ ...base, id: `dk:${m}`, kind: $t('DECEPTION'), rule: 'apagado', sev: pv && pv < 0.001 ? 1 : 0, conf: pv && pv < 0.001 ? 0.55 : 0.35, title: $t`${who}: AIS silent for ${Math.round(quiet / 60)} min`,
-          ev: [$t`was doing ${Math.round((f.sog ?? 0) * 1.944)} knots; silence longer than ${pv ? (100 - pv * 100).toFixed(1).replace('.', ',') : '99,5'}% of this feed's normal gaps${cov?.p99 ? $t` (99% last up to ${Math.round(cov.p99 / 60)} min)` : ''}`,
-            'no rumo que levava ainda estaria dentro da cobertura dos recetores', $t('transponder off, a fault, or the receiver down — the public feed can\'t tell')], keep: 300 }, now);
+          ev: [$t`was doing ${Math.round((f.sog ?? 0) * 1.944)} knots; silence longer than ${pv ? (100 - pv * 100).toFixed(1).replace('.', DP) : '99,5'}% of this feed's normal gaps${cov?.p99 ? $t` (99% last up to ${Math.round(cov.p99 / 60)} min)` : ''}`,
+            $t('on its heading it would still be inside the receivers\' coverage'), $t('transponder off, a fault, or the receiver down — the public feed can\'t tell')], keep: 300 }, now);
       }
     }
   }
@@ -148,7 +148,7 @@ export function initDeception({ scene, camera, canvas, invalidate = () => {}, ma
     if (Date.now() - camAt < (on ? 55000 : 170000)) return;
     camAt = Date.now();
     try {
-      const j = await (await fetch('/api/corvo?k=camhash')).json(); if (!j.cams) throw new Error(j.error || 'sem resposta');
+      const j = await (await fetch('/api/corvo?k=camhash')).json(); if (!j.cams) throw new Error(j.error || $t('no answer'));
       camErr = '';
       const byH = new Map();
       for (const [id, c] of Object.entries(j.cams)) if (c.h) byH.set(c.h, (byH.get(c.h) || 0) + 1);
@@ -253,7 +253,7 @@ export function initDeception({ scene, camera, canvas, invalidate = () => {}, ma
   const handle = registerLayer({
     id: 'engano', label: $t('Deception'), group: 'intel',
     icon: '<path d="M12 3 3 20h18z"/><path d="M12 10v4M12 17h.01"/>',
-    status: () => { const F = [...found.values()]; return F.length ? $t`${F.filter((f) => f.sev >= 1).length} suspicions · ${F.length - F.filter((f) => f.sev >= 1).length} weak signs` : 'nada incoerente agora'; },
+    status: () => { const F = [...found.values()]; return F.length ? $t`${F.filter((f) => f.sev >= 1).length} suspicions · ${F.length - F.filter((f) => f.sev >= 1).length} weak signs` : $t('nothing inconsistent now'); },
     about: 'Deception detector: flags tracks and pictures that contradict physics or protocol — ADS-B position jumps, reported speed/course/GNSS-altitude the fixes contradict, a fixed-wing aircraft hovering, duplicate callsigns, mid-air ghost tracks, emergency squawks; AIS invalid MMSI, distress beacons, ships on land, ships going dark mid-river; frozen or looped public road cameras; TomTom vs bus-GPS contradictions. Each finding has evidence and a confidence.',
     ask: [{
       name: 'deception_findings', label: ['Engano: suspeitas', 'Deception findings'],

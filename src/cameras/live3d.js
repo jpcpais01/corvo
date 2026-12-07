@@ -82,7 +82,7 @@ export function createLive3D({ renderer, scene, camera, controls, ground, mobile
       if (relay) { try { r = await fetch(`${RELAY}/frame/${encodeURIComponent(c.id)}`, { cache: 'no-store', signal: AbortSignal.timeout(6000) }); } catch { r = null; } if (!r?.ok) { relay = false; relayCheck = Date.now(); } }
       if (!relay) r = await fetch(`/api/cameras?frame=${encodeURIComponent(c.id)}`);
       if (g !== gen) return;
-      if (!r.ok) throw new Error(r.status === 404 ? 'sem fonte' : `proxy ${r.status}`);
+      if (!r.ok) throw new Error(r.status === 404 ? $t('no source') : `proxy ${r.status}`);
       st.source = relay ? 'relay' : 'proxy';
       const key = `${r.headers.get('last-modified')}|${r.headers.get('content-length')}`;
       if (key === lastKey && st.state === 'live') return;

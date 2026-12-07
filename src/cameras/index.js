@@ -10,7 +10,7 @@ import { createBeacons } from '../live/beacons.js';
 import { registerLayer, setLayer } from '../layers/registry.js';
 import { claimTap, tapClaimed, setProbe } from '../pick.js';
 import { createLive3D } from './live3d.js';
-import { $t } from '../i18n/index.js';
+import { $t, CITY, LOC } from '../i18n/index.js';
 
 const R_PIN = 60000, R_CONE = 9000;   // m from the camera
 const COL = { road: new THREE.Color(0xf0a020), city: new THREE.Color(0x7c4dd8), stale: new THREE.Color(0x9a948c), hover: new THREE.Color(0xffffff) };
@@ -151,17 +151,17 @@ export function initCameras({ renderer, scene, camera, controls, canvas, live, m
 
   let tick = 0, shownAt = 0, playing = false;
   const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
-  const clock = (ms) => new Date(ms).toLocaleTimeString('pt-PT', { timeZone: 'Europe/Lisbon', hour: '2-digit', minute: '2-digit', second: '2-digit' });
-  const ago = (s) => (s < 90 ? `${Math.round(s)} s` : s < 5400 ? `${Math.round(s / 60)} min` : s < 2 * 86400 ? `${Math.round(s / 3600)} h` : `${Math.round(s / 86400)} dias`);
-  const DIRS = ['norte', 'nordeste', 'este', 'sudeste', 'sul', 'sudoeste', 'oeste', 'noroeste'];
+  const clock = (ms) => new Date(ms).toLocaleTimeString(LOC, { timeZone: CITY.tz, hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  const ago = (s) => (s < 90 ? `${Math.round(s)} s` : s < 5400 ? `${Math.round(s / 60)} min` : s < 2 * 86400 ? `${Math.round(s / 3600)} h` : $t`${Math.round(s / 86400)} days`);
+  const DIRS = [$t('north'), $t('northeast'), $t('east'), $t('southeast'), $t('south'), $t('southwest'), $t('west'), $t('northwest')];
   const camIcon = '<svg viewBox="0 0 24 24"><rect x="3" y="7" width="13" height="10" rx="2"/><path d="M16 11l5-3v8l-5-3"/></svg>';
 
-  const cadence = (c) => (!c.every || c.every <= 75 ? 'nova imagem a cada minuto' : $t`new picture every ~${Math.round(c.every / 60)} min`);
+  const cadence = (c) => (!c.every || c.every <= 75 ? $t('new picture every minute') : $t`new picture every ~${Math.round(c.every / 60)} min`);
   function statusLine(c) {
     const now = Date.now() / 1000, age0 = c.age == null ? null : c.age + (now - c.at);
     if (c.status === 'down') return $t('<span class="cam-st down">no picture</span> the operator isn\'t serving this camera right now');
     if (c.status === 'stale') return $t`<span class="cam-st stale">stalled</span> the last picture is ${ago(age0)} old`;
-    if (c.src === 'windy') return `<span class="cam-st live"><i></i>${c.player ? 'em direto' : 'recente'}</span>${age0 != null ? $t` picture from ${ago(age0)} ago` : ''}`;
+    if (c.src === 'windy') return `<span class="cam-st live"><i></i>${c.player ? $t('live') : 'recente'}</span>${age0 != null ? $t` picture from ${ago(age0)} ago` : ''}`;
     if (c.status === 'unchecked' && !shownAt) return $t`<span class="cam-st">connecting…</span> ${cadence(c)}`;
     return $t`<span class="cam-st live"><i></i>live</span> ${cadence(c)}${shownAt ? $t` · loaded at ${clock(shownAt)}` : ''}`;
   }
@@ -206,10 +206,10 @@ export function initCameras({ renderer, scene, camera, controls, canvas, live, m
     if (s.state === 'error') return $t`<span class="cam-st down">failed</span> ${esc(s.error)}`;
     if (s.state !== 'live') return '';
     const n = s.dets ? Object.entries(s.dets) : null;
-    const PT = { car: 'carros', van: 'carrinhas', truck: $t('lorries'), bus: 'autocarros', motorcycle: 'motas', bicycle: 'bicicletas', person: 'pessoas' };
-    const det = s.error ? `<span class="cam-st down">detetor</span> ${esc(s.error)}` : n == null ? $t('detecting vehicles and people…') : n.length ? n.map(([k, v]) => `<b class="num">${v}</b> ${PT[k] || k}`).join(' · ') : $t('no vehicles or people visible');
+    const PT = { car: $t('cars'), van: 'carrinhas', truck: $t('lorries'), bus: $t('buses'), motorcycle: 'motas', bicycle: 'bicicletas', person: $t('people') };
+    const det = s.error ? $t`<span class="cam-st down">detector</span> ${esc(s.error)}` : n == null ? $t('detecting vehicles and people…') : n.length ? n.map(([k, v]) => `<b class="num">${v}</b> ${PT[k] || k}`).join(' · ') : $t('no vehicles or people visible');
     const src = s.source === 'relay' ? $t('<span class="cam-st live"><i></i>video</span> local relay · ') : '';
-    return `${src}${s.preset ? `vista <b>${esc(s.preset)}</b> · ` : ''}pose ${esc(s.fit)}<br>${det}${s.dets ? $t(' <small>(estimated 3D models: type, colour and heading; position from the LiDAR ground)</small>') : ''}`;
+    return `${src}${s.preset ? $t`view <b>${esc(s.preset)}</b> · ` : ''}pose ${esc(s.fit)}<br>${det}${s.dets ? $t(' <small>(estimated 3D models: type, colour and heading; position from the LiDAR ground)</small>') : ''}`;
   }
   // reload the picture in place (no flash): fetch into a fresh Image, swap when it has arrived
   function reload() {

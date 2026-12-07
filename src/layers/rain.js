@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { createOverlay } from './overlay.js';
 import { ramp, rampCss } from './palette.js';
 import { createStreaks } from './streaks.js';
-import { $t } from '../i18n/index.js';
+import { $t, CITY, LOC } from '../i18n/index.js';
 
 // RainViewer "Universal Blue" (scheme 2) colours → dBZ, from their published colour table (rain block)
 const UB = [[-10, 0x63, 0x61, 0x59], [-5, 0x72, 0x6e, 0x61], [0, 0x82, 0x7b, 0x69], [5, 0x92, 0x88, 0x71], [10, 0xce, 0xc0, 0x87],
@@ -72,7 +72,7 @@ export function createRain({ ground, camera, controls, canvas, box, mobile }) {
     })();
     return loading;
   }
-  const hhmm = (t) => new Date(t * 1000).toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Lisbon' });
+  const hhmm = (t) => new Date(t * 1000).toLocaleTimeString(LOC, { hour: '2-digit', minute: '2-digit', timeZone: CITY.tz });
   function writeLegend() {
     const ok = fields.length > 0;
     legend.innerHTML = `<div class="bar" style="background:${rampCss(RAIN_STOPS)}"></div><div class="ends"><span>0,2</span><span>40 mm/h</span></div>`
@@ -100,7 +100,7 @@ export function createRain({ ground, camera, controls, canvas, box, mobile }) {
   const api = {
     get on() { return on; },
     legend,
-    status: () => (!on ? '' : !fields.length ? (loading ? $t('loading…') : 'sem radar') : maxNow > 0.1 ? `radar ${frameLabel}` : 'sem chuva'),
+    status: () => (!on ? '' : !fields.length ? (loading ? $t('loading…') : $t('no radar')) : maxNow > 0.1 ? `radar ${frameLabel}` : $t('no rain')),
     attach(scene) { scene.add(fall.mesh); },
     set(v) {
       on = v; fall.mesh.visible = v;

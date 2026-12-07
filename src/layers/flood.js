@@ -16,7 +16,7 @@ import * as THREE from 'three';
 import { overlayUniforms } from '../materials.js';
 import { geo } from './registry.js';
 import { decodeFl, createGather, dtMax, sewerNet } from './flood-data.js';
-import { $t } from '../i18n/index.js';
+import { $t, DP } from '../i18n/index.js';
 
 // ─── the water, drawn inside the city's own materials ───────────────────────────────────────────────────────────────
 const FU = {
@@ -411,7 +411,7 @@ export function createFlood({ renderer, camera, controls, canvas, ground, mobile
     renderer.setRenderTarget(null);
     if (st.tide === 'live') loadTide();
     if (st.storm === 'live') {
-      st.msg = 'a ler o radar…'; refresh();
+      st.msg = $t('reading the radar…'); refresh();
       await rain.ensure?.();
       radar = rain.radar?.() || null;
       if (!radar || !radar.fields.length) { st.msg = $t('radar unavailable: pick a storm'); st.live = false; refresh(); return; }
@@ -632,13 +632,13 @@ export function createFlood({ renderer, camera, controls, canvas, ground, mobile
       for (let it = 0; it < 4; it++) { t = (h - o.y) / d.y; h = Math.max(0, ground.at(o.x + d.x * t, -(o.z + d.z * t))); }
       const x = o.x + d.x * t, y = -(o.z + d.z * t), p = api.probe(x, y); if (!p) return;
       window.__claimTap?.('flood');
-      card.show({ title: p.depth > 0.01 ? $t`${fmtD(p.depth)} of water` : $t('Dry'), sub: p.phi < 0 ? $t('River') : p.phi === 0 ? $t('block (the water flows around it)') : `terreno a ${p.z.toFixed(1)} m`, rows: rowsOf(p), src: $t('CORVO simulation · DGT LiDAR 2024 · ') + (st.storm === 'live' ? $t('RainViewer radar') : $t('design storm (local IDF)')) });
+      card.show({ title: p.depth > 0.01 ? $t`${fmtD(p.depth)} of water` : $t('Dry'), sub: p.phi < 0 ? $t('River') : p.phi === 0 ? $t('block (the water flows around it)') : $t`ground at ${p.z.toFixed(1)} m`, rows: rowsOf(p), src: $t('CORVO simulation · DGT LiDAR 2024 · ') + (st.storm === 'live' ? $t('RainViewer radar') : $t('design storm (local IDF)')) });
     }, 0);
   });
-  const fmtD = (m) => (m < 1 ? `${Math.round(m * 100)} cm` : `${m.toFixed(2).replace('.', ',')} m`);
+  const fmtD = (m) => (m < 1 ? `${Math.round(m * 100)} cm` : `${m.toFixed(2).replace('.', DP)} m`);
   function rowsOf(p) {
-    const hz = p.hazard, cls = hz < 0.75 ? 'baixo' : hz < 1.25 ? $t('moderate: danger for children and the elderly') : hz < 2 ? $t('significant: danger for most people') : $t('extreme: danger for everyone');
-    return [[$t('Now'), fmtD(p.depth)], [$t('Peak so far'), fmtD(p.peak)], [$t('Current'), `${p.speed.toFixed(1).replace('.', ',')} m/s`], [$t('Danger to people'), cls],
+    const hz = p.hazard, cls = hz < 0.75 ? $t('low') : hz < 1.25 ? $t('moderate: danger for children and the elderly') : hz < 2 ? $t('significant: danger for most people') : $t('extreme: danger for everyone');
+    return [[$t('Now'), fmtD(p.depth)], [$t('Peak so far'), fmtD(p.peak)], [$t('Current'), `${p.speed.toFixed(1).replace('.', DP)} m/s`], [$t('Danger to people'), cls],
       ['', p.peak > 0.3 ? $t('From ~30 cm the water carries off a small car.') : $t('Simulation depth and velocity, cell of ') + win.c + ' m.']];
   }
   return api;

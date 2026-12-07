@@ -13,6 +13,10 @@ const asked = () => { try { return new URLSearchParams(globalThis.location?.sear
 export const lang = [asked(), stored()].find((v) => v && v in LANGS) || 'en';
 // number/date locale that matches the language (en-GB: 24 h clock, day-month order, the closest English to pt-PT)
 export const LOC = lang === 'pt' ? 'pt-PT' : 'en-GB';
+// decimal separator for hand-formatted numbers (x.toFixed(1).replace('.', DP))
+export const DP = lang === 'pt' ? ',' : '.';
+// thousands suffix ('12 mil' / '12k')
+export const KILO = lang === 'pt' ? ' mil' : 'k';
 // the city in view. CORVO starts with Lisbon; more cities will plug in here (name per language).
 export const CITY = { id: 'lisboa', name: lang === 'pt' ? 'Lisboa' : 'Lisbon', code: 'LIS', tz: 'Europe/Lisbon' };
 const DICT = lang === 'pt' ? (await import('./pt.js')).default : null;
@@ -43,5 +47,9 @@ export function setLang(l) {
 // add &lang= to a same-origin /api URL whose answer carries text
 export const withLang = (u) => u + (u.includes('?') ? '&' : '?') + 'lang=' + lang;
 
+
+// short month names (dates in cards and labels)
+export const MONTHS = lang === 'pt' ? ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez']
+  : ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 if (typeof document !== 'undefined') document.documentElement.lang = lang;

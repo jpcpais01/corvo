@@ -15,12 +15,12 @@ import { powerCascade, feeds, cellOf, BACKUP, LABEL, SUBKIND } from '../../infra
 import { BO_GRID } from './blackout.js';
 import { theatre } from './panel.js';
 import { report, esc, hm } from './bus.js';
-import { $t } from '../../i18n/index.js';
+import { $t, DP, LOC, KILO } from '../../i18n/index.js';
 
 const CRIT = { urg: $t('A&E'), hosp: 'Hospital', eta: $t('Water (treatment)'), pump: $t('Water (pumping)'), epump: $t('Sewage (pumping)'), etar: $t('Wastewater plant'), res: $t('Reservoir'), tower: $t('Water tower'), mast: $t('Mobile mast'), exch: $t('Telephone exchange'), dc: $t('Data centre'), ix: 'IXP', cls: $t('Submarine cable'), fire: $t('Fire station'), amb: $t('Ambulances'), station: $t('Fuel station'), airport: $t('Airport') };
 const GROUP = { saude: ['urg', 'hosp'], agua: ['eta', 'pump', 'epump', 'etar', 'res', 'tower'], tele: ['mast', 'exch', 'dc', 'ix', 'cls'], socorro: ['fire', 'amb'], comb: ['station'] };
 const groupOf = (s) => Object.keys(GROUP).find((g) => GROUP[g].includes(s));
-const fmt = (n) => (n >= 1e4 ? `${Math.round(n / 1000)} mil` : n >= 1000 ? `${(n / 1000).toFixed(1).replace('.', ',')} mil` : String(Math.round(n)));
+const fmt = (n) => (n >= 1e4 ? `${Math.round(n / 1000)}${KILO}` : n >= 1000 ? `${(n / 1000).toFixed(1).replace('.', DP)}${KILO}` : String(Math.round(n)));
 const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z]/g, '');
 const pip = (p, x, y) => { let c = false; for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) { const xi = p[i], yi = p[i + 1], xj = p[j], yj = p[j + 1]; if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) c = !c; } return c; };
 
@@ -39,7 +39,7 @@ function chain(assets, d, t0, t1, signals) {
   for (const [s, L] of by) {
     const b = BACKUP[s] ?? 0, t = t0 + b * 3600;
     const hits = t1 == null || t < t1;
-    rows.push({ t, s, n: L.length, hits, names: L.map((i) => d.assets[i].name).filter(Boolean).slice(0, 4), what: `${L.length} × ${CRIT[s]} ${b ? `esgota${L.length > 1 ? 'm' : ''} o apoio (${b} h)` : $t('stops at once (no backup)')}` });
+    rows.push({ t, s, n: L.length, hits, names: L.map((i) => d.assets[i].name).filter(Boolean).slice(0, 4), what: `${L.length} × ${CRIT[s]} ${b ? $t`out of backup after ${b} h` : $t('stops at once (no backup)')}` });
   }
   return rows.sort((a, b) => a.t - b.t);
 }
@@ -123,7 +123,7 @@ export function initCascade({ infra, engines, invalidate = () => {}, marks }) {
   const handle = registerLayer({
     id: 'cascata', label: $t('Cascade (2nd order)'), group: 'intel',
     icon: '<path d="M4 4h6v4H4zM14 10h6v4h-6zM4 16h6v4H4z"/><path d="M10 6h2v6h2M10 18h2v-6"/>',
-    status: () => (items.length ? $t`${items.length} active chain${items.length > 1 ? 's' : ''}${items.length > 1 ? 's' : ''}` : at ? 'sem cadeias ativas' : ''),
+    status: () => (items.length ? $t`${items.length} active chain${items.length > 1 ? 's' : ''}${items.length > 1 ? 's' : ''}` : at ? $t('no active chains') : ''),
     about: 'Second-order cascade engine: takes live triggers (dark patches seen by VIIRS last night, E-Redes planned cuts now or within 6 h) and runs them through the infrastructure model (OSM grid and critical assets, Censos 2021 residents, typical backup hours) to give the timeline of what stops next: traffic lights, water pumps, mobile masts, reservoirs, hospital generators.',
     ask: [{ name: 'cascade_now', label: ['Cascatas em curso', 'Live cascades'], description: 'Live second-order chains: for each current power trigger (VIIRS dark patch, E-Redes cut now/soon) the residents affected, and the timeline of critical assets (hospitals, water, telecom, fuel) running out of backup, with clock times (Lisbon).', input_schema: { type: 'object', properties: {} },
       run: async () => { if (!at) await tick(); const d = infra.data; return { triggers: items.map((i) => ({ what: i.title, detail: i.where, residents: i.people != null ? Math.round(i.people) : null, planned: i.planned, timeline: i.rows.map((r) => ({ at: new Date(r.t * 1000).toISOString(), what: r.what, examples: r.names })), caveat: i.note, critical_assets: i.assets.filter((k) => CRIT[d.assets[k].s]).length })), source: 'CORVO cascade engine on the iLisboa infrastructure model (OSM, Censos 2021), VIIRS DNB, E-Redes open data; typical backup durations' }; } }],
@@ -174,7 +174,7 @@ export function initResilience({ infra, invalidate = () => {}, marks }) {
       for (let a = 0; a < top.length; a++) for (let b = a + 1; b < top.length; b++) {
         const m = measure(new Set([top[a].i, top[b].i])), extra = m.p0 - top[a].p0 - top[b].p0;
         if (extra > 2000) pairs.push({ a: top[a], b: top[b], p0: m.p0, p4: m.p4, extra, dark: m.dark, g: m.g });
-        prog = `pares: ${a + 1}/${top.length}`; if (b === top.length - 1) { paintSide(); await yieldUI(); }
+        prog = $t`pairs: ${a + 1}/${top.length}`; if (b === top.length - 1) { paintSide(); await yieldUI(); }
       }
       pairs.sort((x, y) => y.extra - x.extra);
       prog = '';
@@ -204,7 +204,7 @@ export function initResilience({ infra, invalidate = () => {}, marks }) {
     for (const p of R.pairs.slice(0, 3)) out.push({ pair: p, m: [$t`${p.a.name} + ${p.b.name}: together they black out ${fmt(p.extra)} more residents than separately — a hidden dependency (they feed each other or share a corridor). Separate the circuits physically or add a third feed.`] });
     return out;
   }
-  const planText = () => $t`CORVO · Power grid protection plan (model, ${new Date(R.at).toLocaleDateString('pt-PT')})
+  const planText = () => $t`CORVO · Power grid protection plan (model, ${new Date(R.at).toLocaleDateString(LOC)})
 N-1 sweep of ${R.n} substations on OSM (${R.built}) + Census 2021; estimates, not an operator study.
 
 ` + plan().map((x, n) => `${n + 1}. ${x.r ? $t`${x.r.name} (${SUBKIND[x.r.k] || ''}) — ${fmt(x.r.p0)} residents at once, ${fmt(x.r.p4)} after 4 h` : $t`Pair ${x.pair.a.name} + ${x.pair.b.name}`}\n${x.m.map((s) => `   - ${s}`).join('\n')}`).join('\n\n')
@@ -215,7 +215,7 @@ ${Object.entries(roads).map(([k, v]) => $t`- ${k}: ${v.veh} veh/h diverted, medi
 
   async function runRoad(name) {
     const tool = infra.sim.askTools().find((t) => t.name === 'infra_cascade');
-    prog = `a simular ${name}…`; paintSide();
+    prog = $t`simulating ${name}…`; paintSide();
     try { const r = await tool.run({ targets: [name], hours: 0 }); if (r.traffic) { roads[name] = { veh: r.traffic.vehicles_per_hour_diverted, med: r.traffic.median_detour_min, max: r.traffic.max_detour_min, fire1: r.emergency?.residents_fire_response_1min_slower || 0, fire5: r.emergency?.residents_5min_slower || 0, ae: r.emergency?.residents_AE_drive_1min_longer || 0, rail: r.rail_stopped }; try { localStorage.setItem(ROADS_KEY, JSON.stringify(roads)); } catch { /* */ } } prog = ''; }
     catch (e) { prog = String(e.message || e); }
     paintSide();
@@ -235,12 +235,12 @@ ${Object.entries(roads).map(([k, v]) => $t`- ${k}: ${v.veh} veh/h diverted, medi
 
   function paintSide() {
     if (!panel) return;
-    if (!R) { panel.aside.innerHTML = `<p class="muted">${esc(prog || 'a preparar o varrimento…')}</p>`; return; }
+    if (!R) { panel.aside.innerHTML = `<p class="muted">${esc(prog || $t('preparing the sweep…'))}</p>`; return; }
     const d = infra.data;
     const head = $t`<div class="gn-stats"><div><b>${R.n}</b><span>substations tested</span></div><div><b class="${R.rows.filter((r) => r.feeds <= 1).length ? 'amb' : ''}">${R.rows.filter((r) => r.feeds <= 1).length}</b><span>with a single feed</span></div><div><b>${R.pairs.length}</b><span>pairs with hidden dependency</span></div></div>${prog ? `<p class="muted">${esc(prog)}</p>` : ''}`;
     let body = '';
     if (seg === 'rank') body = $t`<div class="dp-list">${R.rows.slice(0, 25).map((r, i) => $t`<button data-i="${i}" class="${i === sel ? 'sel' : ''}"><i style="background:${r.feeds <= 1 ? '#ff3b3b' : r.p4 > 10000 ? '#ffb020' : '#7FE7FF'}"></i><span><b>${esc(r.name)}</b><small>${fmt(r.p0)} → ${fmt(r.p4)} res. (0 h → 4 h) · ${r.g.saude} health · ${r.g.agua} water · ${r.g.tele} telecom · ${r.feeds} feeds</small></span><em>${i + 1}</em></button>`).join('')}</div><p class="dp-why">Each row: the substation fails alone (N-1). Red on the ground = still dark after 4 h of switching; amber = restored by the MV network.</p>`;
-    else if (seg === 'pairs') body = R.pairs.length ? $t`<div class="dp-list">${R.pairs.map((p) => `<button><i style="background:#ffb020"></i><span><b>${esc(p.a.name)} + ${esc(p.b.name)}</b><small>juntas: ${fmt(p.p0)} residentes · separadas: ${fmt(p.a.p0)} + ${fmt(p.b.p0)}</small></span><em>+${fmt(p.extra)}</em></button>`).join('')}</div><p class="dp-why">Pairs whose joint effect exceeds the sum: each is the other's alternative (N-1 met, N-2 not).</p>` : $t('<p class="muted">No pair among the 14 most critical hides a significant dependency.</p>');
+    else if (seg === 'pairs') body = R.pairs.length ? $t`<div class="dp-list">${R.pairs.map((p) => $t`<button><i style="background:#ffb020"></i><span><b>${esc(p.a.name)} + ${esc(p.b.name)}</b><small>together: ${fmt(p.p0)} residents · separately: ${fmt(p.a.p0)} + ${fmt(p.b.p0)}</small></span><em>+${fmt(p.extra)}</em></button>`).join('')}</div><p class="dp-why">Pairs whose joint effect exceeds the sum: each is the other's alternative (N-1 met, N-2 not).</p>` : $t('<p class="muted">No pair among the 14 most critical hides a significant dependency.</p>');
     else if (seg === 'roads') body = `<div class="dp-list">${STRUCT.map((s) => { const r = roads[s]; return `<button data-road="${esc(s)}"><i style="background:${r ? '#ffb020' : '#2a3a44'}"></i><span><b>${esc(s)}</b><small>${r ? $t`${fmt(r.veh)} veh/h diverted · detour ${r.med}–${r.max} min · ${fmt(r.fire5)} res. emergency response ≥5 min slower${r.rail?.length ? $t(' · stops: ') + r.rail.join(', ') : ''}` : $t('tap to simulate the closure (infrastructure simulator)')}</small></span><em>${r ? '✓' : '▶'}</em></button>`; }).join('')}</div>`;
     else body = $t`<div class="res-plan">${plan().map((x, n) => `<div class="dp-card"><b>${n + 1}. ${esc(x.r ? x.r.name : `${x.pair.a.name} + ${x.pair.b.name}`)}</b>${x.r ? `<small>${esc(SUBKIND[x.r.k] || '')}${x.r.kv?.length ? ' · ' + x.r.kv.join('/') + ' kV' : ''}</small>` : ''}<ul>${x.m.map((s) => `<li>${esc(s)}</li>`).join('')}</ul></div>`).join('')}</div><button class="res-copy">Copy plan</button>`;
     panel.aside.innerHTML = head + body;

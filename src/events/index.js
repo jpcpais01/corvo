@@ -10,7 +10,7 @@ import { createBeacons } from '../live/beacons.js';
 import { registerLayer, geo } from '../layers/registry.js';
 import { claimTap, tapClaimed, setProbe } from '../pick.js';
 import { lisbonDate, lisbonEpoch } from '../../shared/events.js';
-import { $t } from '../i18n/index.js';
+import { $t, CITY, LOC, KILO } from '../i18n/index.js';
 
 const KINDS = {
   match: { label: $t('Football'), col: 0x2e7d32, grp: 'sport', ic: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5l3.6 2.6-1.4 4.2H9.8l-1.4-4.2z"/>' },
@@ -25,15 +25,15 @@ const KINDS = {
   incident: { label: $t('Incident'), col: 0xef6c00, grp: 'roads', ic: '<path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17v.5"/>' },
 };
 const GROUPS = { sport: $t('Sport'), music: $t('Concerts'), culture: $t('Culture'), street: $t('Street'), roads: $t('Works and closures') };
-const RANGES = { now: $t('Now'), today: $t('Today'), week: '7 dias' };
-const LVL = ['', 'ligeiro', 'forte', 'muito forte'];
+const RANGES = { now: $t('Now'), today: $t('Today'), week: $t('7 days') };
+const LVL = ['', $t('light'), $t('heavy'), $t('very heavy')];
 const LVLC = ['#888', '#e0a100', '#ef6c00', '#c62828'];
 const KEY = 'ilisboa.events';
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const nf = (n) => Math.round(n).toLocaleString('pt-PT');
-const TZ = { timeZone: 'Europe/Lisbon' };
-const hm = (t) => new Date(t * 1000).toLocaleTimeString('pt-PT', { ...TZ, hour: '2-digit', minute: '2-digit' });
-const dshort = (t) => new Date(t * 1000).toLocaleDateString('pt-PT', { ...TZ, weekday: 'short', day: 'numeric', month: 'short' }).replace(/\./g, '').replace(',', '');
+const nf = (n) => Math.round(n).toLocaleString(LOC);
+const TZ = { timeZone: CITY.tz };
+const hm = (t) => new Date(t * 1000).toLocaleTimeString(LOC, { ...TZ, hour: '2-digit', minute: '2-digit' });
+const dshort = (t) => new Date(t * 1000).toLocaleDateString(LOC, { ...TZ, weekday: 'short', day: 'numeric', month: 'short' }).replace(/\./g, '').replace(',', '');
 
 export function initEvents({ scene, camera, canvas, live, marks, hud, mobile = false, invalidate = () => {} }) {
   const ground = live.ground;
@@ -57,7 +57,7 @@ export function initEvents({ scene, camera, canvas, live, marks, hud, mobile = f
   function load(force = false) {
     if (loading || (!force && data && Date.now() - loadedAt < 10 * 60e3)) return loading || Promise.resolve(data);
     return (loading = fetch('/api/events').then((r) => (r.ok || r.status === 502 ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`)))).then((d) => {
-      data = d; loadedAt = Date.now(); err = d.ev?.length ? '' : 'sem dados de momento';
+      data = d; loadedAt = Date.now(); err = d.ev?.length ? '' : $t('no data right now');
       if (selected) selected = d.ev.find((e) => e.id === selected.id) || null;
       dirty = true; handle.refresh(); paintLegend(); invalidate();
       return d;
@@ -224,8 +224,8 @@ export function initEvents({ scene, camera, canvas, live, marks, hud, mobile = f
     if (listOpen || !selected) {
       const items = (data?.ev || []).filter((e) => inRange(e, t)).sort((a, b) => score(a, t) - score(b, t));
       const top = items.filter((e) => e.k !== 'works' && e.k !== 'film').slice(0, 40), works = items.filter((e) => e.k === 'works' || e.k === 'film');
-      const row = (e) => `<li data-id="${esc(e.id)}">${icon(e.k)}<span class="hd"><b>${esc(e.t)}</b><small>${esc(when(e, t))}${e.s ? ` · ${esc(e.s)}` : ''}</small></span>${e.n ? `<span class="et">${e.n >= 1000 ? `${Math.round(e.n / 1000)} mil` : nf(e.n)}</span>` : activeAt(e, t) ? $t('<span class="et now">now</span>') : '<span class="et"></span>'}</li>`;
-      card.innerHTML = $t`<header><b class="ic ev-ic" style="background:#26323c"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg></b><div><b class="ti">Events · ${esc(RANGES[range].toLowerCase())}</b><small>${items.length ? `${items.length - works.length} eventos e cortes · ${works.length} obras e filmagens` : data ? 'nada nesta janela' : $t('loading…')}</small></div></header>`
+      const row = (e) => `<li data-id="${esc(e.id)}">${icon(e.k)}<span class="hd"><b>${esc(e.t)}</b><small>${esc(when(e, t))}${e.s ? ` · ${esc(e.s)}` : ''}</small></span>${e.n ? `<span class="et">${e.n >= 1000 ? `${Math.round(e.n / 1000)}${KILO}` : nf(e.n)}</span>` : activeAt(e, t) ? $t('<span class="et now">now</span>') : '<span class="et"></span>'}</li>`;
+      card.innerHTML = $t`<header><b class="ic ev-ic" style="background:#26323c"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg></b><div><b class="ti">Events · ${esc(RANGES[range].toLowerCase())}</b><small>${items.length ? $t`${items.length - works.length} events and closures · ${works.length} works and filming` : data ? $t('nothing in this window') : $t('loading…')}</small></div></header>`
         + $t`<button type="button" class="x" aria-label="Close">×</button>`
         + `<ol class="ev-list">${top.map(row).join('') || $t('<li class="none">No events in this window.</li>')}${works.length ? $t`<li class="sep">Works and filming</li>${works.slice(0, 30).map(row).join('')}` : ''}</ol>`
         + `<p class="src">${srcLine()}</p>`;
@@ -234,10 +234,10 @@ export function initEvents({ scene, camera, canvas, live, marks, hud, mobile = f
       const e = selected, act = activeAt(e, t), M = nearestMetro(e);
       const rows = [];
       rows.push([$t('When'), esc(when(e, t)) + (act ? ' <i class="ev-now">a decorrer</i>' : '') + (e.live && e.live !== 'ao vivo' ? ` <i class="ev-now">${esc(e.live)}${e.score ? ` · ${esc(e.score)}` : ''}</i>` : '')]);
-      if (e.n) rows.push([$t('Crowd'), $t`≈ ${nf(e.n)} people<small>${esc(e.nk || 'estimado')}</small>`]);
+      if (e.n) rows.push([$t('Crowd'), $t`≈ ${nf(e.n)} people<small>${esc(e.nk || $t('estimated'))}</small>`]);
       if (e.imp && (e.imp.r || e.k === 'closure' || e.k === 'incident')) {
         const span = e.imp.b - e.imp.a < 20 * 3600 ? ` · ${hm(e.imp.a)}–${hm(e.imp.b)}` : '';
-        rows.push([$t('Traffic'), `<b style="color:${LVLC[e.imp.lvl]}">${LVL[e.imp.lvl]}</b>${e.imp.r ? $t` within ${e.imp.r >= 1000 ? (e.imp.r / 1000).toLocaleString('pt-PT', { maximumFractionDigits: 1 }) + ' km' : e.imp.r + ' m'}` : ''}${span}${e.delay ? ` · atraso +${Math.max(1, Math.round(e.delay / 60))} min` : ''}${e.len ? ` · ${e.len >= 1000 ? (e.len / 1000).toFixed(1) + ' km' : e.len + ' m'}` : ''}`
+        rows.push([$t('Traffic'), `<b style="color:${LVLC[e.imp.lvl]}">${LVL[e.imp.lvl]}</b>${e.imp.r ? $t` within ${e.imp.r >= 1000 ? (e.imp.r / 1000).toLocaleString(LOC, { maximumFractionDigits: 1 }) + ' km' : e.imp.r + ' m'}` : ''}${span}${e.delay ? $t` · delay +${Math.max(1, Math.round(e.delay / 60))} min` : ''}${e.len ? ` · ${e.len >= 1000 ? (e.len / 1000).toFixed(1) + ' km' : e.len + ' m'}` : ''}`
           + `<small>${e.k === 'closure' || e.k === 'incident' ? $t('TomTom, real time') : e.k === 'works' ? $t('works in the carriageway: expect narrowing') : e.lic ? $t('radius from the estimated crowd · the date is the council licence\'s') : $t('radius from the estimated crowd; arrivals ~2 h before, egress ~1 h after')}</small>`]);
       }
       if (M && (e.n >= 1500 || e.k === 'match' || e.k === 'concert')) rows.push(['Metro', `${esc(M.s.name)} <span class="mlines">${M.s.lines.map((l) => `<i class="dot" style="background:${l.colour}"></i>`).join('')}</span> · ${Math.round(M.d / 10) * 10} m${e.n >= 5000 ? $t('<small>expect full carriages before and after</small>') : ''}`]);
@@ -251,7 +251,7 @@ export function initEvents({ scene, camera, canvas, live, marks, hud, mobile = f
         + $t`<button type="button" class="x" aria-label="Close">×</button>`
         + `<dl class="ev-dl">${rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>`
         + `<div class="ev-btns">${btns.join('')}</div>`
-        + $t`<p class="src">Source: ${esc(e.src)}${e.n ? $t(' · crowd and traffic <b>estimated</b>') : ''}${data?.t ? ` · atualizado ${hm(data.t)}` : ''}</p>`;
+        + $t`<p class="src">Source: ${esc(e.src)}${e.n ? $t(' · crowd and traffic <b>estimated</b>') : ''}${data?.t ? $t` · updated ${hm(data.t)}` : ''}</p>`;
       card.querySelector('[data-a="fly"]').onclick = () => marks?.flyTo?.(e.x, e.y, e.imp?.r ? Math.max(700, e.imp.r * 2.6) : 500);
       const lm = card.querySelector('[data-a="lm"]'); if (lm) lm.onclick = () => { marks.select(e.q); };
       card.querySelector('[data-a="list"]').onclick = openList;
@@ -260,7 +260,7 @@ export function initEvents({ scene, camera, canvas, live, marks, hud, mobile = f
   }
   function srcLine() {
     if (!data) return err || $t('loading…');
-    const S = data.sources || {}, N = { ocupacoes: $t('CML occupations'), obras: $t('CML works'), agenda: 'Agenda Cultural', arena: 'MEO Arena', futebol: 'futebol (ESPN)', transito: $t('TomTom live closures') };
+    const S = data.sources || {}, N = { ocupacoes: $t('CML occupations'), obras: $t('CML works'), agenda: 'Agenda Cultural', arena: 'MEO Arena', futebol: $t('football (ESPN)'), transito: $t('TomTom live closures') };
     return Object.entries(N).map(([k, v]) => `<span class="${S[k]?.ok ? 'ok' : 'off'}" title="${esc(S[k]?.err || '')}">${v}</span>`).join(' · ') + $t` · updated ${hm(data.t)} · crowd and traffic are estimates`;
   }
 
@@ -307,9 +307,9 @@ export function initEvents({ scene, camera, canvas, live, marks, hud, mobile = f
           if (q && !(`${e.t} ${e.s}`.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().includes(q))) return false;
           return true;
         }).sort((a, b) => (b.n || 0) - (a.n || 0) || a.a - b.a);
-        const iso = (x) => new Date(x * 1000).toLocaleString('sv-SE', { timeZone: 'Europe/Lisbon' }).slice(0, 16);
+        const iso = (x) => new Date(x * 1000).toLocaleString('sv-SE', { timeZone: CITY.tz }).slice(0, 16);
         return {
-          when: w, day: w === 'week' ? `${d0} +7 days` : day, total: hit.length, timezone: 'Europe/Lisbon', updated: iso(data.t),
+          when: w, day: w === 'week' ? `${d0} +7 days` : day, total: hit.length, timezone: CITY.tz, updated: iso(data.t),
           events: hit.slice(0, Math.min(40, limit)).map((e) => { const [la, lo] = geo.toLatLon(e.x, e.y); return {
             title: e.t, kind: e.k, tag: e.tag, venue: e.s, start: iso(e.a), end: iso(e.b), date_only: !!e.day, days: e.days?.slice(0, 10), lat: +la.toFixed(5), lon: +lo.toFixed(5),
             crowd: e.n || null, crowd_basis: e.nk, traffic: e.imp ? { level: LVL[e.imp.lvl], radius_m: e.imp.r || null, from: iso(e.imp.a), to: iso(e.imp.b) } : null,
@@ -323,7 +323,7 @@ export function initEvents({ scene, camera, canvas, live, marks, hud, mobile = f
       if (!on) return '';
       if (!data) return err || $t('loading…');
       const t = nowT(), n = shown.length || data.ev.filter((e) => inRange(e, t)).length, a = data.ev.filter((e) => activeAt(e, t) && !hidden.has(KINDS[e.k]?.grp)).length;
-      return `${n} ${range === 'now' ? 'agora' : range === 'today' ? 'hoje' : $t('in 7 days')}${range !== 'now' ? ` · ${a} a decorrer` : ''}`;
+      return `${n} ${range === 'now' ? $t('now') : range === 'today' ? 'hoje' : $t('in 7 days')}${range !== 'now' ? ` · ${a} a decorrer` : ''}`;
     },
     set: (v) => {
       on = v; group.visible = v;

@@ -17,7 +17,7 @@ import './globe.css';
 import { createEarth, createSky, createStars, makeFrame, EARTH_ATTRIB } from './earth.js';
 import { createIntel } from './intel.js';
 import { createSnap } from './snap.js';
-import { $t } from '../i18n/index.js';
+import { $t, LOC } from '../i18n/index.js';
 
 const LOG = Math.log, H1 = 85000;   // past this range the globe centres in the free part of the screen
 const ease = (u) => (u < 0.5 ? 4 * u * u * u : 1 - (-2 * u + 2) ** 3 / 2);
@@ -426,7 +426,7 @@ export function initGlobe({ renderer, camera, controls, canvas, origin, sunDir, 
   const read = document.createElement('div'); read.className = 'gx-read'; hud.append(read);
   function readout() {
     const alt = pose.range;
-    read.innerHTML = $t`<span>${Math.abs(pose.lat).toFixed(2)}°${pose.lat >= 0 ? 'N' : 'S'} ${Math.abs(pose.lon).toFixed(2)}°${pose.lon >= 0 ? 'E' : 'W'}</span><span>ALT ${alt >= 1e6 ? (alt / 1000).toLocaleString('pt-PT', { maximumFractionDigits: 0 }) : (alt / 1000).toFixed(0)} km</span><button type="button" data-gx="north" title="North up (N)">N</button>`;
+    read.innerHTML = $t`<span>${Math.abs(pose.lat).toFixed(2)}°${pose.lat >= 0 ? 'N' : 'S'} ${Math.abs(pose.lon).toFixed(2)}°${pose.lon >= 0 ? 'E' : 'W'}</span><span>ALT ${alt >= 1e6 ? (alt / 1000).toLocaleString(LOC, { maximumFractionDigits: 0 }) : (alt / 1000).toFixed(0)} km</span><button type="button" data-gx="north" title="North up (N)">N</button>`;
   }
 
   // Preload, while the city is idle: the globe along the climb (a few views from the hand-over to the whole disc), built and

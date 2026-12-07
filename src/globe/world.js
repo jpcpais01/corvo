@@ -211,7 +211,7 @@ export function createWorld({ frame, group, invalidate, esc, fmt, ago }) {
     const cell = (lat, lon) => { const k = `${Math.floor(lat / 5)}:${Math.floor(lon / 5)}`; let c = F.get(k); if (!c) F.set(k, (c = { k, sig: {}, w: 0, la: 0, lo: 0 })); return c; };
     const vote = (lat, lon, src, txt, w) => { const c = cell(lat, lon); c.la += lat * w; c.lo += lon * w; c.w += w; if (!c.sig[src] || c.sig[src].w < w) c.sig[src] = { txt, w }; };
     for (const c of W.conflict?.cells || []) if (c.c.z >= 3 && (c.c.ratio ?? 9) >= 1.8 && c.c.now >= 20) vote(c.lat, c.lon, 'conflito', $t`conflict reports ×${c.c.ratio ?? '∞'} (${fmt(c.c.now)}/24 h)`, 1 + Math.min(3, c.c.z / 5));
-    for (const c of W.conflict?.cells || []) if (c.p.z >= 3 && (c.p.ratio ?? 9) >= 2 && c.p.now >= 20) vote(c.lat, c.lon, 'protestos', `protestos ×${c.p.ratio ?? '∞'}`, 0.8);
+    for (const c of W.conflict?.cells || []) if (c.p.z >= 3 && (c.p.ratio ?? 9) >= 2 && c.p.now >= 20) vote(c.lat, c.lon, 'protestos', $t`protests ×${c.p.ratio ?? '∞'}`, 0.8);
     for (const jc of A.jamClusters) vote(jc.lat, jc.lon, 'gnss', $t`${Math.round(jc.share * 100)}% of aircraft with degraded GPS`, 1 + Math.min(2, jc.bad / 10));
     for (const a of W.mil?.a || []) if (a.orbit?.orbit) vote(a.orbit.lat, a.orbit.lon, 'isr', $t`${ROLE_S[a.role]} in orbit (${a.desc || a.t || a.cs})`, 1.2);
     const milN = new Map(); for (const [la, lo] of W.mil?.all || []) { const k = `${Math.floor(la / 5)}:${Math.floor(lo / 5)}`; const m = milN.get(k) || { n: 0, la: 0, lo: 0 }; m.n++; m.la += la; m.lo += lo; milN.set(k, m); }
@@ -219,7 +219,7 @@ export function createWorld({ frame, group, invalidate, esc, fmt, ago }) {
     for (const f of W.fires?.c || []) if (f[3] >= 1500) vote(f[0], f[1], 'fogo', $t`thermal hotspot ${fmt(f[3])} MW`, 0.5);
     for (const o of W.net?.o || []) if (national(o) && o.ongoing) vote(o.lat, o.lon, 'internet', $t`national Internet outage (${o.srcs.join(', ')})`, 1.2);
     for (const e of W.hazards?.eq || []) if (e.mag >= 6) vote(e.lat, e.lon, 'natural', $t`earthquake M${e.mag.toFixed(1)}`, 1);
-    for (const e of W.hazards?.gd || []) if (e.level === 'Red' || e.level === 'Orange') vote(e.lat, e.lon, 'natural', $t`${GDACS[e.type] || e.type} (${e.level === 'Red' ? 'vermelho' : 'laranja'} alert)`, e.level === 'Red' ? 1.3 : 0.8);
+    for (const e of W.hazards?.gd || []) if (e.level === 'Red' || e.level === 'Orange') vote(e.lat, e.lon, 'natural', $t`${GDACS[e.type] || e.type} (${e.level === 'Red' ? $t('red') : $t('orange')} alert)`, e.level === 'Red' ? 1.3 : 0.8);
     for (const p of W.choke?.p || []) if (p.lat != null && ((odd(p) && Math.abs(p.dBase ?? 0) >= 12) || collapsed(p))) vote(p.lat, p.lon, 'estreito', collapsed(p) ? $t`${p.name} ${sgn(p.dYoy)}% vs a year ago` : $t`${p.name} ${sgn(p.dBase)}% transits`, 1);
     A.hot = [...F.values()].map((c) => {
       const srcs = Object.keys(c.sig), lat = c.la / c.w, lon = c.lo / c.w;
@@ -248,7 +248,7 @@ export function createWorld({ frame, group, invalidate, esc, fmt, ago }) {
     const nets = (W.net?.o || []).filter(national);
     if (nets.length) S.push({ k: 'net', d: nets[0], lv: nets.some(severe) ? 'red' : nets.some((o) => o.ongoing) ? 'amb' : '', txt: $t`Internet: anomalous national signal in ${nets.slice(0, 4).map((o) => `${o.name}${o.ongoing ? $t(' (ongoing)') : ''}`).join(', ')}.` });
     const big = (W.hazards?.eq || []).filter((e) => e.mag >= 6).sort((a, b) => b.mag - a.mag), red = (W.hazards?.gd || []).filter((e) => e.level === 'Red');
-    if (big.length || red.length) S.push({ k: 'hz', d: big[0] || red[0], lv: red.length ? 'red' : 'amb', txt: $t`Hazards: ${[...big.slice(0, 2).map((e) => `M${e.mag.toFixed(1)} ${e.place}`), ...red.slice(0, 2).map((e) => `${GDACS[e.type] || e.type} vermelho, ${e.country || e.name}`)].join('; ')}.` });
+    if (big.length || red.length) S.push({ k: 'hz', d: big[0] || red[0], lv: red.length ? 'red' : 'amb', txt: $t`Hazards: ${[...big.slice(0, 2).map((e) => `M${e.mag.toFixed(1)} ${e.place}`), ...red.slice(0, 2).map((e) => $t`${GDACS[e.type] || e.type} red, ${e.country || e.name}`)].join('; ')}.` });
     if (W.hazards?.kp && W.hazards.kp.max24 >= 5) S.push({ k: 'kp', d: null, lv: 'amb', txt: $t`Geomagnetic storm (24 h max Kp ${W.hazards.kp.max24}): GNSS and HF degraded at high latitudes.` });
     A.sitrep = S;
     // the world's state, one sentence (top bar while the globe is up): level from the fusion only, so a long-running
@@ -349,10 +349,10 @@ export function createWorld({ frame, group, invalidate, esc, fmt, ago }) {
       add('net' + o.iso, 3e6 + (nat ? 2e6 : 0) + o.nAsn, o.lat, o.lon, 0, `gx-mk gw-net${lv}`, `<b>${nat ? 'INTERNET' : $t('NETWORKS')}</b><span>${esc(o.iso)}${nat ? '' : ' · ' + o.nAsn}</span>`, 'net', o, 0, 16);
     }
     if (L.jam.on) for (const c of A.jamClusters.slice(0, 12)) add(c.id, 7e6 + c.bad * 1e3, c.lat, c.lon, 0, `gx-mk gw-jam${c.share >= 0.4 ? ' red' : ' amb'}`,
-      `<b>GNSS ${Math.round(c.share * 100)}%</b>${range < 9e6 ? `<span>${c.bad}/${c.n} aeronaves</span>` : ''}`, 'jamc', c, 0, -16);
+      `<b>GNSS ${Math.round(c.share * 100)}%</b>${range < 9e6 ? $t`<span>${c.bad}/${c.n} aircraft</span>` : ''}`, 'jamc', c, 0, -16);
     if (L.mil.on) for (const a of W.mil?.a || []) if (a.orbit?.orbit) add('orb' + a.hex, 6.5e6, a.orbit.lat, a.orbit.lon, 12000, 'gx-mk gw-orb', $t`<b>ORBIT</b><span>${esc(a.cs || a.t)} · ${a.orbit.mins} min</span>`, 'mil', a);
     if (L.conflict.on && range < 1.4e7) for (const c of (W.conflict?.k || []).filter((k) => k.lat != null && k.conflict.z >= 3 && (k.conflict.ratio ?? 9) >= 1.5 && k.conflict.now >= 30).slice(0, 10))
-      add('ck_' + c.cc, 4e6 + c.conflict.z * 1e4, c.lat, c.lon, 0, 'gx-mk gw-cf', `<b>${esc(c.name)}</b><span>conflito ×${c.conflict.ratio ?? '∞'}</span>`, 'conflictk', c, 0, 18);
+      add('ck_' + c.cc, 4e6 + c.conflict.z * 1e4, c.lat, c.lon, 0, 'gx-mk gw-cf', $t`<b>${esc(c.name)}</b><span>conflict ×${c.conflict.ratio ?? '∞'}</span>`, 'conflictk', c, 0, 18);
     for (const h of A.hot) add(h.id, 8e6 + h.n * 1e5, h.lat, h.lon, 0, `gx-mk gw-hotm${h.n >= 3 ? ' red' : ''}`, `<i></i><b>${h.n}</b>`, 'hot', h, -10, 0);
   }
 
@@ -391,7 +391,7 @@ export function createWorld({ frame, group, invalidate, esc, fmt, ago }) {
         <div class="gx-big ${(d.dBase ?? 0) >= 0 ? 'up' : 'dn'}"><b>${fmt(d.wk, 1)}</b><span>ships/day · ${sgn(d.dBase, 1)}%</span></div>
         ${path ? $t`<svg class="gx-spark" viewBox="0 0 300 48" preserveAspectRatio="none"><polyline points="${path}"/></svg><p class="gw-ax"><span>−90 d</span><span>7-day moving average</span><span>${esc(W.choke.last)}</span></p>` : ''}
         ${row($t('12-week baseline'), `${fmt(d.base, 1)} ± ${fmt(d.sd, 1)}`)}${row($t('Deviation (z)'), d.z == null ? '—' : d.z.toFixed(2))}${row($t('A year ago'), $t`${fmt(d.yoy, 1)}/day · ${sgn(d.dYoy, 1)}%`)}
-        ${row($t('Tankers'), $t`${fmt(d.tanker, 1)}/day`)}${row($t('Tonnage/day'), d.cap != null ? `${fmt(d.cap / 1000)} kt · ${sgn(d.dCapYoy, 1)}% ano` : '—')}
+        ${row($t('Tankers'), $t`${fmt(d.tanker, 1)}/day`)}${row($t('Tonnage/day'), d.cap != null ? $t`${fmt(d.cap / 1000)} kt · ${sgn(d.dCapYoy, 1)}% year` : '—')}
         <p class="gx-note">IMF PortWatch: daily transits from satellite AIS, published weekly (about a week behind). z = current week against the previous 12.</p>`;
     }
     if (s.layer === 'mil') {
@@ -411,7 +411,7 @@ export function createWorld({ frame, group, invalidate, esc, fmt, ago }) {
       <p class="gx-note">GDELT 2.0, 24 h against the daily mean of the previous 7 days. Leads to investigate, not confirmed facts.</p>`;
     if (s.layer === 'eq') return $t`<header><span class="gx-cap">EARTHQUAKE · USGS</span><h3>M${d.mag.toFixed(1)} · ${esc(d.place)}</h3>${badge('hazards')}</header>
       ${d.tsunami ? $t('<p class="gx-alert">TSUNAMI BULLETIN</p>') : ''}${row($t('Time (UTC)'), new Date(d.t * 1000).toISOString().slice(0, 16).replace('T', ' '))}${row($t('Depth'), `${fmt(d.depth, 1)} km`)}
-      ${row('PAGER', esc(d.alert || '—'))}${row($t('Felt by'), d.felt ? `${fmt(d.felt)} relatos` : '—')}${row($t('Significance'), d.sig)}
+      ${row('PAGER', esc(d.alert || '—'))}${row($t('Felt by'), d.felt ? $t`${fmt(d.felt)} reports` : '—')}${row($t('Significance'), d.sig)}
       <ol class="gx-heads"><li><a href="${esc(d.url)}" target="_blank" rel="noopener noreferrer">USGS page</a></li></ol>`;
     if (s.layer === 'gd') return `<header><span class="gx-cap">${esc((GDACS[d.type] || d.type).toUpperCase())} · GDACS</span><h3>${esc(d.name)}</h3>${badge('hazards')}</header>
       ${d.level !== 'Green' ? $t`<p class="gx-alert${d.level === 'Orange' ? ' amb' : ''}">${d.level === 'Red' ? $t('RED') : $t('ORANGE')} ALERT</p>` : ''}

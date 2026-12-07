@@ -1,5 +1,6 @@
+import { CITY } from '../i18n/index.js';
 // Lisbon wall-clock for the modelled parts (Metro timetable, typical traffic). ?livehour=18.5 pins it for testing.
-const fmt = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Lisbon', hour12: false, weekday: 'short', hour: 'numeric', minute: 'numeric', second: 'numeric' });
+const fmt = new Intl.DateTimeFormat('en-GB', { timeZone: CITY.tz, hour12: false, weekday: 'short', hour: 'numeric', minute: 'numeric', second: 'numeric' });
 const pin = parseFloat(new URLSearchParams(location.search).get('livehour'));
 const t0 = performance.now();
 // { sec: seconds into the service day (past midnight counts as 24h+ of the day before), weekend }

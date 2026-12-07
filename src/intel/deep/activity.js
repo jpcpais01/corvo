@@ -12,7 +12,7 @@ import { theatre } from './panel.js';
 import { report, esc, hm, kmBetween } from './bus.js';
 import { archiveToday, sigXY } from './archive.js';
 import { planes, ships } from './tracks.js';
-import { $t } from '../../i18n/index.js';
+import { $t, CITY } from '../../i18n/index.js';
 
 export const SITES = [
   { id: 'sbento', name: 'São Bento', what: $t('Parliament and Prime Minister\'s residence'), lat: 38.7136, lon: -9.1561 },
@@ -26,7 +26,7 @@ export const SITES = [
   { id: 'smaria', name: 'Santa Maria', what: $t('Santa Maria Hospital (central A&E)'), lat: 38.7491, lon: -9.1610 },
 ];
 const SIGN = { tr: -1, bs: -1, ap: 1, sh: 1 };   // slower roads / buses = busier; more movements / ships = busier
-const offHours = (d) => { const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Lisbon', weekday: 'short', hour: 'numeric', hourCycle: 'h23' }).formatToParts(d).map((x) => [x.type, x.value])); return +p.hour >= 20 || +p.hour < 7 || p.weekday === 'Sat' || p.weekday === 'Sun'; };
+const offHours = (d) => { const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: CITY.tz, weekday: 'short', hour: 'numeric', hourCycle: 'h23' }).formatToParts(d).map((x) => [x.type, x.value])); return +p.hour >= 20 || +p.hour < 7 || p.weekday === 'Sat' || p.weekday === 'Sun'; };
 
 export function initActivity({ camera, canvas, invalidate = () => {}, marks, engines }) {
   let on = false, panel = null, sel = null, res = [], today = null, learn = 0, at = 0;

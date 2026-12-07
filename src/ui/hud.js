@@ -5,8 +5,8 @@
 // The card under the line also holds two pickers, both "Ao vivo" by default: the time of year (the sun of the 15th of any
 // month, ?mes=1…12) and the weather (?tempo=limpo|pouco|parcial|nublado|chuva|nevoeiro), which overrides the real one.
 //   const hud = initHud({ onTime(h, now, L), onWeather(fx) }) → hud.sunDay(), hud.utcOffset(), hud.hour(), hud.weatherPick()
-import { $t } from '../i18n/index.js';
-const TZ = 'Europe/Lisbon';
+import { $t, MONTHS as MON_SHORT, CITY } from '../i18n/index.js';
+const TZ = CITY.tz;
 const LAT = 38.7223, LON = -9.1393;
 const Q = new URLSearchParams(location.search);
 
@@ -21,7 +21,7 @@ function lisbon(d = new Date()) {
   return { ...p, h: p.hour + p.minute / 60 + p.second / 3600, offset, doy, date: new Date(Date.UTC(p.year, p.month - 1, p.day, 12)) };
 }
 const WD = [$t('Sunday'), $t('Monday'), $t('Tuesday'), $t('Wednesday'), $t('Thursday'), $t('Friday'), $t('Saturday')];
-const MO = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+const MO = MON_SHORT;
 const dayLabel = (d) => `${WD[d.getUTCDay()].slice(0, 3).toUpperCase()} ${String(d.getUTCDate()).padStart(2, '0')} ${MO[d.getUTCMonth()].toUpperCase()}`;
 const hhmm = (h) => { h = ((h % 24) + 24) % 24; let H = Math.floor(h), M = Math.round((h - H) * 60); if (M === 60) { H = (H + 1) % 24; M = 0; } return `${H}:${String(M).padStart(2, '0')}`; };
 
@@ -228,7 +228,7 @@ export function initHud({ onTime, onWeather = () => {}, mount = {} }) {
     line.title = words;
     // the expanded card
     const rows = [];
-    const when = P ? 'escolhido abaixo' : useNow ? 'agora' : hour > L.h ? $t`forecast · simulated time ${hhmm(Math.round(hour))}` : $t`simulated time ${hhmm(Math.round(hour))}`;
+    const when = P ? $t('chosen below') : useNow ? $t('now') : hour > L.h ? $t`forecast · simulated time ${hhmm(Math.round(hour))}` : $t`simulated time ${hhmm(Math.round(hour))}`;
     rows.push(`<p class="cond"><b>${words}</b><span>${when}</span></p>`);
     if (useNow && c.apparent_temperature != null) rows.push($t`<p><span>Feels like</span><b>${Math.round(c.apparent_temperature)}°</b></p>`);
     const wind = useNow ? c.wind_speed_10m : x.wind;

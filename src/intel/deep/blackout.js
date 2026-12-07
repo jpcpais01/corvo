@@ -12,7 +12,7 @@ import { registerLayer, geo } from '../../layers/registry.js';
 import { createOverlay } from '../../layers/overlay.js';
 import { theatre } from './panel.js';
 import { report, esc, kmBetween } from './bus.js';
-import { $t } from '../../i18n/index.js';
+import { $t, CITY, LOC } from '../../i18n/index.js';
 
 const BB = { s: 38.55, n: 38.95, w: -9.5, e: -9.0 };
 const DNB = { z: 7, r: 22, c: 75, deg: 2.25, lat0: 40.5, lon0: -11.25 }, CSK = { z: 6, r: 11, c: 37, deg: 4.5, lat0: 40.5, lon0: -13.5 };
@@ -160,7 +160,7 @@ export function initBlackout({ invalidate = () => {}, marks }) {
     const dark = st.patches.filter((p) => p.f < 0), bright = st.patches.filter((p) => p.f > 0);
     const nextDnb = (window.__orbits?.passes || []).find((p) => p.s.kind === 'dnb' && p.a > Date.now() && p.ok);
     panel.aside.innerHTML = $t`<div class="gn-stats"><div><b class="${dark.some((p) => !p.planned) ? 'amb' : ''}">${dark.length}</b><span>dark areas</span></div><div><b>${bright.length}</b><span>flares</span></div><div><b>${Math.round(st.clear * 100)}%</b><span>clear sky on the pass</span></div></div>`
-      + $t`<p class="orb-next">Last night: <b>${st.last.sat.replace('NOAA', 'NOAA-')} · ${st.last.date}</b> against the median of ${st.baseN} clear passes with similar moonlight (moon ${Math.round(st.moon * 100)} %)${st.passes.length > 1 ? $t`, confirmed with ${st.passes.map((x) => x.replace('NOAA', 'NOAA-')).join(' + ')}` : ''}.${nextDnb ? $t` Next night pass: ${nextDnb.name} at ${new Date(nextDnb.a).toLocaleTimeString('pt-PT', { timeZone: 'Europe/Lisbon', hour: '2-digit', minute: '2-digit' })}.` : ''}</p>`
+      + $t`<p class="orb-next">Last night: <b>${st.last.sat.replace('NOAA', 'NOAA-')} · ${st.last.date}</b> against the median of ${st.baseN} clear passes with similar moonlight (moon ${Math.round(st.moon * 100)} %)${st.passes.length > 1 ? $t`, confirmed with ${st.passes.map((x) => x.replace('NOAA', 'NOAA-')).join(' + ')}` : ''}.${nextDnb ? $t` Next night pass: ${nextDnb.name} at ${new Date(nextDnb.a).toLocaleTimeString(LOC, { timeZone: CITY.tz, hour: '2-digit', minute: '2-digit' })}.` : ''}</p>`
       + (st.patches.length ? `<div class="dp-list">${st.patches.map((p, i) => `<button data-i="${i}" class="${sel === i ? 'sel' : ''}"><i style="background:${p.f < 0 ? '#ff3b3b' : '#7FE7FF'}"></i><span><b>${p.f < 0 ? (p.planned ? $t('Planned cut') : $t('Dark')) : $t('Flare')} · ${esc(p.parish || '')}</b><small>${p.area.toFixed(1)} km² · ${p.base.toFixed(1)} → ${p.now.toFixed(1)} nW/cm²/sr</small></span><em>${Math.round((p.now / Math.max(0.1, p.base)) * 100)}%</em></button>`).join('')}</div>`
         : $t('<p class="muted">No lit area went dark (and no flares) on the last clear-sky pass. The city has its usual brightness.</p>'))
       + $t`<div class="gn-legend"><i style="background:#ffbe5a"></i>lights last night <i style="background:#ff2828"></i>&lt; 35 % of normal <i style="background:#7FE7FF"></i>&gt; ×3</div>`;

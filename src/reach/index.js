@@ -10,7 +10,7 @@ import { claimTap } from '../pick.js';
 import { getFlow } from '../live/flow.js';
 import { buildRibbons, drape, ribbonMaterial } from '../live/ribbons.js';
 import { call } from './client.js';
-import { $t } from '../i18n/index.js';
+import { $t, CITY } from '../i18n/index.js';
 
 const MODES = {
   walk: { label: $t('Walk'), icon: '<circle cx="13" cy="4.5" r="1.8"/><path d="M10 21l2.2-6.5L10 11l1.5-4 3.5 3 3 1M9 11.5l-2 3.5M12.2 14.5L15 21"/>' },
@@ -51,7 +51,7 @@ export function initReach({ scene, camera, canvas, ground, hud, mobile, invalida
     ui.querySelectorAll('[data-m]').forEach((b) => b.classList.toggle('on', b.dataset.m === mode));
     ui.querySelectorAll('[data-t]').forEach((b) => { b.classList.toggle('on', +b.dataset.t <= maxMin); b.classList.toggle('cap', +b.dataset.t === maxMin); });
     ui.querySelector('.pick').classList.toggle('on', picking);
-    st.textContent = err || (busyCalc ? `a calcular: ${stage}…` : picking || !origin ? $t('Tap the map to choose the start') : summary());
+    st.textContent = err || (busyCalc ? $t`computing: ${stage}…` : picking || !origin ? $t('Tap the map to choose the start') : summary());
     handle?.refresh();
   }
   function summary() {
@@ -61,14 +61,14 @@ export function initReach({ scene, camera, canvas, ground, hud, mobile, invalida
     if (mode === 'car') return $t`Car ${when} · ${s.live ? $t('live traffic (TomTom)') : $t('typical traffic for this hour')} · +2 min to park`;
     return $t`Transit ${when} · ${s.stops} stops in reach · Metro and trains on typical timetables`;
   }
-  const lisbonParts = () => Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Lisbon', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' }).formatToParts(new Date()).map((p) => [p.type, p.value]));
+  const lisbonParts = () => Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: CITY.tz, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' }).formatToParts(new Date()).map((p) => [p.type, p.value]));
   function depart() {
     const p = lisbonParts(), day = `${p.year}${p.month}${p.day}`;
     const live = !hud || hud.live();
     const sec = live ? +p.hour * 3600 + +p.minute * 60 + +p.second : Math.round(hud.hour() * 3600);
     return { day, sec, live };
   }
-  function departLabel() { const d = grid?.dep; if (!d) return ''; const h = Math.floor(d.sec / 3600) % 24, m = Math.floor((d.sec % 3600) / 60); return `${d.live ? 'agora' : $t('at')} ${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`; }
+  function departLabel() { const d = grid?.dep; if (!d) return ''; const h = Math.floor(d.sec / 3600) % 24, m = Math.floor((d.sec % 3600) / 60); return `${d.live ? $t('now') : $t('at')} ${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`; }
 
   // ─── compute and paint ───
   let runId = 0;
@@ -153,11 +153,11 @@ export function initReach({ scene, camera, canvas, ground, hud, mobile, invalida
       else if (l.kind === 'transfer') what = $t`Walk to transfer to ${esc(l.to)}`;
       else if (l.kind === 'car') what = $t`By car · ${l.km.toFixed(1)} km${l.live ? $t(' · live traffic') : ''}`;
       else if (l.kind === 'park') what = $t('Park');
-      else what = `<span class="ln" style="background:${esc(l.colour || '#1b4c9c')}">${esc(l.line)}</span> ${esc(l.from)} → ${esc(l.to)}<br><small>${esc(l.dep)}–${esc(l.arr)} · ${l.stops} ${l.stops === 1 ? 'paragem' : 'paragens'} · dir. ${esc(l.head)}</small>`;
+      else what = `<span class="ln" style="background:${esc(l.colour || '#1b4c9c')}">${esc(l.line)}</span> ${esc(l.from)} → ${esc(l.to)}<br><small>${esc(l.dep)}–${esc(l.arr)} · ${l.stops} ${l.stops === 1 ? $t('stop') : $t('stops')} · dir. ${esc(l.head)}</small>`;
       return `<li><i>${LEG[l.kind] || '•'}</i><span>${what}</span><b>${mins(l.min)}′</b></li>`;
     }).join('');
     card.innerHTML = $t`<button type="button" class="x" aria-label="Close">×</button><b class="ti">${mins(p.total)} min</b>`
-      + `<small>${esc(MODES[grid.mode].label)} · ${p.depart ? `sai ${p.depart} · chega ${p.arrive}` : esc(departLabel())}</small><ol>${rows}</ol>`
+      + `<small>${esc(MODES[grid.mode].label)} · ${p.depart ? $t`leaves ${p.depart} · arrives ${p.arrive}` : esc(departLabel())}</small><ol>${rows}</ol>`
       + `<em>${grid.mode === 'transit' ? $t('GTFS timetables Carris · Carris Metropolitana · TTSL; Metro, CP, Fertagus and MTS on typical timetables') : grid.mode === 'car' ? (grid.stats.live ? $t('TomTom live speeds · OSM streets') : $t('Typical traffic for the hour · OSM streets')) : $t('OSM streets and stairs · DGT LiDAR 2024 slopes · Tobler')}</em>`;
     card.hidden = false; card.querySelector('.x').onclick = () => clearPath();
     invalidate();
@@ -199,10 +199,10 @@ export function initReach({ scene, camera, canvas, ground, hud, mobile, invalida
       else { hide(); clearPath(); picking = false; }
       invalidate();
     },
-    status: () => (!on ? '' : busyCalc ? 'a calcular…' : grid ? `${MODES[grid.mode].label} · ${grid.maxMin} min` : 'toca no mapa'),
+    status: () => (!on ? '' : busyCalc ? $t('computing…') : grid ? `${MODES[grid.mode].label} · ${grid.maxMin} min` : $t('tap the map')),
     about: 'Travel-time map (isochrones): from one point, minutes to everywhere on foot (Tobler on LiDAR slopes), by public transport at the clock time (Carris/Carris Metropolitana/TTSL GTFS, Metro/CP/Fertagus/MTS typical headways, RAPTOR) or by car (TomTom live speeds when live). Computed in the browser.',
     ask: [{
-      name: 'travel_time', label: ['a calcular o tempo de viagem', 'working out the travel time'],
+      name: 'travel_time', label: [$t('computing the travel time'), 'working out the travel time'],
       description: 'Door-to-door travel time between two places in the Lisbon region by walk, transit (bus/tram/Metro/train/ferry at a given departure time; default now) or car, computed in the browser on OSM streets with LiDAR slopes, GTFS timetables (Metro/CP/Fertagus typical headways) and TomTom live speeds. Also draws the isochrone map from the origin and the route on the 3D map. Returns minutes, the legs (lines, stops, times) and the area reachable within max_minutes.',
       input_schema: { type: 'object', properties: {
         from_lat: { type: 'number' }, from_lon: { type: 'number' }, to_lat: { type: 'number' }, to_lon: { type: 'number' },

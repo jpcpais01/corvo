@@ -44,7 +44,7 @@ export function createStages(ctx) {
     const A = ctx.alerts, live = A.list.filter((a) => !a.ack), red = live.filter((a) => a.sev >= 2).length, amb = live.filter((a) => a.sev === 1).length;
     const F = A.feeds, ok = F.filter((r) => r.s === 2).length, age = A.cycleAge;
     const all = listLayers().filter((l) => l.group !== 'analise'), qq = fold(q);
-    const L = A.level, say = red ? $t`${red} ${red > 1 ? 'alertas' : 'alerta'} to triage` : amb ? $t`${amb} ${amb > 1 ? 'sinais' : 'sinal'} on watch, no alert` : $t('Within normal');
+    const L = A.level, say = red ? $t`${red} ${red > 1 ? $t('alerts') : $t('alert')} to triage` : amb ? $t`${amb} ${amb > 1 ? $t('signals') : $t('signal')} on watch, no alert` : $t('Within normal');
     const on = all.filter((l) => l.on), readings = on.map((l) => [l, status(l)]).filter(([, st]) => st);
     let html = $t`<section class="cx-plate s${L}">
         <button type="button" class="st" data-go="alerts"><span class="cx-cap">STATE · {CITY}</span><b>${STATE[L]}</b><em>${esc(say)}</em></button>
@@ -151,13 +151,13 @@ export function createStages(ctx) {
     if (!live.length) lines.push($t('- None.'));
     for (const a of live.slice(0, 10)) lines.push(`- [${SEV[a.sev]}] ${a.title}${a.where ? ` — ${a.where}` : ''}${isFinite(a.lat) ? ` (${mgrs(a.lat, a.lon)})` : ''}${a.t ? $t`, since ${lisHM.format(new Date(a.t * 1000))}` : ''}${a.why ? `. ${a.why}` : ''}`);
     lines.push('');
-    lines.push(`3. CASO: ${k.name}`);
+    lines.push($t`3. CASE: ${k.name}`);
     if (!k.items.length) lines.push($t('- No pinned subjects.'));
     for (const x of k.items) lines.push(`- ${kindLabel(x.kind)}: ${x.title}${x.where ? ` — ${x.where}` : ''}${isFinite(x.lat) ? ` (${mgrs(x.lat, x.lon)})` : ''}`);
     if (k.notes.trim()) { lines.push(''); lines.push($t('Analyst notes:')); lines.push(k.notes.trim()); }
     lines.push('');
-    lines.push('4. FONTES');
-    lines.push(A.feeds.length ? A.feeds.map((r) => `${r.k} ${['sem dados', 'parcial', 'ok'][Math.max(0, r.s)]}`).join(' · ') : 'a contactar os coletores');
+    lines.push($t('4. SOURCES'));
+    lines.push(A.feeds.length ? A.feeds.map((r) => `${r.k} ${['sem dados', 'parcial', 'ok'][Math.max(0, r.s)]}`).join(' · ') : $t('contacting the collectors'));
     if (A.learning) lines.push($t`${A.learning} detections still in the learning phase, not counted.`);
     lines.push('');
     lines.push($t('Aggregate, public data. No person is identified or followed.'));

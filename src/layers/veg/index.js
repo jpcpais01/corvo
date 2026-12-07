@@ -13,7 +13,7 @@ import { overlayUniforms as U } from '../../materials.js';
 import { ramp, rampCss } from '../palette.js';
 import { geo } from '../registry.js';
 import { GROUPS, traits, POLLEN } from './species.js';
-import { $t } from '../../i18n/index.js';
+import { $t, LOC } from '../../i18n/index.js';
 
 const BASE = '/layers/veg/';
 const NDVI_STOPS = ['#8c5a2b', '#c8a24a', '#e9e29a', '#b6d77a', '#5fb35a', '#1f8a43', '#0b5a2e'];   // bare → dense vigorous canopy
@@ -21,7 +21,7 @@ const ndviF = (v) => Math.min(1, Math.max(0, (v + 0.05) / 0.9));
 const SIZE_STOPS = ['#f3e6b3', '#cbe08a', '#7cc46a', '#2f9a5a', '#14603d'];
 const POLLEN_C = ['#5fc46a', '#d9d65a', '#f0a03c', '#e0453a'];
 const ORIGIN_C = { native: '#2f9a5a', exotic: '#e3a23a', invasive: '#e0453a', unk: '#b8bcc2' };
-const nf = (n, d = 0) => Number(n).toLocaleString('pt-PT', { maximumFractionDigits: d, minimumFractionDigits: d });
+const nf = (n, d = 0) => Number(n).toLocaleString(LOC, { maximumFractionDigits: d, minimumFractionDigits: d });
 const hex = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
 
 // COS 2023 level-4 code (5111 = 5.1.1.1) → colour on the map, or null (not vegetation: city, water, bare rock)

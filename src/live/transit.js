@@ -265,7 +265,7 @@ export function createTransit(ctx) {
   }
   function mInfo(t) {
     const st = t.l.stops, dest = t.dir ? st[0].name : st[st.length - 1].name;
-    return { icon: 'Ⓜ', title: `Metro · ${t.l.name}`, sub: `sentido ${dest}`, lines: [t.pos.stop ? $t`stopped at ${t.pos.stop.name}` : $t('in service')], src: $t('estimated · typical timetable (the Metro publishes no positions)'), speedKnown: true };
+    return { icon: 'Ⓜ', title: `Metro · ${t.l.name}`, sub: $t`towards ${dest}`, lines: [t.pos.stop ? $t`stopped at ${t.pos.stop.name}` : $t('in service')], src: $t('estimated · typical timetable (the Metro publishes no positions)'), speedKnown: true };
   }
 
   // ─── Metro stations and next trains, for the station cards (src/stations): same timetable model as the trains ───

@@ -2,6 +2,7 @@
 // 60 nm round Lisbon) and every ship (AIS, /api/ships) with the last 25 minutes of fixes. One poller for everyone:
 // fast while a consumer is on screen (aircraft 5 s, ships 30 s), slow otherwise (20 s / 60 s) so the ops bar still hears.
 import { geo } from '../../layers/registry.js';
+import { $t } from '../../i18n/index.js';
 
 const KEEP = 25 * 60;   // s of history per track
 export const planes = new Map();   // hex → { hex, cs, type, reg, cat, src, sq, emer, first: [t, lat, lon, alt], h: [fix…], seen }
@@ -46,7 +47,7 @@ async function pollShips() {
       if (!last || ft > last.t + 0.5) v.h.push({ t: ft, lat, lon, x, y, sog, cog, hdg, nav });
     }
     for (const [k, v] of ships) { while (v.h.length > 1 && v.h[0].t < t - KEEP) v.h.shift(); if (t - v.seen > 3600) ships.delete(k); }
-    stats.ships = j.s.length; stats.sErr = ''; stats.sAt = t; stats.shipSrc = j.src || 'direto'; stats.cover = j.cover || null;
+    stats.ships = j.s.length; stats.sErr = ''; stats.sAt = t; stats.shipSrc = j.src || $t('direct'); stats.cover = j.cover || null;
     emit('ships');
   } catch (e) { stats.sErr = String(e.message || e); }
 }

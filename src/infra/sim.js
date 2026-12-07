@@ -17,7 +17,7 @@ import { registerAskTool, geo } from '../layers/registry.js';
 import { buildRibbons, drape, ribbonMaterial } from '../live/ribbons.js';
 import { powerCascade, BACKUP, LABEL, restoreKm, cellOf, SUBKIND } from './model.js';
 import { lisbonNow } from '../live/clock.js';
-import { $t } from '../i18n/index.js';
+import { $t, DP } from '../i18n/index.js';
 
 const STEPS = [0, 0.5, 1, 4, 12, 24, 72];
 const STEP_LABEL = [$t('Now'), '30 min', '1 h', '4 h', '12 h', '24 h', '72 h'];
@@ -84,7 +84,7 @@ export function createSim(api) {
     const hit = (s) => !n || norm(s).includes(n);
     if (metro) for (const l of metro) if (hit(l.name) || hit('metro')) out2.push({ type: 'metro', line: l.short, name: l.name, icon: 'Ⓜ', sub: $t('Metro line'), col: l.colour, score: 3 });
     d.subs.forEach((s, i) => { if (s.n && 'TDSRI'.includes(s.k) && hit(s.n)) out2.push({ type: 'sub', i, name: s.n, icon: '⚡', sub: `${SUBKIND[s.k]}${s.kv.length ? ' · ' + s.kv.join('/') + ' kV' : ''}`, score: s.k === 'T' ? 2.5 : 2 }); });
-    if (structures) for (const s of structures) if (hit(s.name) || hit(s.kind === 'bridge' ? 'ponte viaduto' : $t('tunnel'))) out2.push({ type: 'road', kind: s.kind, edges: s.edges, name: s.name, x: s.x, y: s.y, icon: s.kind === 'bridge' ? '🌉' : '🚇', sub: `${s.kind === 'bridge' ? $t('Bridge / viaduct') : $t('Tunnel')} · ${(s.L / 1000).toFixed(1).replace('.', ',')} km`, score: (/Ponte /.test(s.name) ? 3 : 1.5) + (s.cls === 0 ? 0.5 : 0) });
+    if (structures) for (const s of structures) if (hit(s.name) || hit(s.kind === 'bridge' ? 'ponte viaduto' : $t('tunnel'))) out2.push({ type: 'road', kind: s.kind, edges: s.edges, name: s.name, x: s.x, y: s.y, icon: s.kind === 'bridge' ? '🌉' : '🚇', sub: `${s.kind === 'bridge' ? $t('Bridge / viaduct') : $t('Tunnel')} · ${(s.L / 1000).toFixed(1).replace('.', DP)} km`, score: (/Ponte /.test(s.name) ? 3 : 1.5) + (s.cls === 0 ? 0.5 : 0) });
     d.assets.forEach((a, i) => { if (a.name && ['urg', 'dc', 'ix', 'cls', 'eta', 'depot', 'tanks', 'airport', 'exch'].includes(a.s) && hit(a.name)) out2.push({ type: 'asset', i, name: a.name, icon: '●', sub: LABEL[a.s], score: 1 }); });
     return out2.sort((a, b) => b.score - a.score).slice(0, n ? 12 : 9);
   }
@@ -279,7 +279,7 @@ export function createSim(api) {
       if (!darkN || P.peopleT0 < 1) item('✅', $t('The grid holds'), $t('No distribution substation loses its feed: there are alternative paths (N-1 criterion).'), 'ok');
       else {
         const restored = P.peopleT0 > 0 ? 1 - ppl / P.peopleT0 : 0;
-        item('⚡', $t`${api.fmtN(ppl)} residents without power`, $t`${darkN} ${darkN === 1 ? $t('substation is') : $t('substations are')} without a feed${t > 0 ? $t` · ${Math.round(restored * 100)}% already restored by medium-voltage switching (up to ${restoreKm(t).toFixed(1).replace('.', ',')} km from the lit areas)` : ''}.`, 'bad', P.darkSubs[0] != null ? d.subs[P.darkSubs[0]] : null);
+        item('⚡', $t`${api.fmtN(ppl)} residents without power`, $t`${darkN} ${darkN === 1 ? $t('substation is') : $t('substations are')} without a feed${t > 0 ? $t` · ${Math.round(restored * 100)}% already restored by medium-voltage switching (up to ${restoreKm(t).toFixed(1).replace('.', DP)} km from the lit areas)` : ''}.`, 'bad', P.darkSubs[0] != null ? d.subs[P.darkSubs[0]] : null);
         if (P.signals) item('🚦', $t`${P.signals} traffic lights out`, $t('Junctions fall back to manual give-way: traffic in the area slows ~40% (the cars on the map already do).'), 'warn');
       }
     }
@@ -290,7 +290,7 @@ export function createSim(api) {
     const masts = by('mast');
     if (masts.length) { const dn = masts.filter(([, a]) => a.state === 'down').length; item('📡', dn ? $t`${dn} masts without mobile network` : $t`${masts.length} masts on batteries`, dn ? $t('The base stations\' batteries ran out: holes in mobile voice and data coverage (and 112 calls) in the dark area.') : $t`They last ~3 h; at ${STEP_LABEL[STEPS.findIndex((x) => x >= 3)] || '4 h'} the mobile network starts failing.`, dn ? 'bad' : 'warn'); }
     const tel = [...by('exch'), ...by('dc'), ...by('ix'), ...by('cls')];
-    if (tel.length) item('🖧', (tel.length === 1 ? $t`${tel.length} telecom / data centre on backup` : $t`${tel.length} telecom / data centres on backup`), tel.slice(0, 3).map(([i]) => esc(d.assets[i].name || LABEL[d.assets[i].s])).join(', ') + ' · UPS + geradores (~8–48 h).', 'warn', d.assets[tel[0][0]]);
+    if (tel.length) item('🖧', (tel.length === 1 ? $t`${tel.length} telecom / data centre on backup` : $t`${tel.length} telecom / data centres on backup`), tel.slice(0, 3).map(([i]) => esc(d.assets[i].name || LABEL[d.assets[i].s])).join(', ') + $t(' · UPS + generators (~8–48 h).'), 'warn', d.assets[tel[0][0]]);
     const pumps = [...by('pump'), ...by('eta')], wres = [...by('res'), ...by('tower')], sew = [...by('epump'), ...by('etar')];
     if (pumps.length || wres.length) item('💧', pumps.length ? $t`${pumps.length} water intakes/pumping stations stopped` : $t`${wres.length} reservoir${wres.length === 1 ? '' : 's'} without refill pumping`, wres.length ? (t < 12 ? $t`${wres.length} reservoirs keep the taps running by gravity (~12 h). After that, pressure drops on high floors and in high areas.` : $t`${wres.length} reservoirs already empty: areas without water or with low pressure.`) : $t('Areas that rely on pumping lose pressure at once.'), t >= 12 ? 'bad' : 'warn');
     if (sew.length) item('🚽', $t`${sew.length} sewage pumping stations / treatment plants without power`, $t('Risk of untreated wastewater discharges into the river after a few hours.'), 'warn');

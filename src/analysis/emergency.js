@@ -73,7 +73,7 @@ export function createEmergency({ engine, ground, camera, canvas, bounds, mobile
   function paintLegend() {
     for (const b of legend.querySelectorAll('button[data-k]')) b.setAttribute('aria-checked', String(b.dataset.k === svc));
     const g = grids[svc], S = SERVICES[svc];
-    const cov = g ? $t`${Math.round(g.within * 100)} % of streets within ${S.target} min · ` : 'a calcular… · ';
+    const cov = g ? $t`${Math.round(g.within * 100)} % of streets within ${S.target} min · ` : $t('computing… · ');
     legend.querySelector('.emg-note').textContent = $t`${cov}${S.note}. ${svc === 'er' ? '' : $t('Best case: the nearest free unit, without the time to answer and triage the call. ')}OSM streets${engine.status?.() ? ', ' + engine.status() : ''}.`;
   }
 
@@ -199,11 +199,11 @@ export function createEmergency({ engine, ground, camera, canvas, bounds, mobile
     if (!grids[svc]) return;
     sel = p; drawRoute(p);
     const rows = ORDER.map((k) => {
-      const g = grids[k]; if (!g) return [SERVICES[k].short, 'a calcular…'];
+      const g = grids[k]; if (!g) return [SERVICES[k].short, $t('computing…')];
       const i = at(g, p[0], p[1]); const t = i >= 0 ? g.t[i] : NaN, L = i >= 0 ? g.label[i] : -1;
       const who = L >= 0 && srcs[k][L] ? srcs[k][L].n : '';
       const late = Number.isFinite(t) && t > SERVICES[k].target * 60 ? ' ⚠' : '';
-      return [SERVICES[k].short, Number.isFinite(t) ? `${fmt(t)}${late}${who ? ' · ' + who : ''}` : 'sem acesso por estrada'];
+      return [SERVICES[k].short, Number.isFinite(t) ? `${fmt(t)}${late}${who ? ' · ' + who : ''}` : $t('no road access')];
     });
     card.show({
       title: $t('Response time'), sub: $t`${SERVICES[svc].label}: route drawn on the map`,
@@ -248,7 +248,7 @@ export function createEmergency({ engine, ground, camera, canvas, bounds, mobile
     status: () => {
       if (!on) return '';
       const g = grids[svc];
-      return g ? `${SERVICES[svc].label} · ${Math.round(g.within * 100)} % < ${SERVICES[svc].target} min` : busy ? 'a calcular…' : SERVICES[svc].label;
+      return g ? `${SERVICES[svc].label} · ${Math.round(g.within * 100)} % < ${SERVICES[svc].target} min` : busy ? $t('computing…') : SERVICES[svc].label;
     },
     legend,
     set(v) {

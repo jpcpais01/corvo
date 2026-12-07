@@ -22,7 +22,7 @@ export const SENSORS = [
   [/^(FLOCK|DOVE|SUPERDOVE)/, { kind: 'opt', max: 2, res: '3 m', own: $t('Planet (USA)'), agile: 0 }],
   [/BLACKSKY|^GLOBAL-\d/, { kind: 'opt', max: 30, res: '0,8 m', own: $t('BlackSky (USA)'), agile: 1 }],
   [/^(NUSAT|SATELLOGIC)/, { kind: 'opt', max: 30, res: '0,7 m', own: 'Satellogic', agile: 1 }],
-  [/^(ICEYE|CAPELLA|UMBRA)/, { kind: 'sar', min: 10, max: 45, res: '0,25–1 m', own: 'comercial (ICEYE/Capella/Umbra)', agile: 1 }],
+  [/^(ICEYE|CAPELLA|UMBRA)/, { kind: 'sar', min: 10, max: 45, res: '0,25–1 m', own: $t('commercial (ICEYE/Capella/Umbra)'), agile: 1 }],
   [/^(COSMO-SKYMED|CSG)/, { kind: 'sar', min: 18, max: 50, res: '0,8 m', own: $t('ASI / Defence (Italy, dual-use)'), agile: 1 }],
   [/^(TERRASAR|TANDEM|PAZ)/, { kind: 'sar', min: 18, max: 47, res: '0,25 m', own: $t('DLR / Hisdesat (Germany, Spain)'), agile: 1 }],
   [/^(RADARSAT|RCM)/, { kind: 'sar', min: 18, max: 50, res: '1 m', own: $t('CSA (Canada)'), agile: 1 }],
@@ -35,9 +35,9 @@ export const SENSORS = [
   [/^(ARIRANG|KOMPSAT|CAS500|GAOFEN|SUPERVIEW|JILIN|ZIYUAN|CARTOSAT|DEIMOS-2|NEMO|PRSC-EO|VNREDSAT|KAZEOSAT|DUBAISAT|PERUSAT|FORMOSAT|THEOS|ASNARO|ALSAT|PARS|SAUDISAT|HUANJING|CBERS|RESOURCESAT|IRS|DEIMOS-1)/, { kind: 'opt', max: 30, res: '0,5–5 m', own: $t('national / commercial agency'), agile: 1 }],
   [/^(NOAA 2[01]|SUOMI NPP|JPSS)/, { kind: 'dnb', max: 56, res: '375–750 m', own: $t('NOAA (USA)'), agile: 0 }],
   [/^DMSP/, { kind: 'mil', wx: 1, max: 56, res: '0,6 km', own: $t('US Space Force (weather)'), agile: 0 }],
-  [/^(METOP|FENGYUN 3|METEOR-M|AQUA|TERRA)\b/, { kind: 'wide', max: 55, res: '250 m–1 km', own: 'meteorologia', agile: 0 }],
+  [/^(METOP|FENGYUN 3|METEOR-M|AQUA|TERRA)\b/, { kind: 'wide', max: 55, res: '250 m–1 km', own: $t('weather'), agile: 0 }],
 ];
 // in orbit but no longer imaging (public mission status) — and fragments that carry the parent's name
 const DEAD = /^SENTINEL-1B\b| DEB\b|R\/B|\bOBJECT [A-Z]+$|\bAKM\b/;
 export function sensorOf(name) { if (DEAD.test(name)) return null; for (const [re, s] of SENSORS) if (re.test(name)) return s; return null; }
-export const KIND_PT = { opt: $t('optical'), sar: $t('SAR radar'), wide: 'largo campo', dnb: 'luzes noturnas', mil: 'militar' };
+export const KIND_PT = { opt: $t('optical'), sar: $t('SAR radar'), wide: $t('wide field'), dnb: $t('night lights'), mil: $t('military') };

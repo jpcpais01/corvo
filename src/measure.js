@@ -15,7 +15,7 @@ import * as THREE from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
 import { registerLayer } from './layers/registry.js';
 import { claimTap } from './pick.js';
-import { $t } from './i18n/index.js';
+import { $t, LOC } from './i18n/index.js';
 
 const ICON = '<path d="M3.5 16.5 16.5 3.5l4 4-13 13z"/><path d="m7 13 1.8 1.8M10 10l1.8 1.8M13 7l1.8 1.8"/>';
 const PICK = /^(terrain|buildings|ft_|fb_|fx_)/;
@@ -28,7 +28,7 @@ const HINT = {
 };
 
 // ─── numbers, the Portuguese way ───
-const nf = (v, d = 0) => v.toLocaleString('pt-PT', { minimumFractionDigits: d, maximumFractionDigits: d });
+const nf = (v, d = 0) => v.toLocaleString(LOC, { minimumFractionDigits: d, maximumFractionDigits: d });
 function len(m) {
   const a = Math.abs(m);
   if (a < 10) return [nf(m, 2), 'm'];
@@ -398,9 +398,9 @@ export function initMeasure({ scene, camera, canvas, farHidden = () => false, gr
       if (!H) { head('—'); rows([]); }
       else if (H.ground) { head(nf(H.top, 1), 'm de altitude'); rows([[$t('Ground'), $t('no building at this point')]]); }
       else {
-        head(nf(H.top - H.base, 1), 'm de altura');
+        head(nf(H.top - H.base, 1), $t('m tall'));
         const r = [[$t('Top'), `${nf(H.top, 1)} m alt.`], [$t('Base'), `${nf(H.base, 1)} m alt.`]];
-        if (heights.length > 1) { const P = heights[heights.length - 2]; r.push(['vs. anterior', sgn((H.top - H.base) - (P.top - P.base))], [$t('Distance'), lenS(Math.hypot(H.foot.x - P.foot.x, H.foot.z - P.foot.z))]); }
+        if (heights.length > 1) { const P = heights[heights.length - 2]; r.push([$t('vs. previous'), sgn((H.top - H.base) - (P.top - P.base))], [$t('Distance'), lenS(Math.hypot(H.foot.x - P.foot.x, H.foot.z - P.foot.z))]); }
         rows(r);
       }
     } else {

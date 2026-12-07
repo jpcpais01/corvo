@@ -12,7 +12,7 @@ import { createOverlay } from '../overlay.js';
 import { createLabels } from '../labels.js';
 import { claimTap } from '../../pick.js';
 import { intensityAvg, intensityAt, epiKm, siteTerm, roman, EMS, MMI_COL, TYPES, vIndex, meanDamage, damagePmf, GRADES, DMG_COL, SCENARIOS, scenarioBias, typeFor, SIGMA } from './model.js';
-import { $t } from '../../i18n/index.js';
+import { $t, CITY, LOC } from '../../i18n/index.js';
 
 // the viewer's local plane (same as api/_lib/geo.js)
 const LAT0 = 38.71375, LON0 = -9.13975, P0 = (LAT0 * Math.PI) / 180;
@@ -21,8 +21,8 @@ const fwd = (lat, lon) => [(lon - LON0) * M_LON, (lat - LAT0) * M_LAT];
 const inv = (x, y) => [LAT0 + y / M_LAT, LON0 + x / M_LON];
 const LISBOA = [38.7105, -9.1380];   // Baixa
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const f1 = (v) => (v == null ? '—' : v.toLocaleString('pt-PT', { minimumFractionDigits: 1, maximumFractionDigits: 1 }));
-const nf = (v) => Math.round(v).toLocaleString('pt-PT');
+const f1 = (v) => (v == null ? '—' : v.toLocaleString(LOC, { minimumFractionDigits: 1, maximumFractionDigits: 1 }));
+const nf = (v) => Math.round(v).toLocaleString(LOC);
 
 export const ICONS = {
   quake: '<path d="M2 12h4l2-5 3 10 3-14 3 12 2-3h3"/>',
@@ -51,7 +51,7 @@ export function initSeismic({ scene, camera, controls, canvas, ground, mobile, i
 
   const lisbonI = (q) => (q.mag == null ? null : intensityAvg(q.mag, epiKm(LISBOA[0], LISBOA[1], q), q.depth ?? 10));
   const ago = (t) => { const s = (Date.now() - t) / 1000; return s < 3600 ? $t`${Math.max(1, Math.round(s / 60))} min ago` : s < 86400 ? $t`${Math.round(s / 3600)} h ago` : $t`${Math.round(s / 86400)} d ago`; };
-  const when = (t) => new Date(t).toLocaleString('pt-PT', { timeZone: 'Europe/Lisbon', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  const when = (t) => new Date(t).toLocaleString(LOC, { timeZone: CITY.tz, day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
   const magCol = (m) => (m == null ? '#999' : m < 2 ? '#8fb3d9' : m < 3 ? '#5b8fd1' : m < 4 ? '#f2b134' : m < 5 ? '#ef7d2d' : '#d7301f');
 
   async function fetchQuakes() {

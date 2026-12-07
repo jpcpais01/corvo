@@ -486,7 +486,7 @@ export function createCars(ctx) {
             return {
               icon: '🚗', title: c.kind ? $t('Van') : $t('Car'), sub: street,
               lines: [`${Math.round(c.v * 3.6)} km/h`, Number.isFinite(r) ? $t`traffic on this street: ${Math.round(r * 100)}% of free-flow speed` : $t`street not measured: estimate for this hour${source === 'tomtom' ? $t(', adjusted to live traffic') : ''}`],
-              src: Number.isFinite(r) ? $t('live density and speed · TomTom') : 'densidade estimada',
+              src: Number.isFinite(r) ? $t('live density and speed · TomTom') : $t('estimated density'),
             };
           } });
         }

@@ -29,7 +29,7 @@ export function createPalette(ctx) {
       const C = co ? [{ g: $t('COORDINATES'), k: $t('DOSSIER'), t: `${co[1]}, ${co[2]}`, run: () => ctx.dossier.openPlace(+co[1].replace(',', '.'), +co[2].replace(',', '.'), { fly: true }) }] : [];
       const P = q.length >= 2 ? [...new Map((await loadPlaces()).filter((p) => m(p.name)).map((p) => [p.name, p])).values()].slice(0, 6).map((p) => ({ g: $t('PLACES'), k: $t('DOSSIER'), t: p.name, run: () => { const [lat, lon] = geo.toLatLon(p.x, p.y); ctx.dossier.openPlace(lat, lon, { name: p.name, fly: true }); } })) : [];
       const all = listLayers();
-      const L = all.filter((l) => l.group !== 'analise' && (m(l.label) || m(l.about || ''))).slice(0, q ? 8 : 5).map((l) => ({ g: $t('LAYERS'), k: l.on ? $t('ON') : $t('LAYER'), t: l.label, d: l.on ? 'desligar' : '', on: l.on, run: () => setLayer(l.id, !l.on) }));
+      const L = all.filter((l) => l.group !== 'analise' && (m(l.label) || m(l.about || ''))).slice(0, q ? 8 : 5).map((l) => ({ g: $t('LAYERS'), k: l.on ? $t('ON') : $t('LAYER'), t: l.label, d: l.on ? $t('turn off') : '', on: l.on, run: () => setLayer(l.id, !l.on) }));
       const T = all.filter((l) => l.group === 'analise' && (m(l.label) || m(l.about || ''))).slice(0, q ? 6 : 3).map((l) => ({ g: $t('TOOLS'), k: l.on ? $t('ACTIVE') : $t('TOOL'), t: l.label, on: l.on, run: () => setLayer(l.id, !l.on) }));
       const M = listActions().filter((a) => m(a.label)).map((a) => ({ g: $t('MODES'), k: a.active ? $t('ACTIVE') : $t('MODE'), t: a.label, d: a.key ? $t`key ${a.key}` : '', on: a.active, run: () => a.run() }));
       const Q = raw.length >= 3 && ctx.alf ? [{ g: $t('ANALYST'), k: $t('ASK'), t: `“${raw}”`, run: () => ctx.alf.ask(raw) }] : [];

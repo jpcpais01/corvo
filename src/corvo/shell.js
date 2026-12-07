@@ -164,7 +164,7 @@ export function createShell() {
       threat.querySelector('b').textContent = STATE[L];
       const r = live.filter((a) => a.sev >= 2).length, w = live.filter((a) => a.sev === 1).length;
       // the answer first: one plain sentence on the state of the city
-      threat.querySelector('.cx-say').textContent = r ? $t`${r} ${r > 1 ? 'alertas' : 'alerta'} to triage${w ? $t` · ${w} on watch` : ''}` : w ? $t`${w} ${w > 1 ? 'sinais' : 'sinal'} on watch, no alert` : $t('The city is within normal');
+      threat.querySelector('.cx-say').textContent = r ? $t`${r} ${r > 1 ? $t('alerts') : $t('alert')} to triage${w ? $t` · ${w} on watch` : ''}` : w ? $t`${w} ${w > 1 ? $t('signals') : $t('signal')} on watch, no alert` : $t('The city is within normal');
     }
     const feedsBtn = top.querySelector('.cx-feeds');
     function paintFeeds(rows, age) {

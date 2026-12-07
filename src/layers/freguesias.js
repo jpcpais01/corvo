@@ -6,12 +6,12 @@ import { createOverlay } from './overlay.js';
 import { ramp, rampCss } from './palette.js';
 import { createHousing } from './housing.js';
 import { geo } from './registry.js';
-import { $t } from '../i18n/index.js';
+import { $t, LOC } from '../i18n/index.js';
 
 const FILL = ['#f4a259', '#5b8e7d', '#bc4b51', '#8cb369', '#6c8ead', '#e9c46a', '#a77dc2'];   // 7 colours: neighbours never share
 export const DENS_STOPS = ['#fff7d6', '#fde39a', '#fdbf6f', '#f98e52', '#e8553f', '#c22a4f', '#8a1a63', '#4f0f5e'];
 const densF = (d) => Math.min(1, Math.max(0, Math.log10(Math.max(d, 1) / 1000) / Math.log10(25000 / 1000)));   // 1 000…25 000 /km², log
-const nf = (n) => Math.round(n).toLocaleString('pt-PT');
+const nf = (n) => Math.round(n).toLocaleString(LOC);
 
 export function createRegions({ ground, camera, controls, canvas, labelsF, labelsD, labelsH, box, mobile, card }) {
   const ov = createOverlay(box, mobile ? 768 : 1024, mobile ? 600 : 800);
@@ -143,7 +143,7 @@ export function createRegions({ ground, camera, controls, canvas, labelsF, label
 
   function setLabels() {
     labelsF.set([
-      ...frg.filter((f) => f.cells > 30).map((f) => ({ x: f.lx, y: f.ly, z: ground.at(f.lx, f.ly) + 40, maxD: 7500, cls: 'frg', html: `<b>${f.name}</b>${f.pop ? `<span>${nf(f.pop)} hab.</span>` : ''}`, onClick: () => select(frg.indexOf(f)) })),
+      ...frg.filter((f) => f.cells > 30).map((f) => ({ x: f.lx, y: f.ly, z: ground.at(f.lx, f.ly) + 40, maxD: 7500, cls: 'frg', html: `<b>${f.name}</b>${f.pop ? $t`<span>${nf(f.pop)} res.</span>` : ''}`, onClick: () => select(frg.indexOf(f)) })),
       ...conc.map((c) => { const f = frg.find((q) => q.mun === c.name && q.cells > 30); return f ? { x: f.lx, y: f.ly + 300, z: ground.at(f.lx, f.ly) + 120, minD: 7000, maxD: 30000, cls: 'conc', html: `<b>${c.name}</b>` } : null; }).filter(Boolean),
     ]);
     setHabLabels();
@@ -167,7 +167,7 @@ export function createRegions({ ground, camera, controls, canvas, labelsF, label
       return;
     }
     card.show({
-      title: f.name, sub: f.mun ? `freguesia · ${f.mun}` : 'freguesia', html: hab.card(f, frg), src: hab.source(),
+      title: f.name, sub: f.mun ? $t`parish · ${f.mun}` : $t('parish'), html: hab.card(f, frg), src: hab.source(),
       note: cmpPick ? $t('Tap another parish to compare') : '',
       actions: [{ label: cmpPick ? $t('Cancel comparison') : $t('Compare'), on: cmpPick, run: () => { cmpPick = !cmpPick; cmpA = cmpPick ? k : -1; painted = ''; habCard(k); } }],
       onClose: () => { sel = -1; cmpA = -1; cmpPick = false; painted = ''; },
@@ -180,11 +180,11 @@ export function createRegions({ ground, camera, controls, canvas, labelsF, label
     if (habOn) { habCard(k); return; }
     const f = frg[k], rank = f.dens ? frg.filter((q) => q.dens && q.dens > f.dens).length + 1 : null, nDens = frg.filter((q) => q.dens).length;
     card.show({
-      title: f.name, sub: f.mun ? `freguesia · ${f.mun}` : 'freguesia',
+      title: f.name, sub: f.mun ? $t`parish · ${f.mun}` : $t('parish'),
       rows: [
         f.pop ? [$t('Population'), `${nf(f.pop)}`] : null,
-        [$t('Area'), `${f.km2.toLocaleString('pt-PT', { maximumFractionDigits: 2 })} km²`],
-        f.dens ? [$t('Density'), `${nf(f.dens)} hab./km²`] : null,
+        [$t('Area'), `${f.km2.toLocaleString(LOC, { maximumFractionDigits: 2 })} km²`],
+        f.dens ? [$t('Density'), $t`${nf(f.dens)} res./km²`] : null,
         rank ? ['', $t`${rank}th densest of ${nDens} on the map`] : null,
       ].filter(Boolean),
       src: $t`${f.popSrc || $t('Census 2021')} · OSM/CAOP boundaries`, onClose: () => { sel = -1; painted = ''; },
@@ -243,7 +243,7 @@ export function createRegions({ ground, camera, controls, canvas, labelsF, label
     attach(s) { scene = s; },
     freguesias: {
       get on() { return fregOn; },
-      status: () => (fregOn && frg.length ? `${frg.length} freguesias` : ''),
+      status: () => (fregOn && frg.length ? $t`${frg.length} parishes` : ''),
       set(v) { fregOn = v; if (v) ensure(); else { ov.hide(fill); sync(); } },
     },
     densidade: {

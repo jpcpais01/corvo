@@ -21,7 +21,7 @@ import { createCrowds } from './crowds.js';
 import { createSatellite } from './satellite.js';
 import { initPattern } from '../analysis/pattern.js';
 import { initSeismic } from './seismic/index.js';
-import { $t } from '../i18n/index.js';
+import { $t, CITY } from '../i18n/index.js';
 
 const ICON = {
   temp: '<path d="M10 14.5V5a2 2 0 1 1 4 0v9.5a4 4 0 1 1-4 0z"/><path d="M12 11v6"/>',
@@ -99,7 +99,7 @@ export function initLayers({ renderer, scene, camera, controls, canvas, ground, 
     const d = weather.data; if (!d) return null;
     if (!hud || hud.live()) return d.current?.cloud_cover ?? null;
     const hr = d.hourly; if (!hr?.cloud_cover) return d.current?.cloud_cover ?? null;
-    const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Lisbon' }).format(new Date()), h = hud.hour();
+    const day = new Intl.DateTimeFormat('en-CA', { timeZone: CITY.tz }).format(new Date()), h = hud.hour();
     const i0 = hr.time.indexOf(`${day}T${String(Math.floor(h) % 24).padStart(2, '0')}:00`);
     if (i0 < 0) return d.current?.cloud_cover ?? null;
     const i1 = Math.min(i0 + 1, hr.time.length - 1), f = h - Math.floor(h);

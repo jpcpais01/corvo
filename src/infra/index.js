@@ -21,14 +21,14 @@ import { prepare, energise, parseSvc, feeds, BACKUP, LABEL, SUBKIND, CAT, cellOf
 import { createSim } from './sim.js';
 import './infra.css';
 import { cvClass, CV } from '../corvo/plate.js';
-import { $t } from '../i18n/index.js';
+import { $t, DP, KILO } from '../i18n/index.js';
 
 export const KV_COL = (kv) => (kv >= 400 ? '#e0362c' : kv >= 220 ? '#f07d16' : kv >= 150 ? '#b04fd8' : kv >= 60 ? '#1f7fd6' : '#16a37f');
 export const CAT_COL = { p: '#1f7fd6', w: '#17a2c4', t: '#7b55d6', f: '#e09a00', h: '#e5356f', e: '#d23a26', a: '#56677a' };
 const PYLON_H = (kv) => (kv >= 400 ? 52 : kv >= 220 ? 42 : kv >= 150 ? 36 : kv >= 60 ? 25 : 15);
 const ICON = '<path d="M13 2.5 5.5 13.5h5.5L9.5 21.5 18.5 9.5H13z"/>';
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-export const fmtN = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(1).replace('.', ',')} M` : n >= 1e4 ? `${Math.round(n / 1e3)} mil` : n >= 1000 ? `${(n / 1e3).toFixed(1).replace('.', ',')} mil` : String(Math.round(n)));
+export const fmtN = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(1).replace('.', DP)} M` : n >= 1e4 ? `${Math.round(n / 1e3)}${KILO}` : n >= 1000 ? `${(n / 1e3).toFixed(1).replace('.', DP)}${KILO}` : String(Math.round(n)));
 const CHIPS = [['p', $t('Power')], ['w', $t('Water')], ['t', 'Telecom'], ['f', $t('Fuel')], ['h', $t('Health and emergency')]];
 
 export function initInfra({ scene, camera, controls, canvas, live, mobile = false, invalidate = () => {}, night }) {
@@ -288,7 +288,7 @@ export function initInfra({ scene, camera, controls, canvas, live, mobile = fals
       const s = d.subs[sel.i], kvs = s.kv.length ? s.kv.join(' / ') + ' kV' : '';
       title = s.n || $t('Substation'); sub = `${SUBKIND[s.k] || $t('Substation')}${kvs ? ' · ' + kvs : ''}${s.op ? ' · ' + esc(s.op) : ''}`;
       const up = upstream(sel.i), sp = spof(sel.i), dn = downstream(sel.i), dep = dependents(sel.i);
-      if (s.p) { rows.push([$t('Supplies (est.)'), `${fmtN(s.pop)} residentes`]); highlight.area = M.primIx.get(sel.i); }
+      if (s.p) { rows.push([$t('Supplies (est.)'), $t`${fmtN(s.pop)} residents`]); highlight.area = M.primIx.get(sel.i); }
       const nf = feeds(M, sel.i);
       rows.push([$t('Feed'), !M.baseOn[sel.i] ? $t('no known link') : `${nf} ${nf === 1 ? $t('link') : $t('links')}${up.some((u) => u.inf != null) ? $t(' (includes inferred links)') : ''}`]);
       rows.push([$t('Single point of failure'), sp.length ? sp.slice(0, 3).map((x) => (x.sub != null ? esc(shortName(d.subs[x.sub].n) || $t('substation')) : $t`${d.groups[x.group].kv} kV line`)).join(', ') + (sp.length > 3 ? ` +${sp.length - 3}` : '') : $t('none: survives the loss of any single element (N-1)'), sp.length ? 'warn' : 'ok']);
@@ -304,7 +304,7 @@ export function initInfra({ scene, camera, controls, canvas, live, mobile = fals
       for (const t of dn) arcsL.push({ a: [s.x, s.y], b: [d.subs[t].x, d.subs[t].y], col: '#ff7a45' });
       if (up.some((u) => u.inf != null)) note = $t('Dashed links are inferred: OSM doesn\'t have every underground 60 kV cable; we assume two feeds (N-1) from the nearest substations at that voltage.');
     } else if (sel.type === 'plant') {
-      const p = d.plants[sel.i]; title = p.name || $t('Power plant'); sub = $t`${({ solar: 'solar', wind: $t('wind'), gas: $t('gas'), biogas: $t('biogas'), biomass: 'a biomassa', waste: $t('waste') })[p.src] || ''} plant · ${String(p.mw).replace('.', ',')} MW${p.op ? ' · ' + esc(p.op) : ''}`;
+      const p = d.plants[sel.i]; title = p.name || $t('Power plant'); sub = $t`${({ solar: 'solar', wind: $t('wind'), gas: $t('gas'), biogas: $t('biogas'), biomass: 'a biomassa', waste: $t('waste') })[p.src] || ''} plant · ${String(p.mw).replace('.', DP)} MW${p.op ? ' · ' + esc(p.op) : ''}`;
       rows.push([$t('Role in the grid'), $t('Feeds the grid; without the grid it trips (doesn\'t island-supply the city)')]);
       if (p.sub >= 0) { rows.push([$t('Connected to'), esc(d.subs[p.sub].n || $t('substation'))]); arcsL.push({ a: [p.x, p.y], b: [d.subs[p.sub].x, d.subs[p.sub].y], col: '#5fb84a' }); }
     } else {
@@ -384,7 +384,7 @@ export function initInfra({ scene, camera, controls, canvas, live, mobile = fals
   const legend = document.createElement('div'); legend.className = 'wx-legend inf-legend';
   const drawLegend = () => {
     legend.innerHTML = `<div class="inf-chips">${CHIPS.map(([k, n]) => `<button type="button" data-k="${k}" aria-checked="${cats.has(k)}"><i style="background:${CAT_COL[k === 'h' ? 'h' : k]}"></i>${n}</button>`).join('')}</div>`
-      + `<div class="inf-kv">${[[400, '400 kV'], [220, '220'], [150, '150'], [60, '60'], [30, '≤30']].map(([v, t]) => `<span><i style="background:${KV_COL(v)}"></i>${t}</span>`).join('')}<span class="cb"><i></i>cabo</span></div>`
+      + $t`<div class="inf-kv">${[[400, '400 kV'], [220, '220'], [150, '150'], [60, '60'], [30, '≤30']].map(([v, t]) => `<span><i style="background:${KV_COL(v)}"></i>${t}</span>`).join('')}<span class="cb"><i></i>cable</span></div>`
       + $t`<button type="button" class="inf-sim-open">Simulate cascading failures</button><small>OSM · estimates where open data is missing</small>`;
   };
   drawLegend();
@@ -396,7 +396,7 @@ export function initInfra({ scene, camera, controls, canvas, live, mobile = fals
   const handle = registerLayer({
     id: 'infra', label: $t('Infrastructure'), group: 'analysis', icon: ICON, legend,
     about: 'Critical infrastructure from OpenStreetMap: the power grid (REN/E-Redes substations, lines ≥30 kV as 3D pylons and wires, plants) and what depends on it (water works, pumping stations, reservoirs, telecom masts/exchanges/data centres, fuel depots/stations, hospitals, fire stations), with dependency links and single points of failure; plus a cascade simulator for failures (substations, lines, bridges, tunnels, streets, Metro lines)',
-    status: () => (!on ? '' : err ? 'erro a carregar' : !d ? $t('loading…') : impact ? sim.status() : $t`${d.subs.filter((s) => 'TD'.includes(s.k)).length} substations · ${d.lines.length} lines · ${d.assets.length} assets`),
+    status: () => (!on ? '' : err ? $t('loading error') : !d ? $t('loading…') : impact ? sim.status() : $t`${d.subs.filter((s) => 'TD'.includes(s.k)).length} substations · ${d.lines.length} lines · ${d.assets.length} assets`),
     set(v) {
       on = v; group.visible = v; labels.show(v);
       if (v) load().then(() => { placePylons(); placePins(); paintOverlay(); invalidate(); }).catch(() => {});

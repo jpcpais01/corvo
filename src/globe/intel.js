@@ -14,14 +14,14 @@
 // small pool of HTML labels, decluttered by priority each laid-out frame. Picking is one CPU pass on click.
 import * as THREE from 'three';
 import { createWorld } from './world.js';
-import { $t } from '../i18n/index.js';
+import { $t, LOC } from '../i18n/index.js';
 
 const NE = 'https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/';
 const D2R = Math.PI / 180;
 const CAMEO = { '01': $t('Statement'), '02': $t('Appeal'), '03': $t('Intent to cooperate'), '04': $t('Consultations'), '05': $t('Diplomatic cooperation'), '06': $t('Material cooperation'), '07': $t('Aid'), '08': $t('Concession'), '09': $t('Investigation'), 10: $t('Demand'), 11: $t('Disapproval'), 12: $t('Rejection'), 13: $t('Threat'), 14: $t('Protest'), 15: $t('Show of force'), 16: $t('Severed relations'), 17: $t('Coercion'), 18: $t('Assault'), 19: $t('Fighting'), 20: $t('Mass violence') };
 const SQK = { 7700: $t('EMERGENCY'), 7600: $t('RADIO FAILURE'), 7500: $t('UNLAWFUL INTERFERENCE') };
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const fmt = (n, d = 0) => (n == null || !isFinite(n) ? '—' : n.toLocaleString('pt-PT', { minimumFractionDigits: d, maximumFractionDigits: d }));
+const fmt = (n, d = 0) => (n == null || !isFinite(n) ? '—' : n.toLocaleString(LOC, { minimumFractionDigits: d, maximumFractionDigits: d }));
 const ago = (t) => { if (!t) return '—'; const s = Math.max(0, Date.now() / 1000 - t); return s < 90 ? `${Math.round(s)} s` : s < 5400 ? `${Math.round(s / 60)} min` : `${Math.round(s / 3600)} h`; };
 // a great-circle step: from (lat, lon) along a track (°) for d metres
 function step(lat, lon, trk, d) {
@@ -74,7 +74,7 @@ export function createIntel({ frame, gcam, scene, hud, mobile, invalidate, enter
     <div class="gx-marks" aria-hidden="true"></div>
     <article class="gx-card" hidden></article>`;
   const panel = hud.querySelector('.gx-panel'), marks = hud.querySelector('.gx-marks'), card = hud.querySelector('.gx-card');
-  hud.querySelector('.gx-src').textContent = `Fontes: ${attrib}; Natural Earth; adsb.lol (ODbL); aisstream.io; GDELT; Yahoo Finance.`;
+  hud.querySelector('.gx-src').textContent = $t`Sources: ${attrib}; Natural Earth; adsb.lol (ODbL); aisstream.io; GDELT; Yahoo Finance.`;
   hud.querySelector('.gx-fold').onclick = () => panel.classList.toggle('folded');
   if (mobile) panel.classList.add('folded');
   const FRESH = { live: $t('LIVE'), delay: $t('DELAY ≤15 MIN'), '15m': $t('EVERY 15 MIN'), static: $t('STATIC'), day: $t('YESTERDAY'), ...world.FRESH };
@@ -262,7 +262,7 @@ void main() {
     paintLayers(); invalidate();
   }
   async function pollNews() {
-    try { const j = await getJ('/api/globe?k=news'); D.news = j.c.map((c, i) => ({ ...c, id: 'n' + i })); L.news.st = { state: 'ok', n: j.c.length, t: j.t, note: `${j.events} eventos` }; paintNews(); }
+    try { const j = await getJ('/api/globe?k=news'); D.news = j.c.map((c, i) => ({ ...c, id: 'n' + i })); L.news.st = { state: 'ok', n: j.c.length, t: j.t, note: $t`${j.events} events` }; paintNews(); }
     catch (e) { L.news.st = { ...L.news.st, state: D.news.length ? 'ok' : 'err', note: e.message }; }
     paintLayers(); invalidate();
   }
@@ -397,7 +397,7 @@ void main() {
       h = $t`<header><span class="gx-cap">${em ? 'SQUAWK ' + d.sqk : $t('MILITARY AIRCRAFT')}</span><h3>${esc(d.cs || d.hex.toUpperCase())}</h3>${badge('air')}</header>
         ${em ? `<p class="gx-alert">${em}</p>` : ''}
         ${row($t('Type'), esc(d.desc || d.type))}${row($t('Registration'), esc(d.reg))}${row('ICAO 24', esc(d.hex.toUpperCase()))}
-        ${row('Altitude', d.alt === -1 ? 'no solo' : d.alt != null ? `${fmt(d.alt)} ft` : '—')}${row($t('Speed'), d.gs != null ? `${fmt(d.gs)} kt` : '—')}${row($t('Heading'), d.trk != null ? `${fmt(d.trk)}°` : '—')}
+        ${row('Altitude', d.alt === -1 ? $t('on the ground') : d.alt != null ? `${fmt(d.alt)} ft` : '—')}${row($t('Speed'), d.gs != null ? `${fmt(d.gs)} kt` : '—')}${row($t('Heading'), d.trk != null ? `${fmt(d.trk)}°` : '—')}
         ${row($t('Position'), `${d.lat.toFixed(3)}, ${d.lon.toFixed(3)}`)}${row($t('Reason'), esc(d.why))}
         <p class="gx-note">Position estimated between readings (heading and speed). Only aircraft that transmit ADS-B/MLAT and are heard by the community network appear.</p>`;
     } else if (s.layer === 'sea') {
@@ -411,7 +411,7 @@ void main() {
       h = $t`<header><span class="gx-cap">INDEX · ${esc(d.place || '')}</span><h3>${esc(d.name)}</h3>${badge('mkt')}</header>
         <div class="gx-big ${d.c >= 0 ? 'up' : 'dn'}"><b>${fmt(d.p, 2)}</b><span>${d.c >= 0 ? '▲' : '▼'} ${fmt(Math.abs(d.c), 2)}%</span></div>
         ${path ? `<svg class="gx-spark" viewBox="0 0 300 48" preserveAspectRatio="none"><polyline points="${path}"/></svg>` : ''}
-        ${row($t('Previous close'), fmt(d.prev, 2))}${row($t('Market'), d.open ? 'aberto' : 'fechado')}${row($t('Last quote'), d.t ? new Date(d.t * 1000).toLocaleString('pt-PT', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' }) : '—')}${row($t('Currency'), esc(d.cur))}
+        ${row($t('Previous close'), fmt(d.prev, 2))}${row($t('Market'), d.open ? $t('open') : $t('closed'))}${row($t('Last quote'), d.t ? new Date(d.t * 1000).toLocaleString(LOC, { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' }) : '—')}${row($t('Currency'), esc(d.cur))}
         <p class="gx-note">Yahoo Finance; quotes delayed up to ~15 min.</p>`;
     } else if (s.layer === 'news') {
       h = $t`<header><span class="gx-cap">NEWS · ${esc(CAMEO[d.root] || $t('EVENT'))}</span><h3>${esc(d.place)}</h3>${badge('news')}</header>

@@ -8,7 +8,7 @@ import { registerAction } from '../layers/registry.js';
 import './photo.css';
 import { captureDepth, prepare, enhance, fidelity } from './aiphoto.js';
 import { loadPlaces, describe } from './place.js';
-import { $t } from '../i18n/index.js';
+import { $t, MONTHS as MON_I18N, DP } from '../i18n/index.js';
 
 const SIZES = [{ id: '1080p', s: 1080 }, { id: '2K', s: 1440 }, { id: '4K', s: 2160 }];   // short side, as in "1080p"
 const ICON = '<path d="M3 8.5h3l2-2.5h8l2 2.5h3V19H3z"/><circle cx="12" cy="13" r="3.4"/><path d="M18 11h.01"/>';
@@ -102,7 +102,7 @@ export function initPhoto({ renderer, camera, canvas, controls, mobile, hooks })
       while (!job.cancelled) {
         const p = hooks.pending(), n = p.n ?? p, key = (p.list || []).join('|'), now = performance.now();
         if (key !== lastKey) { lastKey = key; since = now; }   // progress = the set of things waited on changed
-        msg.textContent = n ? $t`loading detail · ${n}` : 'a assentar a luz…';
+        msg.textContent = n ? $t`loading detail · ${n}` : $t('settling the light…');
         calm = n ? 0 : calm + 1;
         if (calm >= 6) break;   // nothing wanted or in flight for ~0.6 s: shadows have redrawn over the new tiles
         if (n && (now - since > STALL || now - t0 > CAP)) { missing = p.list || []; console.warn('photo: shooting without', missing); break; }
@@ -143,7 +143,7 @@ export function initPhoto({ renderer, camera, canvas, controls, mobile, hooks })
   function show(r, v) {   // v: the picture on show (the original or the AI version); save and share follow it
     done.querySelector('img').src = v.url;
     done.querySelector('.ph-info b').textContent = `${v.W} × ${v.H}`;
-    done.querySelector('.ph-info small').textContent = `${(v.blob.size / 1048576).toFixed(1).replace('.', ',')} MB · JPEG${v === r.ai ? ' · neural' : ''}${r.missing?.length ? $t` · without ${r.missing.length} ${r.missing.length > 1 ? 'pormenores' : 'pormenor'} (slow network)` : ''}`;
+    done.querySelector('.ph-info small').textContent = `${(v.blob.size / 1048576).toFixed(1).replace('.', DP)} MB · JPEG${v === r.ai ? ' · neural' : ''}${r.missing?.length ? $t` · without ${r.missing.length} ${r.missing.length > 1 ? 'pormenores' : 'pormenor'} (slow network)` : ''}`;
     const badge = $('.ph-badge');
     badge.hidden = v !== r.ai || r.ai.score == null;
     if (!badge.hidden) { badge.textContent = $t`${r.ai.score}% true to the geometry`; badge.dataset.q = r.ai.score >= 80 ? 'hi' : r.ai.score >= 70 ? 'mid' : 'lo'; }
@@ -173,7 +173,7 @@ export function initPhoto({ renderer, camera, canvas, controls, mobile, hooks })
     const ai = $('.ph-ai'), label = ai.querySelector('span'), ac = new AbortController(), t0 = performance.now();
     aiJob = ac; ai.classList.add('busy'); ai.classList.remove('err');
     const tick = setInterval(() => { label.textContent = $t`Processing · ${Math.round((performance.now() - t0) / 1000)} s · tap to cancel`; }, 250);
-    label.textContent = 'A processar…';
+    label.textContent = $t('Processing…');
     try {
       const prep = await prepare(r.blob, r.depth);   // cropped to the model's exact shape: sent, scored and shown as "Original"
       $('.ph-real').disabled = true;
@@ -183,7 +183,7 @@ export function initPhoto({ renderer, camera, canvas, controls, mobile, hooks })
       r.base = { blob: prep.blob, url: URL.createObjectURL(prep.blob), name: r.name.replace(/\.jpg$/, '-recorte.jpg'), W: prep.W, H: prep.H };
       r.ai = { blob, url: URL.createObjectURL(blob), name: r.name.replace(/\.jpg$/, '-neural.jpg'), W: bmp.width, H: bmp.height, score: null };
       bmp.close?.();
-      label.textContent = 'A medir a fidelidade…';
+      label.textContent = $t('Measuring fidelity…');
       try { r.ai.score = await fidelity(prep.depth, prep.blob, blob); } catch (e) { console.warn('score', e); }
       window.__photo.lastAI = { real: realMode && !!r.place, place: r.place?.text, W: r.ai.W, H: r.ai.H, bytes: blob.size, score: r.ai.score, ms: Math.round(performance.now() - t0) };
       ai.hidden = true; $('.ph-real').hidden = true; $('.ph-seg').hidden = false;
@@ -200,7 +200,7 @@ export function initPhoto({ renderer, camera, canvas, controls, mobile, hooks })
 
 
   // ─── saved views: the exact camera (position, aim, lens) and its light (hour, month, weather), kept on this device ───
-  const KEY = 'ilisboa.views', MONTHS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+  const KEY = 'ilisboa.views', MONTHS = MON_I18N;
   const load = () => { try { const v = JSON.parse(localStorage.getItem(KEY)); return Array.isArray(v) ? v : []; } catch { return []; } };
   let views = load(), renaming = null, undo = null, toastT = 0, tween = 0;
   const store = () => { try { localStorage.setItem(KEY, JSON.stringify(views)); return true; } catch { return false; } };

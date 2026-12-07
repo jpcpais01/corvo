@@ -8,12 +8,12 @@ import * as THREE from 'three';
 import { createOverlay } from './overlay.js';
 import { ramp, rampCss } from './palette.js';
 import { geo } from './registry.js';
-import { $t } from '../i18n/index.js';
+import { $t, CITY, LOC } from '../i18n/index.js';
 
 export const CROWD_STOPS = ['#2f6f9f', '#3f9fb0', '#7cc8a0', '#e6e07a', '#f6b24c', '#ee6a3a', '#d42e4b', '#9c0f5c'];   // calm blue → hot magenta
 const HA = 0.156 * 0.156 * 100;                                  // hectares per cell (2.43)
 const fOf = (pha) => Math.min(1, Math.max(0, Math.log10(Math.max(pha, 1) / 5) / Math.log10(1000 / 5)));   // 5…1 000 people/ha, log
-const nf = (n) => Math.round(n).toLocaleString('pt-PT');
+const nf = (n) => Math.round(n).toLocaleString(LOC);
 const rnd = (n) => (n >= 10000 ? Math.round(n / 1000) * 1000 : n >= 1000 ? Math.round(n / 100) * 100 : n >= 100 ? Math.round(n / 10) * 10 : Math.round(n));
 const LAT0 = 38.71375, LON0 = -9.13975;   // the viewer's projection (pipeline/build.mjs)
 const p0 = (LAT0 * Math.PI) / 180;
@@ -31,7 +31,7 @@ function dayType(d) {
   if (fixed.includes(md) || [off(-2), off(0), off(60)].includes(md)) return 'domingo';
   return d.getDay() === 0 ? 'domingo' : d.getDay() === 6 ? 'sabado' : 'util';
 }
-const lisbonNow = () => { const s = new Date().toLocaleString('en-US', { timeZone: 'Europe/Lisbon' }); return new Date(s); };
+const lisbonNow = () => { const s = new Date().toLocaleString('en-US', { timeZone: CITY.tz }); return new Date(s); };
 
 export function createCrowds({ ground, camera, canvas, labels, card, hud, mobile }) {
   let meta = null, cap = null, fid = null, ov = null, people = null, loading = null, on = false, painted = '', sel = null, frTot = null;
@@ -144,11 +144,11 @@ export function createCrowds({ ground, camera, canvas, labels, card, hud, mobile
     const mx = Math.max(...day, 1), f = fid[i] ? meta.fr[fid[i] - 1] : null;
     const spark = `<svg class="cr-spark" viewBox="0 0 240 44" preserveAspectRatio="none"><path d="M0 44 ${day.map((v, h) => `L${(h / 23) * 240} ${44 - (v / mx) * 40}`).join(' ')} L240 44Z"/><line x1="${(t.h / 23) * 240}" x2="${(t.h / 23) * 240}" y1="0" y2="44"/></svg><div class="cr-ax"><span>0h</span><span>6h</span><span>12h</span><span>18h</span><span>24h</span></div>`;
     card.show({
-      title: $t`≈ ${nf(rnd(tot))} people`, sub: $t`in this 156 m block · ${nf(rnd(tot / HA))}/ha · ${t.type === 'util' ? $t('weekday') : t.type === 'sabado' ? $t('Saturday') : 'domingo/feriado'} ${String(Math.floor(t.h)).padStart(2, '0')}h${String(Math.round((t.h % 1) * 60)).padStart(2, '0')}`,
+      title: $t`≈ ${nf(rnd(tot))} people`, sub: $t`in this 156 m block · ${nf(rnd(tot / HA))}/ha · ${t.type === 'util' ? $t('weekday') : t.type === 'sabado' ? $t('Saturday') : $t('Sunday/holiday')} ${String(Math.floor(t.h)).padStart(2, '0')}h${String(Math.round((t.h % 1) * 60)).padStart(2, '0')}`,
       rows: [
         ...parts.filter((p) => p[1] / tot > 0.04).sort((a, b) => b[1] - a[1]).map((p) => [p[0], `${Math.round((p[1] / tot) * 100)} %`]),
         f && frTot ? [$t('Parish now'), `${nf(rnd(frTot[fid[i]]))} · ${f.name}`] : null,
-        f?.pop ? ['', `${nf(f.pop)} residentes (Censos 2021)`] : null,
+        f?.pop ? ['', $t`${nf(f.pop)} residents (Census 2021)`] : null,
         ...lastCorr.filter((c) => c.kind === 'rain' || Math.hypot(c.e.x - cellXY(Math.floor(i / meta.W), i % meta.W)[0], c.e.y - cellXY(Math.floor(i / meta.W), i % meta.W)[1]) < 3 * (40 + 2.5 * Math.sqrt(c.e.n))).map((c) => [$t('Live'), c.label]),
       ].filter(Boolean),
       html: spark,

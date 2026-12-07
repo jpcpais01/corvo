@@ -8,7 +8,7 @@ import { listLayers, setLayer, geo } from '../layers/registry.js';
 import { svg, I } from './icons.js';
 import { mgrs, dec, dms, ago, esc, lisHM } from './geo.js';
 import { km, kindLabel } from './alerts.js';
-import { $t } from '../i18n/index.js';
+import { $t, CITY, DP } from '../i18n/index.js';
 
 const KEY = 'corvo.case';
 const sevWord = ['INFO', $t('WATCH'), $t('ALERT')];
@@ -62,7 +62,7 @@ export function createDossier(ctx) {
     if (!focus || focus.hidden) return null;
     const t = focus.querySelector('.ti, b, h3, h2, strong')?.textContent?.trim() || $t('Entity');
     const sub = focus.querySelector('small, .s, p')?.textContent?.trim() || '';
-    return { title: t.slice(0, 90), sub: sub.slice(0, 140), kind: (focus.className.match(/(\w+)-card/) || [, 'entidade'])[1].toUpperCase() };
+    return { title: t.slice(0, 90), sub: sub.slice(0, 140), kind: (focus.className.match(/(\w+)-card/) || [, $t('entity')])[1].toUpperCase() };
   };
 
   // ── the case ──
@@ -99,7 +99,7 @@ export function createDossier(ctx) {
     if (near === 'loading') return $t('<p class="cx-muted">reading the signals around…</p>');
     const sigs = near?.sigs || [];
     if (!sigs.length) return $t('<p class="cx-muted">No collector signals within 1.5 km.</p>');
-    const now = new Date(), parts = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Lisbon', hour: 'numeric', minute: 'numeric', hourCycle: 'h23' }).formatToParts(now);
+    const now = new Date(), parts = new Intl.DateTimeFormat('en-GB', { timeZone: CITY.tz, hour: 'numeric', minute: 'numeric', hourCycle: 'h23' }).formatToParts(now);
     const slot = Math.min(95, (+parts.find((p) => p.type === 'hour').value * 4) + Math.floor(+parts.find((p) => p.type === 'minute').value / 15));
     // the freshest observed slot, compared with normal ± spread
     const pick = sigs.filter((s) => s.o?.some((v) => v != null)).slice(0, 6);
@@ -135,7 +135,7 @@ export function createDossier(ctx) {
           <div><dt>WGS-84</dt><dd>${dec(lat, lon)}</dd></div>
           <div><dt>DMS</dt><dd>${dms(lat, 'N', 'S')} ${dms(lon, 'E', 'O')}</dd></div>
           ${subject.alt != null ? $t`<div><dt>ELEV</dt><dd>${subject.alt} m${subject.roof ? $t` · building ${subject.roof} m` : ''}</dd></div>` : ''}
-          <div><dt>FROM {CITY}</dt><dd>${km(38.7223, -9.1393, lat, lon).toFixed(1).replace('.', ',')} km</dd></div>
+          <div><dt>FROM {CITY}</dt><dd>${km(38.7223, -9.1393, lat, lon).toFixed(1).replace('.', DP)} km</dd></div>
         </dl>` : ''}
         <div class="cx-acts">
           ${hasPos ? $t`<button type="button" class="cx-btn" data-act="fly">${svg(I.fly)}View</button>` : ''}
@@ -147,7 +147,7 @@ export function createDossier(ctx) {
         </div></section>`;
       if (hasPos) {
         const around = ctx.alerts.near(lat, lon, 2).filter((x) => x.a.id !== it.id).slice(0, 6);
-        html += $t`<section class="cx-sec"><h6 class="cx-cap">AROUND · 2 KM <b>${around.length}</b></h6>${around.length ? around.map(({ a: x, d }) => `<button type="button" class="cx-row s${x.sev}" data-alert="${esc(x.id)}"><i class="sv"></i><span class="t"><b>${esc(x.title)}</b><small>${esc(x.kind)} · ${d < 1 ? Math.round(d * 1000) + ' m' : d.toFixed(1).replace('.', ',') + ' km'}</small></span></button>`).join('') : $t('<p class="cx-muted">No alerts within 2 km.</p>')}</section>`;
+        html += $t`<section class="cx-sec"><h6 class="cx-cap">AROUND · 2 KM <b>${around.length}</b></h6>${around.length ? around.map(({ a: x, d }) => `<button type="button" class="cx-row s${x.sev}" data-alert="${esc(x.id)}"><i class="sv"></i><span class="t"><b>${esc(x.title)}</b><small>${esc(x.kind)} · ${d < 1 ? Math.round(d * 1000) + ' m' : d.toFixed(1).replace('.', DP) + ' km'}</small></span></button>`).join('') : $t('<p class="cx-muted">No alerts within 2 km.</p>')}</section>`;
         if (km(38.72, -9.14, lat, lon) < 60) html += $t`<section class="cx-sec"><h6 class="cx-cap">PATTERN OF LIFE · TODAY VS NORMAL</h6><div class="cx-legendline"><i class="o"></i>observed<i class="e"></i>normal<i class="b"></i>±1σ</div>${sigRows()}</section>`;
       }
     } else if (!f) {

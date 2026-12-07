@@ -143,7 +143,7 @@ export function initGnss() {
       const c = cells().find((x) => x[0] === sel);
       const tip = panel.querySelector('.gn-tip') || panel.querySelector('aside').appendChild(Object.assign(document.createElement('div'), { className: 'gn-tip' }));
       const s = data?.hist?.series?.[sel];
-      tip.innerHTML = c ? `<b>${la.toFixed(2)}°, ${lo.toFixed(2)}°</b> · ${(pct(c[1], c[2]) * 100).toFixed(1)}% degradado · ${c[1]} obs` + (s ? spark(s) : '') : $t`<b>${la.toFixed(2)}°, ${lo.toFixed(2)}°</b> · no aircraft in this window`;
+      tip.innerHTML = c ? $t`<b>${la.toFixed(2)}°, ${lo.toFixed(2)}°</b> · ${(pct(c[1], c[2]) * 100).toFixed(1)}% degraded · ${c[1]} obs` + (s ? spark(s) : '') : $t`<b>${la.toFixed(2)}°, ${lo.toFixed(2)}°</b> · no aircraft in this window`;
     });
     fetch('/intel-land.json').then((r) => r.json()).then((j) => { land = j; }).catch(() => {});
     raf = requestAnimationFrame(draw);

@@ -15,6 +15,7 @@
 //   → { id, type: 'grid', box, W, H, cell, t: Float32Array (s; Infinity = not reached), label: Uint16Array (winning source + 1),
 //       stats }, and { id, type: 'progress', stage } on the way.
 //   { id, type: 'explain', x, y } → { id, type: 'path', total, legs: [...], line: [{ kind, pts: [[x, y]…] }] } for the last result.
+import { $t } from '../i18n/index.js';
 const WALK = 1.33;   // m/s on the flat (4.8 km/h)
 const BOARD = { bus: 45, tram: 45, lift: 30, metro: 90, train: 120, lightrail: 45, ferry: 150 };   // s from the street to the vehicle (stairs down, gates, platforms; a bus a minute early)
 const ALIGHT = { bus: 0, tram: 0, lift: 0, metro: 60, train: 60, lightrail: 0, ferry: 60 };
@@ -453,7 +454,7 @@ async function reach(q, post) {
   const seeds = [];
   const snapV = siren ? 10 : WALK;   // a crew already in the vehicle rolls out of the station; everyone else walks to the street
   for (const s of sources) for (const [n, dd] of around(s.x, s.y, need)) seeds.push([n, s.t0 + dd / snapV, s.i + 1]);
-  if (!seeds.length) return { error: 'sem ruas perto deste ponto' };
+  if (!seeds.length) return { error: $t('no streets near this point') };
   const near = (x, y) => sources.some((s) => Math.hypot(x - s.x, y - s.y) < fineR - 1500);
   let res, rap = null, stopSeeds = [];
   if (mode === 'car') res = await dijkstra(seeds, { mode, maxT: park ? maxT - PARK : maxT, reverse, ensure: ensureCar(sources, fineR) });
@@ -481,7 +482,7 @@ async function reach(q, post) {
   await waterReady;
   post({ stage: 'mapa' });
   const grid = raster(res, { mode, maxT: park ? maxT - PARK : maxT, reverse, near, park, fixed: q.box ? { box: q.box, res: q.res } : null });
-  if (!grid) return { error: 'nada ao alcance' };
+  if (!grid) return { error: $t('nothing in reach') };
   last = { q, mode, res, rap, seeds, sources, reverse, park };
   let reachedStops = 0; if (rap) for (let s = 0; s < rap.P.S; s++) if (rap.best[s] < q.sec + maxT && rap.bestK[s] > 0) reachedStops++;
   return { ...grid, stats: { nodes: res.settled.length, edges: H, stops: reachedStops, live: live && !!flow?.size } };

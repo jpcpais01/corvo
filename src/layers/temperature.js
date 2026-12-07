@@ -3,7 +3,7 @@
 // a fixed −10…40 °C scale would paint it one flat colour); the legend gives the real numbers.
 import { createOverlay } from './overlay.js';
 import { ramp, rampCss } from './palette.js';
-import { $t } from '../i18n/index.js';
+import { $t, LOC } from '../i18n/index.js';
 
 export const TEMP_STOPS = ['#3b3fb5', '#2f78e0', '#1db2d6', '#2fc79a', '#94d24a', '#efd03a', '#f79a2b', '#e5502a', '#b11f2e'];
 
@@ -72,7 +72,7 @@ function createScalar({ weather, ground, bounds, labels, box, field, ok = () => 
   return api;
 }
 
-const fmt1 = (t) => t.toLocaleString('pt-PT', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const fmt1 = (t) => t.toLocaleString(LOC, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
 export function createTemperature(o) {
   return createScalar({ ...o, field: o.weather.temp, stops: TEMP_STOPS, step: 0.5, minSpan: 2, fmt: fmt1, unit: '°C', stationValue: (q) => q.T,

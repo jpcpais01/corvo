@@ -1,5 +1,5 @@
 // Coordinates the way an analyst writes them: decimal, DMS, MGRS (WGS-84 UTM grid), and a date-time group.
-import { $t } from '../i18n/index.js';
+import { $t, CITY, LOC } from '../i18n/index.js';
 const D = Math.PI / 180;
 
 export const dms = (v, pos, neg) => {
@@ -36,8 +36,8 @@ export function dtg(d = new Date()) {
   const p = (v) => String(v).padStart(2, '0');
   return `${p(d.getUTCDate())}${p(d.getUTCHours())}${p(d.getUTCMinutes())}Z ${MO[d.getUTCMonth()]} ${String(d.getUTCFullYear()).slice(2)}`;
 }
-export const lisHMS = new Intl.DateTimeFormat('pt-PT', { timeZone: 'Europe/Lisbon', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' });
-export const lisHM = new Intl.DateTimeFormat('pt-PT', { timeZone: 'Europe/Lisbon', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
-export const ago = (t) => { const m = Math.round((Date.now() / 1000 - t) / 60); return m < 1 ? 'agora' : m < 60 ? `${m} min` : m < 2880 ? `${Math.round(m / 60)} h` : `${Math.round(m / 1440)} d`; };
+export const lisHMS = new Intl.DateTimeFormat(LOC, { timeZone: CITY.tz, hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' });
+export const lisHM = new Intl.DateTimeFormat(LOC, { timeZone: CITY.tz, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+export const ago = (t) => { const m = Math.round((Date.now() / 1000 - t) / 60); return m < 1 ? $t('now') : m < 60 ? `${m} min` : m < 2880 ? `${Math.round(m / 60)} h` : `${Math.round(m / 1440)} d`; };
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 export const fold = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();

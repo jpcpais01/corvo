@@ -13,7 +13,7 @@ import { registerLayer } from '../layers/registry.js';
 import { claimTap, tapClaimed, setProbe } from '../pick.js';
 import { createEta, prepRoute } from '../../shared/eta.js';
 import { cvClass, CV } from '../corvo/plate.js';
-import { $t } from '../i18n/index.js';
+import { $t, CITY, LOC } from '../i18n/index.js';
 
 const R_MODEL = 650, R_PIN = 1500, R_METRO = 4200;   // m from the camera
 const MAXM = 1500;
@@ -205,9 +205,9 @@ export function initStations({ scene, camera, canvas, live, mobile = false, inva
   function close() { selected = null; clearInterval(tick); card.hidden = true; card.classList.remove('in'); place(); invalidate(); }
 
   const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  const clock = (t) => new Date(t * 1000).toLocaleTimeString('pt-PT', { timeZone: 'Europe/Lisbon', hour: '2-digit', minute: '2-digit' });
+  const clock = (t) => new Date(t * 1000).toLocaleTimeString(LOC, { timeZone: CITY.tz, hour: '2-digit', minute: '2-digit' });
   function when(inS, t, live = true) {
-    if (inS < 45) return live ? 'a chegar' : 'agora';
+    if (inS < 45) return live ? 'a chegar' : $t('now');
     const m = Math.round(inS / 60);
     return m <= 45 ? `${m} min` : clock(t);
   }
@@ -224,7 +224,7 @@ export function initStations({ scene, camera, canvas, live, mobile = false, inva
       const by = new Map();
       for (const r of metroRows || []) { const k = r.line + '|' + r.dest; (by.get(k) || by.set(k, []).get(k)).push(r); }
       body = by.size ? [...by.values()].map((a) => `<li><span class="bd" style="background:${a[0].colour};color:${contrast(a[0].colour)}">${esc(LINE_SHORT(a[0].line))}</span><span class="hd">${esc(a[0].dest)}</span><span class="et est">≈ ${when(a[0].inS - (now - mNow), now + a[0].inS)}</span><span class="nx">${a.slice(1, 3).map((x) => '≈ ' + when(x.inS - (now - mNow), now + x.inS)).join(' · ')}</span></li>`).join('')
-        : `<li class="none">${metroRows ? $t('No trains now (the Metro runs from 6:30 to 1:00).') : 'a calcular…'}</li>`;
+        : `<li class="none">${metroRows ? $t('No trains now (the Metro runs from 6:30 to 1:00).') : $t('computing…')}</li>`;
       foot = $t('<span class="est">≈ estimated</span> from the typical timetable: the Metro doesn\'t publish train positions');
     } else {
       const ops = [...new Set(g.m.map((m) => OPNAME[m.op]))].join(' · ');

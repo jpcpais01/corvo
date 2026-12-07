@@ -18,7 +18,7 @@ import { LineGeometry } from 'three/addons/lines/LineGeometry.js';
 import { overlayUniforms as U } from '../materials.js';
 import { registerLayer, geo } from './registry.js';
 import { claimTap } from '../pick.js';
-import { $t } from '../i18n/index.js';
+import { $t, LOC } from '../i18n/index.js';
 
 const R_EFF = 6371000 / (1 - 0.13);   // Earth radius with standard refraction
 const RE_K = 1 / (2 * R_EFF);
@@ -394,7 +394,7 @@ export function initSight({ renderer, scene, camera, controls, canvas, ground, m
   // heights: 0.5 m to 300 m on a log scale (a person, a window, a rooftop, a drone, a tower)
   const H0 = 0.5, H1 = 300, toH = (v) => H0 * (H1 / H0) ** (v / 1000), toV = (h) => Math.round((Math.log(h / H0) / Math.log(H1 / H0)) * 1000);
   const snapH = (h) => (h < 3 ? Math.round(h * 10) / 10 : h < 20 ? Math.round(h * 2) / 2 : h < 100 ? Math.round(h) : Math.round(h / 5) * 5);
-  const nf1 = new Intl.NumberFormat('pt-PT', { maximumFractionDigits: 1 }), nf2 = new Intl.NumberFormat('pt-PT', { maximumFractionDigits: 2 });
+  const nf1 = new Intl.NumberFormat(LOC, { maximumFractionDigits: 1 }), nf2 = new Intl.NumberFormat(LOC, { maximumFractionDigits: 2 });
   const fmtH = (h) => `${nf1.format(h)} m`;
   const fmtD = (d) => (d < 1000 ? `${Math.round(d)} m` : `${nf2.format(d / 1000)} km`);
   $('.h').value = toV(state.h); $('.th').value = toV(state.th);
@@ -438,7 +438,7 @@ export function initSight({ renderer, scene, camera, controls, canvas, ground, m
     const out = $('.out'), A = state.A;
     $('.ms').textContent = state.ms ? `${Math.round(state.ms)} ms` : '';
     if (!A) { out.innerHTML = `<p class="hint">${state.mode === 'p2p' ? $t('Tap the map at the starting point.') : $t('Tap the map to place the observer.')}</p>`; return; }
-    const where = A.roof ? 'no telhado' : $t('above the ground');
+    const where = A.roof ? $t('on the roof') : $t('above the ground');
     let html = '';
     if (state.mode === 'p2p') {
       const r = state.res;
@@ -513,8 +513,8 @@ export function initSight({ renderer, scene, camera, controls, canvas, ground, m
       paint();
     },
     status: () => {
-      if (!state.A) return 'toque no mapa';
-      if (state.mode === 'p2p' && state.res) return state.res.blocked ? 'sem linha de vista' : $t('in view');
+      if (!state.A) return $t('tap the map');
+      if (state.mode === 'p2p' && state.res) return state.res.blocked ? $t('no line of sight') : $t('in view');
       return state.area ? $t`${fmtH(state.h)} · ${Math.round(state.area.share * 100)} % visible` : fmtH(state.h);
     },
   });
