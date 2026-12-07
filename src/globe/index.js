@@ -263,7 +263,7 @@ export function initGlobe({ renderer, camera, controls, canvas, origin, sunDir, 
     earth.uniforms.uCloudK.value = (intel.layers.clouds.on ? 1 : 0) * sstep(4e5, 1.2e6, alt);
     // the city's look (TÁTICA / REAL: the sign of the renderer's exposure, src/corvo/view.js), and the coast as a hairline
     const tac = renderer.toneMappingExposure < 0;
-    earth.uniforms.uTac.value = tac ? 1 : 0; earth.uniforms.uCoastK.value = (tac ? 0.8 : 0.22 * sstep(2.5e5, 1.5e6, alt)) * (1 - sstep(1.5e6, 3.5e6, alt));   // (from orbit: the vector coast, intel.js)
+    earth.uniforms.uTac.value = tac ? 1 : 0; earth.uniforms.uCoastK.value = (tac ? 0.7 : 0.22) * sstep(2.5e5, 7e5, alt) * (1 - sstep(1.5e6, 3.5e6, alt));   // (the relief's land mask is ~300 m: no line from close up)   // (from orbit: the vector coast, intel.js)
     stars.material.uniforms.uPx.value = renderer.getPixelRatio(); stars.material.uniforms.uFade.value = sstep(2e5, 2e6, alt);
     intel.beforeRender(alt);
     const ac = renderer.autoClear, cc = renderer.getClearColor(new THREE.Color()), ca = renderer.getClearAlpha();
