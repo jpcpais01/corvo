@@ -80,6 +80,11 @@ float kind = floor(vStyle.x + .5), variant = floor(vStyle.y + .5), bw = max(vSty
 float seed = floor(vStyle.z * 4096. + .5) / 4096.;   // snap: perspective interpolation wobbles a constant in the last bits, and the hashes amplify that into speckle up close
 vec3 base = diffuseColor.rgb;
 vec3 col = base;
+// screen derivatives taken once, here, in uniform control flow: inside the kind/bay branches below a 2×2 pixel quad can
+// straddle two faces that take different branches (the face table decides kind per pixel), and a derivative there is
+// undefined (on ANGLE/D3D it reads garbage: window grids and recesses that swim and pop as the view moves)
+vec2 cvSX = dFdx(vSurf), cvSY = dFdy(vSurf), cvFU = vec2(dFdx(fract(vSurf.x)), dFdy(fract(vSurf.x))); vec3 cvWX = dFdx(vWP), cvWY = dFdy(vWP);
+vec2 cvFW = abs(cvSX) + abs(cvSY);   // fwidth(vSurf)
 float rough = .9, glassAmt = 0., glow = 0., flood = 0.;
 float grime = vnoise(vWP.xz * .35 + vWP.y * .2) * .5 + vnoise(vWP.xz * 1.7 + vWP.y) * .5;
 vec3 stoneC = vec3(.80, .76, .68);
@@ -119,16 +124,16 @@ if (kind < .5) {                                  // plain trims, chimneys
   if (kind < 1.5 && bays > .5 && y < top - .15) {
     float bx = vSurf.x, bi = floor(bx), fu = fract(bx);
     float ux = (fu - .5) * bw;                               // metres from bay centre
-    float pxm = max(fwidth(bx) * bw, fwidth(y)) + 1e-4;
+    float pxm = max(cvFW.x * bw, cvFW.y) + 1e-4;
     float aa = pxm * .7;
     float far = smoothstep(.38, 1.05, pxm);   // windows hold until a bay is ~1 px wide
     if (far > .995) {   // far façades: the window grid alone, box-filtered (cheap, and it holds from ~1 m a pixel out to the horizon)
       float wf = hasG > .5 ? (era > 6.5 ? .66 + .3 * d1 : era > 4.5 ? .5 + .3 * d1 : .42) : variant > 2.5 && variant < 3.5 ? (ms < .28 ? .94 : ms < .7 ? .84 : .5) : variant > 7.5 ? .55 : .44;
-      float cxw = fpulse(bx, .5 - wf * .5, .5 + wf * .5, fwidth(bx));
-      float above = step(gh, y), cyw = mix(.45, fpulse((y - gh) / fh, .28, .86, fwidth(y) / fh), above);
+      float cxw = fpulse(bx, .5 - wf * .5, .5 + wf * .5, cvFW.x);
+      float above = step(gh, y), cyw = mix(.45, fpulse((y - gh) / fh, .28, .86, cvFW.y / fh), above);
       float win = cxw * cyw;
       col = mix(col, vec3(.13, .15, .18), win * .8);
-      glow = .8 * win * mix(step(h21(vec2(floor(bx), floor((y - gh) / fh)) + seed), uLit), uLit, smoothstep(.5, 1.5, fwidth(bx)));   // lit windows, averaged once a bay is under a pixel
+      glow = .8 * win * mix(step(h21(vec2(floor(bx), floor((y - gh) / fh)) + seed), uLit), uLit, smoothstep(.5, 1.5, cvFW.x));   // lit windows, averaged once a bay is under a pixel
     } else {
     float isG = step(y, gh);
     float fi = isG > .5 ? 0. : 1. + floor((y - gh) / fh);
@@ -278,10 +283,10 @@ if (kind < .5) {                                  // plain trims, chimneys
     float inGlass = rect(vec2(-ww * .5 + fr, y0 + fr), vec2(ww * .5 - fr, y1 - fr), p, aa);
     // the opening is a real recess: the glass stands ~22 cm back, so seen at an angle the ray meets a jamb, the head or the
     // sill before it reaches the glass (parallax from the view direction on the wall's own frame)
-    vec3 dPx = dFdx(vWP), dPy = dFdy(vWP);
+    vec3 dPx = cvWX, dPy = cvWY;
     vec3 Nw = normalize(cross(dPx, dPy)); vec3 Vw = normalize(cameraPosition - vWP); if (dot(Nw, Vw) < 0.) Nw = -Nw;
-    float dux = dFdx(ux), duy = dFdy(ux);
-    vec3 Tu = abs(dux) > abs(duy) ? (dPx - vec3(0., dFdx(y), 0.)) / dux : (dPy - vec3(0., dFdy(y), 0.)) / duy;
+    float dux = cvFU.x * bw, duy = cvFU.y * bw;
+    vec3 Tu = abs(dux) > abs(duy) ? (dPx - vec3(0., cvSX.y, 0.)) / dux : (dPy - vec3(0., cvSY.y, 0.)) / duy;
     Tu = normalize(Tu - Nw * dot(Tu, Nw) + 1e-5);
     float vn = max(dot(Vw, Nw), .12), depth = (variant > 2.5 && variant < 3.5 ? .12 : .24) * (1. - far);
     vec2 pg = p - vec2(dot(Vw, Tu), Vw.y) / vn * depth;           // where the ray meets the glass plane
@@ -412,7 +417,7 @@ if (kind < .5) {                                  // plain trims, chimneys
   }
 } else if (kind < 3.5 || kind > 4.5 && kind < 5.5) {      // roof tiles (3) and mansard (5)
   vec2 t = vSurf;
-  float pxm = max(fwidth(t.x), fwidth(t.y)) + 1e-4, aa = pxm;
+  float pxm = max(cvFW.x, cvFW.y) + 1e-4, aa = pxm;
   float far = smoothstep(.08, .26, pxm);
   float row = floor(t.y / .34), fv = fract(t.y / .34);
   float cu = t.x / .23 + .5 * mod(row, 2.), ci = floor(cu), fuu = fract(cu);
@@ -434,14 +439,14 @@ if (kind < .5) {                                  // plain trims, chimneys
   }
 } else if (kind < 4.5) {                                   // flat roofs / terraces
   vec2 t = vSurf;
-  float pxm = max(fwidth(t.x), fwidth(t.y)) + 1e-4;
+  float pxm = max(cvFW.x, cvFW.y) + 1e-4;
   float grid = max(box1(-.02, .02, fract(t.x / .6) - .5, pxm), box1(-.02, .02, fract(t.y / .6) - .5, pxm)) * (1. - smoothstep(.05, .15, pxm));
   col = base * (.88 + .14 * grime) * (1. - .1 * grid);
   col *= 1. - .14 * smoothstep(.45, .85, vnoise(vWP.xz * .18 + seed * 7.)) - .06 * smoothstep(.6, .9, vnoise(vWP.xz * .9));   // ponding stains, patched membrane
   rough = .95;
 } else {                                                   // dressed lioz stone (monuments, castle, churches)
   vec2 t = vec2(vSurf.x * (vInfo.z > .5 ? bw : 1.), vSurf.y);
-  float pxm = max(fwidth(t.x), fwidth(t.y)) + 1e-4;
+  float pxm = max(cvFW.x * (vInfo.z > .5 ? bw : 1.), cvFW.y) + 1e-4;
   float row = floor(t.y / .48);
   float j = max(box1(-.02, .02, fract(t.y / .48) - .5, pxm), box1(-.02, .02, fract(t.x / .95 + .5 * mod(row, 2.)) - .5, pxm)) * (1. - smoothstep(.05, .2, pxm));
   col = base * (.86 + .16 * grime) * (1. - .22 * j) * (.95 + .1 * h21(vec2(floor(t.x / .95), row) + seed));

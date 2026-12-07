@@ -86,17 +86,9 @@ function pass2Shader(s, layer) {
   const must = (src, a, b, all) => { if (!src.includes(a)) throw new Error('visbuf: shader changed: ' + a.slice(0, 40)); return all ? src.split(a).join(b) : src.replace(a, b); };
   s.vertexShader = 'void main() { gl_Position = vec4(position.xy * 2., 0., 1.); }';
   let f = s.fragmentShader;
-  let lio = f.indexOf('// dressed lioz stone');
-  if (lio < 0) throw new Error('visbuf: lioz branch moved');
-  // lioz: t.x = vSurf.x · (bw or 1), so its width scales the same way
-  f = f.slice(0, lio) + must(f.slice(lio), 'fwidth(t.x)', '(abs(vbSX.x) + abs(vbSY.x)) * (vInfo.z > .5 ? bw : 1.)');
-  f = must(f, 'fwidth(bx)', '(abs(vbSX.x) + abs(vbSY.x))', true);
-  f = must(f, 'fwidth(y)', '(abs(vbSX.y) + abs(vbSY.y))', true);
-  f = must(f, 'fwidth(t.x)', '(abs(vbSX.x) + abs(vbSY.x))', true);
-  f = must(f, 'fwidth(t.y)', '(abs(vbSX.y) + abs(vbSY.y))', true);
-  f = must(f, 'dFdx(vWP)', 'vbWX', true); f = must(f, 'dFdy(vWP)', 'vbWY', true);
-  f = must(f, 'dFdx(ux)', '(vbFX.x * bw)', true); f = must(f, 'dFdy(ux)', '(vbFX.y * bw)', true);
-  f = must(f, 'dFdx(y)', 'vbSX.y', true); f = must(f, 'dFdy(y)', 'vbSY.y', true);
+  // the building colour code takes its derivatives once, in one line at the top (src/materials.js): read them from step 1
+  const HOIST = 'vec2 cvSX = dFdx(vSurf), cvSY = dFdy(vSurf), cvFU = vec2(dFdx(fract(vSurf.x)), dFdy(fract(vSurf.x))); vec3 cvWX = dFdx(vWP), cvWY = dFdy(vWP);';
+  f = must(f, HOIST, 'vec2 cvSX = vbSX, cvSY = vbSY, cvFU = vbFX; vec3 cvWX = vbWX, cvWY = vbWY;');
   if (/dFdx|dFdy|fwidth/.test(f)) throw new Error('visbuf: an unmapped derivative is left in the building shader');
   // three's physical lighting adds 'geometry roughness' from the normal's screen derivative: per face the normal is one constant,
   // so on the forward path that derivative is exactly 0 (a 2×2 quad never spans two faces); across a full-screen pass it isn't

@@ -672,7 +672,7 @@ async function addMeshlets(tile, obj) {
 async function load(tile, mode) {
   const upgrade = tile.state === 2;   // mid → full: the mid copy stays on screen until the full one is in
   tile.state = upgrade ? 2 : 1; tile.loading = mode; const gen = (tile.gen = (tile.gen || 0) + 1);
-  const drop = (o) => o.traverse((m) => { if (m.isMesh) { m.geometry.dispose(); freeMat(m.material); } });
+  const drop = (o) => o.traverse((m) => { if (m.isMesh) { if (m.userData.faceRange) { faceTab?.detach(m); visBuf?.remove(m); } m.geometry.dispose(); freeMat(m.material); } });   // (face records too: a mid → full swap used to leak the old copy's, and the table grew all session)
   try {
     await wake(tile.a);
     const gltf = await loader.loadAsync(url(tile.a, tile.t.file));
