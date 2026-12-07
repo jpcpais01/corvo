@@ -8,13 +8,14 @@ import { listLayers, setLayer, geo } from '../layers/registry.js';
 import { svg, I } from './icons.js';
 import { mgrs, dec, dms, ago, esc, lisHM } from './geo.js';
 import { km, kindLabel } from './alerts.js';
+import { $t } from '../i18n/index.js';
 
 const KEY = 'corvo.case';
-const sevWord = ['INFO', 'VIGIA', 'ALERTA'];
+const sevWord = ['INFO', $t('WATCH'), $t('ALERT')];
 
 export function createDossier(ctx) {
   let subject = null, focus = null, near = null, nearFor = '', places = null;
-  let kase = { name: 'Caso sem nome', notes: '', items: [] };
+  let kase = { name: $t('Unnamed case'), notes: '', items: [] };
   try { kase = { ...kase, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { /* fresh */ }
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(kase)); } catch { /* private mode */ } };
   const loadPlaces = () => (places ??= fetch('/landmarks.json').then((r) => r.json()).then((j) => j.items.map((it) => ({ name: it[1], x: it[6], y: it[7], kind: it[5] }))).catch(() => []));
@@ -59,7 +60,7 @@ export function createDossier(ctx) {
   function setFocus(el) { focus = el; ctx.refresh?.(); }
   const focusInfo = () => {
     if (!focus || focus.hidden) return null;
-    const t = focus.querySelector('.ti, b, h3, h2, strong')?.textContent?.trim() || 'Entidade';
+    const t = focus.querySelector('.ti, b, h3, h2, strong')?.textContent?.trim() || $t('Entity');
     const sub = focus.querySelector('small, .s, p')?.textContent?.trim() || '';
     return { title: t.slice(0, 90), sub: sub.slice(0, 140), kind: (focus.className.match(/(\w+)-card/) || [, 'entidade'])[1].toUpperCase() };
   };
@@ -75,7 +76,7 @@ export function createDossier(ctx) {
   function subjectItem() {
     if (!subject) return null;
     if (subject.type === 'alert') { const a = subject.a; return { id: a.id, type: 'alert', kind: a.kind, sev: a.sev, title: a.title, where: a.where || '', why: a.why || '', lat: a.lat, lon: a.lon, t: a.t }; }
-    return { id: subject.id, type: 'place', kind: 'LOCAL', title: subject.name || subject.near?.name ? `Junto a ${subject.name || subject.near.name}` : 'Local marcado', where: mgrs(subject.lat, subject.lon), lat: subject.lat, lon: subject.lon, t: subject.t };
+    return { id: subject.id, type: 'place', kind: $t('PLACE'), title: subject.name || subject.near?.name ? $t`Near ${subject.name || subject.near.name}` : $t('Marked place'), where: mgrs(subject.lat, subject.lon), lat: subject.lat, lon: subject.lon, t: subject.t };
   }
 
   // ── today's signals near the point (observed vs normal, 96 quarter-hours) ──
@@ -85,7 +86,7 @@ export function createDossier(ctx) {
     try { const r = await fetch(`/api/events?pattern=near&lat=${lat}&lon=${lon}&r=1500`); near = r.ok ? await r.json() : null; } catch { near = null; }
     if (nearFor === k) ctx.refresh();
   }
-  const SIG = { tr: 'Trânsito · velocidade / livre', bs: 'Autocarros · velocidade', ln: 'Linha', ap: 'Aeroporto', sh: 'Navios', lo: 'Carga' };
+  const SIG = { tr: $t('Traffic · speed / free-flow'), bs: $t('Buses · speed'), ln: $t('Line'), ap: $t('Airport'), sh: $t('Ships'), lo: $t('Cargo') };
   function spark(s, slot) {
     const W = 280, H = 44, n = 96, xs = (i) => (i / (n - 1)) * W;
     const vals = [...s.o, ...s.e].filter((v) => v != null), hi = Math.max(1e-6, ...vals) * 1.08, ys = (v) => H - 2 - (v / hi) * (H - 6);
@@ -95,9 +96,9 @@ export function createDossier(ctx) {
     return `<svg class="cx-spark" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">${band}<path class="e" d="${line(s.e)}"/><path class="o" d="${line(s.o)}"/><line class="now" x1="${xs(slot)}" x2="${xs(slot)}" y1="0" y2="${H}"/></svg>`;
   }
   function sigRows() {
-    if (near === 'loading') return '<p class="cx-muted">a ler os sinais à volta…</p>';
+    if (near === 'loading') return $t('<p class="cx-muted">reading the signals around…</p>');
     const sigs = near?.sigs || [];
-    if (!sigs.length) return '<p class="cx-muted">Sem sinais do coletor a menos de 1,5 km.</p>';
+    if (!sigs.length) return $t('<p class="cx-muted">No collector signals within 1.5 km.</p>');
     const now = new Date(), parts = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Lisbon', hour: 'numeric', minute: 'numeric', hourCycle: 'h23' }).formatToParts(now);
     const slot = Math.min(95, (+parts.find((p) => p.type === 'hour').value * 4) + Math.floor(+parts.find((p) => p.type === 'minute').value / 15));
     // the freshest observed slot, compared with normal ± spread
@@ -106,7 +107,7 @@ export function createDossier(ctx) {
       let i = slot; while (i > 0 && s.o[i] == null) i--;
       const o = s.o[i], e = s.e[i], sd = s.sd?.[i] || 0, z = sd > 0 && o != null && e != null ? (o - e) / sd : 0;
       const cls = Math.abs(z) >= 3 ? 's2' : Math.abs(z) >= 2 ? 's1' : 's0';
-      const kind = s.key.split(':')[0], name = s.label || `${SIG[kind] || kind} · célula ${s.key.split(':')[1]}`;
+      const kind = s.key.split(':')[0], name = s.label || $t`${SIG[kind] || kind} · cell ${s.key.split(':')[1]}`;
       const val = (v) => (v == null ? '—' : kind === 'tr' || kind === 'bs' ? `${Math.round(v * 100)}%` : (+v).toFixed(1).replace(/\.0$/, ''));
       return `<div class="cx-sig ${cls}"><div class="l"><span>${esc(name)}</span><small>${s.d} m</small></div>${spark(s, slot)}<div class="v"><b>${val(o)}</b><small>normal ${val(e)}${sd ? ` · ${z >= 0 ? '+' : ''}${z.toFixed(1)}σ` : ''}</small></div></div>`;
     }).join('');
@@ -118,45 +119,45 @@ export function createDossier(ctx) {
     let html = '';
     if (f) {
       const id = `fc:${f.title}`;
-      html += `<section class="cx-sec"><h6 class="cx-cap">EM FOCO · ${esc(f.kind)}</h6><div class="cx-focus"><div><b>${esc(f.title)}</b>${f.sub ? `<small>${esc(f.sub)}</small>` : ''}</div>
-        <button type="button" class="cx-btn ${pinned(id) ? 'on' : ''}" data-pinfocus="${esc(id)}">${svg(I.pin)}${pinned(id) ? 'No caso' : 'Fixar'}</button></div></section>`;
+      html += $t`<section class="cx-sec"><h6 class="cx-cap">IN FOCUS · ${esc(f.kind)}</h6><div class="cx-focus"><div><b>${esc(f.title)}</b>${f.sub ? `<small>${esc(f.sub)}</small>` : ''}</div>
+        <button type="button" class="cx-btn ${pinned(id) ? 'on' : ''}" data-pinfocus="${esc(id)}">${svg(I.pin)}${pinned(id) ? $t('In case') : $t('Pin')}</button></div></section>`;
     }
     if (subject) {
       const it = subjectItem(), lat = it.lat, lon = it.lon, hasPos = isFinite(lat);
       if (hasPos && km(38.72, -9.14, lat, lon) < 60) loadNear(lat, lon);
       const a = subject.type === 'alert' ? subject.a : null;
-      html += `<section class="cx-sec cx-subject ${a ? 's' + a.sev : ''}">
-        <div class="cx-tagrow"><span class="cx-tag ${a ? 's' + a.sev : 'acc'}">${a ? `${sevWord[a.sev]} · ${esc(a.kind)}` : 'LOCAL'}</span>${a?.t ? `<span class="cx-mono dim">${ago(a.t)}</span>` : ''}${a?.src ? `<span class="cx-mono dim">${esc(a.src)}</span>` : ''}</div>
+      html += $t`<section class="cx-sec cx-subject ${a ? 's' + a.sev : ''}">
+        <div class="cx-tagrow"><span class="cx-tag ${a ? 's' + a.sev : 'acc'}">${a ? `${sevWord[a.sev]} · ${esc(a.kind)}` : $t('PLACE')}</span>${a?.t ? `<span class="cx-mono dim">${ago(a.t)}</span>` : ''}${a?.src ? `<span class="cx-mono dim">${esc(a.src)}</span>` : ''}</div>
         <h3 class="${a ? '' : 'place'}">${esc(it.title)}</h3>${a?.where ? `<p class="wh">${esc(a.where)}</p>` : ''}${a?.why ? `<p class="wy">${esc(a.why)}</p>` : ''}
-        ${subject.near ? `<p class="wh">${subject.near.d} m de ${esc(subject.near.name)}</p>` : ''}
-        ${hasPos ? `<dl class="cx-kv">
+        ${subject.near ? $t`<p class="wh">${subject.near.d} m from ${esc(subject.near.name)}</p>` : ''}
+        ${hasPos ? $t`<dl class="cx-kv">
           <div><dt>MGRS</dt><dd>${mgrs(lat, lon)}</dd></div>
           <div><dt>WGS-84</dt><dd>${dec(lat, lon)}</dd></div>
           <div><dt>DMS</dt><dd>${dms(lat, 'N', 'S')} ${dms(lon, 'E', 'O')}</dd></div>
-          ${subject.alt != null ? `<div><dt>COTA</dt><dd>${subject.alt} m${subject.roof ? ` · edifício ${subject.roof} m` : ''}</dd></div>` : ''}
-          <div><dt>DE LISBOA</dt><dd>${km(38.7223, -9.1393, lat, lon).toFixed(1).replace('.', ',')} km</dd></div>
+          ${subject.alt != null ? $t`<div><dt>ELEV</dt><dd>${subject.alt} m${subject.roof ? $t` · building ${subject.roof} m` : ''}</dd></div>` : ''}
+          <div><dt>FROM {CITY}</dt><dd>${km(38.7223, -9.1393, lat, lon).toFixed(1).replace('.', ',')} km</dd></div>
         </dl>` : ''}
         <div class="cx-acts">
-          ${hasPos ? `<button type="button" class="cx-btn" data-act="fly">${svg(I.fly)}Ver</button>` : ''}
-          ${hasPos ? `<button type="button" class="cx-btn" data-act="sight">${svg(I.sight)}Linha de vista</button><button type="button" class="cx-btn" data-act="reach">${svg(I.reach)}Alcance</button>` : ''}
+          ${hasPos ? $t`<button type="button" class="cx-btn" data-act="fly">${svg(I.fly)}View</button>` : ''}
+          ${hasPos ? $t`<button type="button" class="cx-btn" data-act="sight">${svg(I.sight)}Line of sight</button><button type="button" class="cx-btn" data-act="reach">${svg(I.reach)}Reach</button>` : ''}
           <button type="button" class="cx-btn" data-act="replay">${svg(I.replay)}Replay</button>
-          <button type="button" class="cx-btn" data-act="ask">${svg(I.ask)}Perguntar</button>
-          <button type="button" class="cx-btn pri ${pinned(it.id) ? 'on' : ''}" data-act="pin">${svg(I.pin)}${pinned(it.id) ? 'No caso' : 'Fixar no caso'}</button>
-          ${a ? `<button type="button" class="cx-btn" data-act="ack">${svg(I.check)}${a.ack ? 'Reabrir' : 'Visto'}</button>` : ''}
+          <button type="button" class="cx-btn" data-act="ask">${svg(I.ask)}Ask</button>
+          <button type="button" class="cx-btn pri ${pinned(it.id) ? 'on' : ''}" data-act="pin">${svg(I.pin)}${pinned(it.id) ? $t('In case') : $t('Pin to case')}</button>
+          ${a ? `<button type="button" class="cx-btn" data-act="ack">${svg(I.check)}${a.ack ? $t('Reopen') : $t('Seen')}</button>` : ''}
         </div></section>`;
       if (hasPos) {
         const around = ctx.alerts.near(lat, lon, 2).filter((x) => x.a.id !== it.id).slice(0, 6);
-        html += `<section class="cx-sec"><h6 class="cx-cap">À VOLTA · 2 KM <b>${around.length}</b></h6>${around.length ? around.map(({ a: x, d }) => `<button type="button" class="cx-row s${x.sev}" data-alert="${esc(x.id)}"><i class="sv"></i><span class="t"><b>${esc(x.title)}</b><small>${esc(x.kind)} · ${d < 1 ? Math.round(d * 1000) + ' m' : d.toFixed(1).replace('.', ',') + ' km'}</small></span></button>`).join('') : '<p class="cx-muted">Nenhum alerta a menos de 2 km.</p>'}</section>`;
-        if (km(38.72, -9.14, lat, lon) < 60) html += `<section class="cx-sec"><h6 class="cx-cap">PADRÃO DE VIDA · HOJE VS NORMAL</h6><div class="cx-legendline"><i class="o"></i>observado<i class="e"></i>normal<i class="b"></i>±1σ</div>${sigRows()}</section>`;
+        html += $t`<section class="cx-sec"><h6 class="cx-cap">AROUND · 2 KM <b>${around.length}</b></h6>${around.length ? around.map(({ a: x, d }) => `<button type="button" class="cx-row s${x.sev}" data-alert="${esc(x.id)}"><i class="sv"></i><span class="t"><b>${esc(x.title)}</b><small>${esc(x.kind)} · ${d < 1 ? Math.round(d * 1000) + ' m' : d.toFixed(1).replace('.', ',') + ' km'}</small></span></button>`).join('') : $t('<p class="cx-muted">No alerts within 2 km.</p>')}</section>`;
+        if (km(38.72, -9.14, lat, lon) < 60) html += $t`<section class="cx-sec"><h6 class="cx-cap">PATTERN OF LIFE · TODAY VS NORMAL</h6><div class="cx-legendline"><i class="o"></i>observed<i class="e"></i>normal<i class="b"></i>±1σ</div>${sigRows()}</section>`;
       }
     } else if (!f) {
-      html += `<section class="cx-sec cx-empty">${svg(I.dossier)}<p><b>Sem sujeito.</b> Abra um alerta, procure um local (⌘K) ou faça clique direito na cidade (toque longo no telemóvel) para abrir o dossiê desse ponto.</p></section>`;
+      html += $t`<section class="cx-sec cx-empty">${svg(I.dossier)}<p><b>No subject.</b> Open an alert, search for a place (⌘K) or right-click the city (long-press on a phone) to open that spot's dossier.</p></section>`;
     }
     // the case
-    html += `<section class="cx-sec cx-case"><h6 class="cx-cap">CASO <b>${kase.items.length}</b><button type="button" class="cx-lnk" data-act="clear" ${kase.items.length ? '' : 'hidden'}>limpar</button></h6>
-      <input class="cx-in cx-casename" value="${esc(kase.name)}" maxlength="60" aria-label="Nome do caso" spellcheck="false">
-      ${kase.items.map((x) => `<div class="cx-row cx-item s${x.sev ?? -1}" data-item="${esc(x.id)}"><i class="sv"></i><span class="t"><b>${esc(x.title)}</b><small>${esc(x.kind)} · ${esc(x.where || '')} · fixado ${lisHM.format(new Date(x.at * 1000))}</small></span><button type="button" class="cx-ic" data-unpin="${esc(x.id)}" aria-label="Retirar do caso">${svg(I.close)}</button></div>`).join('') || '<p class="cx-muted">Fixe sujeitos aqui para os seguir e levar ao briefing.</p>'}
-      <textarea class="cx-in cx-notes" rows="4" placeholder="Notas do analista: hipóteses, o que confirmar, próximos passos…" spellcheck="false">${esc(kase.notes)}</textarea></section>`;
+    html += $t`<section class="cx-sec cx-case"><h6 class="cx-cap">CASE <b>${kase.items.length}</b><button type="button" class="cx-lnk" data-act="clear" ${kase.items.length ? '' : 'hidden'}>clear</button></h6>
+      <input class="cx-in cx-casename" value="${esc(kase.name)}" maxlength="60" aria-label="Case name" spellcheck="false">
+      ${kase.items.map((x) => $t`<div class="cx-row cx-item s${x.sev ?? -1}" data-item="${esc(x.id)}"><i class="sv"></i><span class="t"><b>${esc(x.title)}</b><small>${esc(kindLabel(x.kind))} · ${esc(x.where || '')} · pinned ${lisHM.format(new Date(x.at * 1000))}</small></span><button type="button" class="cx-ic" data-unpin="${esc(x.id)}" aria-label="Remove from case">${svg(I.close)}</button></div>`).join('') || $t('<p class="cx-muted">Pin subjects here to follow them and take them to the briefing.</p>')}
+      <textarea class="cx-in cx-notes" rows="4" placeholder="Analyst notes: hypotheses, what to confirm, next steps…" spellcheck="false">${esc(kase.notes)}</textarea></section>`;
     body.innerHTML = html;
     const it = subjectItem();
     body.onclick = (e) => {
@@ -174,10 +175,10 @@ export function createDossier(ctx) {
       else if (act === 'sight') { const [x, y] = geo.toLocal(it.lat, it.lon); setLayer('linha-vista', true); setTimeout(() => window.__sight?.place?.(x, y), 50); ctx.flyTo(it.lat, it.lon, 1400); }
       else if (act === 'reach') { const [x, y] = geo.toLocal(it.lat, it.lon); setLayer('alcance', true); setTimeout(() => window.__reach?.setOrigin?.(x, y), 50); ctx.flyTo(it.lat, it.lon, 4000); }
       else if (act === 'replay') { setLayer('replay', true); if (isFinite(it.lat)) ctx.flyTo(it.lat, it.lon, 3000); }
-      else if (act === 'ask') ctx.alf?.ask?.(isFinite(it.lat) ? `Analisa o que se passa em ${it.lat.toFixed(5)}, ${it.lon.toFixed(5)} (${it.title}). O que é anormal agora e porquê?` : `Analisa: ${it.title}`);
+      else if (act === 'ask') ctx.alf?.ask?.(isFinite(it.lat) ? $t`Analyse what is happening at ${it.lat.toFixed(5)}, ${it.lon.toFixed(5)} (${it.title}). What is abnormal right now, and why?` : $t`Analyse: ${it.title}`);
     };
     body.querySelector('.cx-notes').oninput = (e) => { kase.notes = e.target.value; save(); };
-    body.querySelector('.cx-casename').oninput = (e) => { kase.name = e.target.value || 'Caso sem nome'; save(); };
+    body.querySelector('.cx-casename').oninput = (e) => { kase.name = e.target.value || $t('Unnamed case'); save(); };
   }
 
   return {

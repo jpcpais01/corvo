@@ -16,6 +16,7 @@
 // Past ±85.05° (where mercator ends) two caps of ice close the poles.
 import * as THREE from 'three';
 import { ATMOS_GLSL, RG, RT, transmittanceLUT } from './atmos.js';
+import { $t } from '../i18n/index.js';
 
 const R = RG * 1000;
 export const IMG = (z, x, y) => `https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2024_3857/default/g/${z}/${y}/${x}.jpg`;
@@ -25,7 +26,7 @@ const CLD = (d, z, x, y) => `https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/
 // the night pass's cloud mask (VIIRS clear-sky confidence, infrared: it sees clouds in the dark), and its palette
 const CSK = (d, z, x, y) => `https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/VIIRS_NOAA20_Clear_Sky_Confidence_Night/default/${d}/GoogleMapsCompatible_Level7/${z}/${y}/${x}.png`;
 const CSK_MAP = 'https://gibs.earthdata.nasa.gov/colormaps/v1.3/VIIRS_Clear_Sky_Confidence.xml';
-export const EARTH_ATTRIB = 'Sentinel-2 cloudless 2024 © EOX (Copernicus data); relief: AWS Terrain Tiles; luzes: NASA Black Marble; nuvens: NASA GIBS VIIRS NOAA-20';
+export const EARTH_ATTRIB = $t('Sentinel-2 cloudless 2024 © EOX (Copernicus data); relief: AWS Terrain Tiles; lights: NASA Black Marble; clouds: NASA GIBS VIIRS NOAA-20');
 const N = 32, ZMAX_IMG = 14, ZMAX_DEM = 9, ZMAX_LIT = 8, ZMAX_CLD = 6, Z0 = 2, MERC = 85.0511;
 
 const x2lon = (x, z) => (x / 2 ** z) * 360 - 180;

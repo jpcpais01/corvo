@@ -14,11 +14,12 @@
 // small pool of HTML labels, decluttered by priority each laid-out frame. Picking is one CPU pass on click.
 import * as THREE from 'three';
 import { createWorld } from './world.js';
+import { $t } from '../i18n/index.js';
 
 const NE = 'https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/';
 const D2R = Math.PI / 180;
-const CAMEO = { '01': 'Declaração', '02': 'Apelo', '03': 'Intenção de cooperar', '04': 'Consultas', '05': 'Cooperação diplomática', '06': 'Cooperação material', '07': 'Ajuda', '08': 'Cedência', '09': 'Investigação', 10: 'Exigência', 11: 'Desaprovação', 12: 'Rejeição', 13: 'Ameaça', 14: 'Protesto', 15: 'Demonstração de força', 16: 'Corte de relações', 17: 'Coerção', 18: 'Agressão', 19: 'Combate', 20: 'Violência em massa' };
-const SQK = { 7700: 'EMERGÊNCIA', 7600: 'FALHA DE RÁDIO', 7500: 'INTERFERÊNCIA ILÍCITA' };
+const CAMEO = { '01': $t('Statement'), '02': $t('Appeal'), '03': $t('Intent to cooperate'), '04': $t('Consultations'), '05': $t('Diplomatic cooperation'), '06': $t('Material cooperation'), '07': $t('Aid'), '08': $t('Concession'), '09': $t('Investigation'), 10: $t('Demand'), 11: $t('Disapproval'), 12: $t('Rejection'), 13: $t('Threat'), 14: $t('Protest'), 15: $t('Show of force'), 16: $t('Severed relations'), 17: $t('Coercion'), 18: $t('Assault'), 19: $t('Fighting'), 20: $t('Mass violence') };
+const SQK = { 7700: $t('EMERGENCY'), 7600: $t('RADIO FAILURE'), 7500: $t('UNLAWFUL INTERFERENCE') };
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmt = (n, d = 0) => (n == null || !isFinite(n) ? '—' : n.toLocaleString('pt-PT', { minimumFractionDigits: d, maximumFractionDigits: d }));
 const ago = (t) => { if (!t) return '—'; const s = Math.max(0, Date.now() / 1000 - t); return s < 90 ? `${Math.round(s)} s` : s < 5400 ? `${Math.round(s / 60)} min` : `${Math.round(s / 3600)} h`; };
@@ -36,30 +37,30 @@ export function createIntel({ frame, gcam, scene, hud, mobile, invalidate, enter
   const read = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
   const world = createWorld({ frame, group, invalidate, esc, fmt, ago });   // world analysis layers + fusion (world.js)
   const L = {
-    air: { label: 'Voos notáveis', src: 'ADS-B · adsb.lol', fresh: 'live', def: false },
-    sea: { label: 'Navios', src: 'AIS terrestre · aisstream.io', fresh: 'live', def: false },
+    air: { label: $t('Notable flights'), src: 'ADS-B · adsb.lol', fresh: 'live', def: false },
+    sea: { label: $t('Ships'), src: $t('Terrestrial AIS · aisstream.io'), fresh: 'live', def: false },
     ...world.layers,
-    mkt: { label: 'Mercados', src: 'Yahoo Finance', fresh: 'delay', def: true },
-    news: { label: 'Notícias', src: 'GDELT 2.0', fresh: '15m', def: true },
-    cities: { label: 'Cidades', src: 'Natural Earth', fresh: 'static', def: true },
-    borders: { label: 'Fronteiras', src: 'Natural Earth', fresh: 'static', def: true },
-    clouds: { label: 'Nuvens', src: 'NASA GIBS · NOAA-20', fresh: 'day', def: false },
-    lights: { label: 'Luzes noturnas', src: 'NASA Black Marble', fresh: 'static', def: true },
+    mkt: { label: $t('Markets'), src: 'Yahoo Finance', fresh: 'delay', def: true },
+    news: { label: $t('News'), src: 'GDELT 2.0', fresh: '15m', def: true },
+    cities: { label: $t('Cities'), src: 'Natural Earth', fresh: 'static', def: true },
+    borders: { label: $t('Borders'), src: 'Natural Earth', fresh: 'static', def: true },
+    clouds: { label: $t('Clouds'), src: 'NASA GIBS · NOAA-20', fresh: 'day', def: false },
+    lights: { label: $t('Night lights'), src: 'NASA Black Marble', fresh: 'static', def: true },
   };
   const saved = JSON.parse(read('corvo.globe.layers') || '{}');
   for (const [k, l] of Object.entries(L)) { l.on = saved[k] ?? l.def; l.st = { state: 'wait', n: 0, t: 0, note: '' }; }
 
   // ─── HUD skeleton ───
-  hud.innerHTML = `
-    <aside class="gx-panel" aria-label="Globo">
-      <header><span class="gx-cap">MUNDO</span><h2>Globo</h2><p>Inteligência global em tempo real e quase real</p><button type="button" class="gx-fold" aria-label="Dobrar painel"></button></header>
+  hud.innerHTML = $t`
+    <aside class="gx-panel" aria-label="Globe">
+      <header><span class="gx-cap">WORLD</span><h2>Globe</h2><p>Global intelligence in real and near-real time</p><button type="button" class="gx-fold" aria-label="Fold panel"></button></header>
       <div class="gx-body">
         <section class="gx-layers"></section>
         <section class="gx-sec gx-world"></section>
-        <section class="gx-sec gx-mkt"><h3>Mercados <small></small></h3><div class="gx-mkt-rows"></div></section>
-        <section class="gx-sec gx-news"><h3>Notícias · última hora <small></small></h3><ol class="gx-news-rows"></ol></section>
+        <section class="gx-sec gx-mkt"><h3>Markets <small></small></h3><div class="gx-mkt-rows"></div></section>
+        <section class="gx-sec gx-news"><h3>News · latest hour <small></small></h3><ol class="gx-news-rows"></ol></section>
       </div>
-      <footer><button type="button" class="gx-pri" data-gx="city"><span>Entrar em Lisboa</span><kbd>Esc</kbd></button><small class="gx-src"></small></footer>
+      <footer><button type="button" class="gx-pri" data-gx="city"><span>Enter {city}</span><kbd>Esc</kbd></button><small class="gx-src"></small></footer>
     </aside>
     <div class="gx-marks" aria-hidden="true"></div>
     <article class="gx-card" hidden></article>`;
@@ -67,11 +68,11 @@ export function createIntel({ frame, gcam, scene, hud, mobile, invalidate, enter
   hud.querySelector('.gx-src').textContent = `Fontes: ${attrib}; Natural Earth; adsb.lol (ODbL); aisstream.io; GDELT; Yahoo Finance.`;
   hud.querySelector('.gx-fold').onclick = () => panel.classList.toggle('folded');
   if (mobile) panel.classList.add('folded');
-  const FRESH = { live: 'AO VIVO', delay: 'ATRASO ≤15 MIN', '15m': 'CADA 15 MIN', static: 'ESTÁTICO', day: 'ONTEM', ...world.FRESH };
+  const FRESH = { live: $t('LIVE'), delay: $t('DELAY ≤15 MIN'), '15m': $t('EVERY 15 MIN'), static: $t('STATIC'), day: $t('YESTERDAY'), ...world.FRESH };
   function paintLayers() {
     hud.querySelector('.gx-layers').innerHTML = Object.entries(L).map(([k, l]) => {
       const s = l.st, live = l.fresh === 'live' && s.state === 'ok';
-      const fresh = s.state === 'err' ? 'SEM DADOS' : s.state === 'wait' ? 'A CARREGAR' : l.fresh === 'day' && s.note ? s.note : FRESH[l.fresh];
+      const fresh = s.state === 'err' ? $t('NO DATA') : s.state === 'wait' ? $t('LOADING') : l.fresh === 'day' && s.note ? s.note : FRESH[l.fresh];
       return `<button type="button" class="gx-l${l.on ? ' on' : ''}" data-l="${k}" aria-pressed="${l.on}" title="${esc(l.src)}${s.note && l.fresh !== 'day' ? ' · ' + esc(s.note) : ''}">
         <i class="gx-box"></i><span class="nm">${esc(l.label)}</span><b class="n">${s.n ? fmt(s.n) : ''}</b>
         <span class="fr ${s.state}">${live ? '<i class="gx-live"></i>' : ''}${esc(fresh)}${s.t && l.fresh !== 'static' && l.fresh !== 'day' ? ` · ${ago(s.t)}` : ''}</span></button>`;
@@ -225,14 +226,14 @@ void main() {
       .filter((c) => !(Math.abs(c.lat - 38.72) < 0.3 && Math.abs(c.lon + 9.14) < 0.3));   // (Lisbon has its own marker)
     L.cities.st = { state: 'ok', n: D.cities.length, t: 0 }; paintLayers(); invalidate();
   }).catch((e) => { L.cities.st = { state: 'err', n: 0, note: e.message }; paintLayers(); });
-  L.lights.st = { state: 'ok', n: 0, t: 0, note: '' }; L.clouds.st = { state: 'ok', n: 0, t: 0, note: `ONTEM · ${new Date(Date.now() - 864e5).toISOString().slice(5, 10).split('-').reverse().join('/')}` };
+  L.lights.st = { state: 'ok', n: 0, t: 0, note: '' }; L.clouds.st = { state: 'ok', n: 0, t: 0, note: $t`YESTERDAY · ${new Date(Date.now() - 864e5).toISOString().slice(5, 10).split('-').reverse().join('/')}` };
 
   async function pollAir() {
     try {
       const j = await getJ('/api/globe?k=air');
       D.airT = j.t; D.air = j.a.map((a) => ({ id: 'a' + a[0], hex: a[0], cs: a[1], type: a[2], reg: a[3], lat0: a[4], lon0: a[5], lat: a[4], lon: a[5], alt: a[6], gs: a[7], trk: a[8], sqk: a[9], why: a[10], desc: a[11] || '', seen: a[12] || 0,
         kind: /^7[567]00$/.test(a[9] || '') ? 2 : 1 }));
-      L.air.st = { state: 'ok', n: D.air.length, t: j.t, note: `${D.air.filter((a) => a.kind === 2).length} em emergência` };
+      L.air.st = { state: 'ok', n: D.air.length, t: j.t, note: $t`${D.air.filter((a) => a.kind === 2).length} in emergency` };
       fill(airPts, D.air, (r) => Math.max(1500, (r.alt > 0 ? r.alt : 0) * 0.3048));
     } catch (e) { L.air.st = { ...L.air.st, state: D.air.length ? 'ok' : 'err', note: e.message }; }
     paintLayers(); invalidate();
@@ -285,7 +286,7 @@ void main() {
     const box = hud.querySelector('.gx-mkt-rows');
     hud.querySelector('.gx-mkt small').textContent = L.mkt.st.t ? ago(L.mkt.st.t) : '';
     box.innerHTML = D.mkt.map((q, i) => `<button type="button" class="gx-row" data-m="${i}"><span class="nm">${esc(q.name)}</span><b>${fmt(q.p, q.p < 100 ? 2 : 0)}</b>
-      <span class="ch ${q.c >= 0 ? 'up' : 'dn'}">${q.c >= 0 ? '▲' : '▼'} ${fmt(Math.abs(q.c), 2)}%</span><i class="st ${q.open ? 'open' : ''}">${q.open ? 'ABERTO' : 'FECHADO'}</i></button>`).join('');
+      <span class="ch ${q.c >= 0 ? 'up' : 'dn'}">${q.c >= 0 ? '▲' : '▼'} ${fmt(Math.abs(q.c), 2)}%</span><i class="st ${q.open ? 'open' : ''}">${q.open ? $t('OPEN') : $t('CLOSED')}</i></button>`).join('');
   }
   function paintNews() {
     hud.querySelector('.gx-news small').textContent = L.news.st.t ? ago(L.news.st.t) : '';
@@ -318,7 +319,7 @@ void main() {
       const s = screen(lat, lon, h, _sp); if (!s) return;
       want.push({ id, pri, x: s.x + dx, y: s.y + dy, cls, html, layer, d });
     };
-    add(LIS.id, 1e12, LIS.lat, LIS.lon, 0, 'gx-mk gx-lis', `<i></i><b>LISBOA</b><small>ENTRAR NA CIDADE 3D</small>`, 'lisboa', LIS);
+    add(LIS.id, 1e12, LIS.lat, LIS.lon, 0, 'gx-mk gx-lis', $t`<i></i><b>{CITY}</b><small>ENTER THE 3D CITY</small>`, 'lisboa', LIS);
     world.labels(add, range, L);
     if (L.news.on) for (const c of D.news) {
       const big = c.score > 12 || c.conflict;
@@ -384,42 +385,42 @@ void main() {
     const d = s.d; let h = '';
     if (s.layer === 'air') {
       const em = SQK[d.sqk];
-      h = `<header><span class="gx-cap">${em ? 'SQUAWK ' + d.sqk : 'AERONAVE MILITAR'}</span><h3>${esc(d.cs || d.hex.toUpperCase())}</h3>${badge('air')}</header>
+      h = $t`<header><span class="gx-cap">${em ? 'SQUAWK ' + d.sqk : $t('MILITARY AIRCRAFT')}</span><h3>${esc(d.cs || d.hex.toUpperCase())}</h3>${badge('air')}</header>
         ${em ? `<p class="gx-alert">${em}</p>` : ''}
-        ${row('Tipo', esc(d.desc || d.type))}${row('Matrícula', esc(d.reg))}${row('ICAO 24', esc(d.hex.toUpperCase()))}
-        ${row('Altitude', d.alt === -1 ? 'no solo' : d.alt != null ? `${fmt(d.alt)} ft` : '—')}${row('Velocidade', d.gs != null ? `${fmt(d.gs)} kt` : '—')}${row('Rumo', d.trk != null ? `${fmt(d.trk)}°` : '—')}
-        ${row('Posição', `${d.lat.toFixed(3)}, ${d.lon.toFixed(3)}`)}${row('Motivo', esc(d.why))}
-        <p class="gx-note">Posição estimada entre leituras (rumo e velocidade). Só aparece quem transmite ADS-B/MLAT e é ouvido pela rede comunitária.</p>`;
+        ${row($t('Type'), esc(d.desc || d.type))}${row($t('Registration'), esc(d.reg))}${row('ICAO 24', esc(d.hex.toUpperCase()))}
+        ${row('Altitude', d.alt === -1 ? 'no solo' : d.alt != null ? `${fmt(d.alt)} ft` : '—')}${row($t('Speed'), d.gs != null ? `${fmt(d.gs)} kt` : '—')}${row($t('Heading'), d.trk != null ? `${fmt(d.trk)}°` : '—')}
+        ${row($t('Position'), `${d.lat.toFixed(3)}, ${d.lon.toFixed(3)}`)}${row($t('Reason'), esc(d.why))}
+        <p class="gx-note">Position estimated between readings (heading and speed). Only aircraft that transmit ADS-B/MLAT and are heard by the community network appear.</p>`;
     } else if (s.layer === 'sea') {
-      h = `<header><span class="gx-cap">NAVIO · AIS</span><h3>${esc(d.name || 'MMSI ' + d.mmsi)}</h3>${badge('sea')}</header>
-        ${row('MMSI', d.mmsi)}${row('Tipo', esc(shipType(d.type)))}${row('Velocidade', d.sog != null ? `${fmt(d.sog, 1)} kn` : '—')}${row('Rumo', d.trk != null ? `${fmt(d.trk)}°` : '—')}
-        ${row('Destino', esc(d.dest))}${row('Última posição', `há ${ago(Date.now() / 1000 - d.age - (Date.now() / 1000 - D.seaT))}`)}
-        <p class="gx-note">AIS terrestre: só águas costeiras e rotas perto de recetores. Posição estimada entre leituras.</p>`;
+      h = $t`<header><span class="gx-cap">SHIP · AIS</span><h3>${esc(d.name || 'MMSI ' + d.mmsi)}</h3>${badge('sea')}</header>
+        ${row('MMSI', d.mmsi)}${row($t('Type'), esc(shipType(d.type)))}${row($t('Speed'), d.sog != null ? `${fmt(d.sog, 1)} kn` : '—')}${row($t('Heading'), d.trk != null ? `${fmt(d.trk)}°` : '—')}
+        ${row($t('Destination'), esc(d.dest))}${row($t('Last position'), $t`${ago(Date.now() / 1000 - d.age - (Date.now() / 1000 - D.seaT))} ago`)}
+        <p class="gx-note">Terrestrial AIS: coastal waters and routes near receivers only. Position estimated between readings.</p>`;
     } else if (s.layer === 'mkt') {
       const sp = d.spark || [], lo = Math.min(...sp), hi = Math.max(...sp);
       const path = sp.length > 1 ? sp.map((v, i) => `${((i / (sp.length - 1)) * 300).toFixed(1)},${(46 - ((v - lo) / Math.max(1e-9, hi - lo)) * 42).toFixed(1)}`).join(' ') : '';
-      h = `<header><span class="gx-cap">ÍNDICE · ${esc(d.place || '')}</span><h3>${esc(d.name)}</h3>${badge('mkt')}</header>
+      h = $t`<header><span class="gx-cap">INDEX · ${esc(d.place || '')}</span><h3>${esc(d.name)}</h3>${badge('mkt')}</header>
         <div class="gx-big ${d.c >= 0 ? 'up' : 'dn'}"><b>${fmt(d.p, 2)}</b><span>${d.c >= 0 ? '▲' : '▼'} ${fmt(Math.abs(d.c), 2)}%</span></div>
         ${path ? `<svg class="gx-spark" viewBox="0 0 300 48" preserveAspectRatio="none"><polyline points="${path}"/></svg>` : ''}
-        ${row('Fecho anterior', fmt(d.prev, 2))}${row('Mercado', d.open ? 'aberto' : 'fechado')}${row('Última cotação', d.t ? new Date(d.t * 1000).toLocaleString('pt-PT', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' }) : '—')}${row('Moeda', esc(d.cur))}
-        <p class="gx-note">Yahoo Finance; cotações com atraso até ~15 min.</p>`;
+        ${row($t('Previous close'), fmt(d.prev, 2))}${row($t('Market'), d.open ? 'aberto' : 'fechado')}${row($t('Last quote'), d.t ? new Date(d.t * 1000).toLocaleString('pt-PT', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' }) : '—')}${row($t('Currency'), esc(d.cur))}
+        <p class="gx-note">Yahoo Finance; quotes delayed up to ~15 min.</p>`;
     } else if (s.layer === 'news') {
-      h = `<header><span class="gx-cap">NOTÍCIAS · ${esc(CAMEO[d.root] || 'EVENTO')}</span><h3>${esc(d.place)}</h3>${badge('news')}</header>
-        ${row('Artigos (1 h)', d.n)}${row('Menções', fmt(d.mentions))}${row('Tom médio', fmt(d.tone, 1))}
-        <ol class="gx-heads">${d.items.map((it) => `<li><a href="${esc(it.url)}" target="_blank" rel="noopener noreferrer">${esc(it.title || (CAMEO[it.root] || 'Artigo') + ' · ' + it.host)}</a><small>${esc(it.host)} · ${esc(CAMEO[it.root] || '')}</small></li>`).join('')}</ol>
-        <p class="gx-note">GDELT: notícias codificadas e geolocalizadas por máquina; títulos lidos do endereço do artigo. Pistas, não factos confirmados.</p>`;
+      h = $t`<header><span class="gx-cap">NEWS · ${esc(CAMEO[d.root] || $t('EVENT'))}</span><h3>${esc(d.place)}</h3>${badge('news')}</header>
+        ${row($t('Articles (1 h)'), d.n)}${row($t('Mentions'), fmt(d.mentions))}${row($t('Mean tone'), fmt(d.tone, 1))}
+        <ol class="gx-heads">${d.items.map((it) => `<li><a href="${esc(it.url)}" target="_blank" rel="noopener noreferrer">${esc(it.title || (CAMEO[it.root] || $t('Article')) + ' · ' + it.host)}</a><small>${esc(it.host)} · ${esc(CAMEO[it.root] || '')}</small></li>`).join('')}</ol>
+        <p class="gx-note">GDELT: news coded and geolocated by machine; headlines read from the article's address. Leads, not confirmed facts.</p>`;
     } else if (world.card(s, row, badge)) {
       h = world.card(s, row, badge);
     } else if (s.layer === 'cities') {
-      h = `<header><span class="gx-cap">${d.cap ? 'CAPITAL' : 'CIDADE'}</span><h3>${esc(d.name)}</h3></header>${row('País', esc(d.country))}${row('População (aglom.)', fmt(d.pop))}${row('Coordenadas', `${d.lat.toFixed(2)}, ${d.lon.toFixed(2)}`)}`;
+      h = `<header><span class="gx-cap">${d.cap ? 'CAPITAL' : $t('CITY')}</span><h3>${esc(d.name)}</h3></header>${row($t('Country'), esc(d.country))}${row($t('Population (urban area)'), fmt(d.pop))}${row($t('Coordinates'), `${d.lat.toFixed(2)}, ${d.lon.toFixed(2)}`)}`;
     }
-    card.innerHTML = h + `<footer><button type="button" class="gx-go">Centrar</button><button type="button" class="gx-x">Fechar</button></footer>`;
+    card.innerHTML = h + $t`<footer><button type="button" class="gx-go">Centre</button><button type="button" class="gx-x">Close</button></footer>`;
     card.hidden = false;
     card.querySelector('.gx-x').onclick = () => select(null);
     card.querySelector('.gx-go').onclick = () => flyTo(d.lat, d.lon, s.layer === 'air' || s.layer === 'sea' ? 9e5 : 2e6);
     invalidate();
   }
-  const shipType = (t) => (t >= 70 && t < 80 ? 'Carga' : t >= 80 && t < 90 ? 'Petroleiro' : t >= 60 && t < 70 ? 'Passageiros' : t === 30 ? 'Pesca' : t === 35 ? 'Militar' : t === 36 ? 'Veleiro' : t === 37 ? 'Recreio' : t === 52 ? 'Rebocador' : t === 55 ? 'Autoridade' : t >= 40 && t < 50 ? 'Alta velocidade' : t ? `Tipo AIS ${t}` : '—');
+  const shipType = (t) => (t >= 70 && t < 80 ? $t('Cargo') : t >= 80 && t < 90 ? $t('Tanker') : t >= 60 && t < 70 ? $t('Passenger') : t === 30 ? $t('Fishing') : t === 35 ? $t('Military') : t === 36 ? $t('Sailing') : t === 37 ? $t('Pleasure craft') : t === 52 ? $t('Tug') : t === 55 ? $t('Authority') : t >= 40 && t < 50 ? $t('High speed') : t ? $t`AIS type ${t}` : '—');
 
   function beforeRender() {
     const pr = gcam.userData.pr || 1;

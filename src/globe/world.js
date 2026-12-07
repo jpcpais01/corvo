@@ -14,27 +14,28 @@
 // ANALYSIS (panel "Análise global"): every signal is dropped into 5° cells; a cell where ≥ 2 independent sources agree is a
 // "convergence" (amber), ≥ 3 is red. The SITREP sentences are built from the same numbers, each one a link to its place.
 import * as THREE from 'three';
+import { $t } from '../i18n/index.js';
 
 const D2R = Math.PI / 180;
 const CREAM = [0.957, 0.957, 0.922], AMB = [0.91, 0.663, 0.227], RED = [0.898, 0.282, 0.302], CABLE = [0.45, 0.56, 0.64];
-const GDACS = { TC: 'Ciclone tropical', FL: 'Cheia', VO: 'Vulcão', DR: 'Seca', WF: 'Incêndio florestal', EQ: 'Sismo', TS: 'Tsunami' };
-const ROLE = { isr: 'Vigilância / ISR', tanker: 'Reabastecimento', bomber: 'Bombardeiro', fighter: 'Caça', transport: 'Transporte', heli: 'Helicóptero', other: 'Outro' };
-const ROLE_S = { isr: 'ISR', tanker: 'REABAST.', bomber: 'BOMB.', fighter: 'CAÇA', transport: 'TRANSP.', heli: 'HELI', other: 'OUTRO' };
+const GDACS = { TC: $t('Tropical cyclone'), FL: $t('Flood'), VO: $t('Volcano'), DR: $t('Drought'), WF: $t('Wildfire'), EQ: $t('Earthquake'), TS: 'Tsunami' };
+const ROLE = { isr: $t('Surveillance / ISR'), tanker: $t('Refuelling'), bomber: $t('Bomber'), fighter: $t('Fighter'), transport: $t('Transport'), heli: $t('Helicopter'), other: $t('Other') };
+const ROLE_S = { isr: 'ISR', tanker: 'REABAST.', bomber: 'BOMB.', fighter: $t('FIGHTER'), transport: 'TRANSP.', heli: 'HELI', other: $t('OTHER') };
 const sgn = (v, d = 0) => (v == null ? '—' : `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v).toFixed(d)}`);
 function km(a, b, c, d) { const x = (d - b) * D2R * Math.cos(((a + c) / 2) * D2R), y = (c - a) * D2R; return Math.hypot(x, y) * 6371; }
 
 export function createWorld({ frame, group, invalidate, esc, fmt, ago }) {
   const layers = {
-    conflict: { label: 'Conflito e protestos', src: 'GDELT 2.0 · 24 h vs 7 dias', fresh: 'hour', def: true },
-    jam: { label: 'Interferência GNSS', src: 'ADS-B NACp/NIC · adsb.lol', fresh: 'live', def: true },
-    choke: { label: 'Estreitos marítimos', src: 'IMF PortWatch (AIS satélite)', fresh: 'week', def: true },
-    mil: { label: 'Aviação militar ISR', src: 'adsb.lol mil + traços', fresh: 'live', def: true },
-    hazards: { label: 'Riscos naturais', src: 'USGS · GDACS · NOAA SWPC', fresh: '10m', def: true },
-    fires: { label: 'Incêndios ativos', src: 'NASA FIRMS VIIRS', fresh: 'day24', def: false },
-    net: { label: 'Apagões de Internet', src: 'IODA · Georgia Tech', fresh: '10m', def: true },
-    cables: { label: 'Cabos submarinos', src: 'TeleGeography (CC BY-SA)', fresh: 'static', def: false },
+    conflict: { label: $t('Conflict and protests'), src: $t('GDELT 2.0 · 24 h vs 7 days'), fresh: 'hour', def: true },
+    jam: { label: $t('GNSS interference'), src: 'ADS-B NACp/NIC · adsb.lol', fresh: 'live', def: true },
+    choke: { label: $t('Maritime chokepoints'), src: $t('IMF PortWatch (satellite AIS)'), fresh: 'week', def: true },
+    mil: { label: $t('Military ISR aviation'), src: $t('adsb.lol mil + traces'), fresh: 'live', def: true },
+    hazards: { label: $t('Natural hazards'), src: 'USGS · GDACS · NOAA SWPC', fresh: '10m', def: true },
+    fires: { label: $t('Active fires'), src: 'NASA FIRMS VIIRS', fresh: 'day24', def: false },
+    net: { label: $t('Internet outages'), src: 'IODA · Georgia Tech', fresh: '10m', def: true },
+    cables: { label: $t('Submarine cables'), src: 'TeleGeography (CC BY-SA)', fresh: 'static', def: false },
   };
-  const FRESH = { hour: 'CADA HORA', week: 'DIÁRIO · PUBLICADO SEMANAL', '10m': 'CADA 10 MIN', day24: 'ÚLTIMAS 24 H' };
+  const FRESH = { hour: $t('HOURLY'), week: $t('DAILY · PUBLISHED WEEKLY'), '10m': $t('EVERY 10 MIN'), day24: $t('LAST 24 H') };
   const W = { conflict: null, jam: null, choke: null, mil: null, hazards: null, fires: null, net: null, cables: null };
   let host = null;   // intel.js bindings: { setState, select, flyTo, cities, L }
   const _p = new THREE.Vector3();
@@ -100,13 +101,13 @@ export function createWorld({ frame, group, invalidate, esc, fmt, ago }) {
     }, every];
   }
   const polls = [
-    poll('jam', '/api/globe?k=jam', (j) => { buildJam(); return { n: j.degraded, note: `${fmt(j.degraded)} de ${fmt(j.aircraft)} aeronaves com GPS degradado` }; }, 300000),
-    poll('choke', '/api/globe?k=choke', (j) => ({ n: j.p.filter((p) => Math.abs(p.z ?? 0) >= 2).length, note: `dados até ${j.last}`, t: Date.parse(j.last + 'T23:59:59Z') / 1000 }), 3600000),
-    poll('mil', '/api/globe?k=milpat', (j) => { buildMil(); return { n: j.total, note: `${j.a.filter((a) => a.orbit?.orbit).length} em órbita` }; }, 240000),
+    poll('jam', '/api/globe?k=jam', (j) => { buildJam(); return { n: j.degraded, note: $t`${fmt(j.degraded)} of ${fmt(j.aircraft)} aircraft with degraded GPS` }; }, 300000),
+    poll('choke', '/api/globe?k=choke', (j) => ({ n: j.p.filter((p) => Math.abs(p.z ?? 0) >= 2).length, note: $t`data to ${j.last}`, t: Date.parse(j.last + 'T23:59:59Z') / 1000 }), 3600000),
+    poll('mil', '/api/globe?k=milpat', (j) => { buildMil(); return { n: j.total, note: $t`${j.a.filter((a) => a.orbit?.orbit).length} in orbit` }; }, 240000),
     poll('hazards', '/api/globe?k=hazards', (j) => ({ n: j.eq.length + j.gd.length, note: j.kp ? `Kp ${j.kp.now}` : '' }), 600000),
     poll('conflict', '/api/globe?k=conflict', (j) => { buildConflict(); return { n: j.cells.length, note: `${j.files[0]}+${j.files[1]} ficheiros` }; }, 1800000),
     poll('fires', '/api/globe?k=fires', (j) => { buildFires(); return { n: j.detections, note: j.sats.join(' + ') }; }, 1800000),
-    poll('net', '/api/globe?k=outages', (j) => ({ n: j.o.filter((o) => o.country > 0 && o.srcs.some((x) => x === 'bgp' || x === 'ping-slash24')).length, note: `${j.o.length} países com redes afetadas` }), 600000),
+    poll('net', '/api/globe?k=outages', (j) => ({ n: j.o.filter((o) => o.country > 0 && o.srcs.some((x) => x === 'bgp' || x === 'ping-slash24')).length, note: $t`${j.o.length} countries with affected networks` }), 600000),
     poll('cables', '/api/globe?k=cables', (j) => { buildCables(); return { n: j.n, t: 0 }; }, 86400000),
   ];
 
@@ -172,7 +173,7 @@ export function createWorld({ frame, group, invalidate, esc, fmt, ago }) {
     const cs = host?.cities() || []; let best = null, bd = 1e9;
     for (const c of cs) { if (c.pop < 2e5) continue; const d = km(lat, lon, c.lat, c.lon); if (d < bd) { bd = d; best = c; } }
     if (!best) return `${lat.toFixed(1)}°, ${lon.toFixed(1)}°`;
-    return bd < 120 ? `${best.name} (${best.country})` : `${Math.round(bd / 10) * 10} km de ${best.name} (${best.country})`;
+    return bd < 120 ? `${best.name} (${best.country})` : $t`${Math.round(bd / 10) * 10} km from ${best.name} (${best.country})`;
   }
   const regionName = (lat, lon) => { const cs = host?.cities() || []; let best = null, bd = 1e9; for (const c of cs) { if (c.pop < 3e5) continue; const d = km(lat, lon, c.lat, c.lon); if (d < bd) { bd = d; best = c; } } return best ? (bd < 250 ? best.name : `${best.country} · ${best.name}`) : '—'; };
 
@@ -206,17 +207,17 @@ export function createWorld({ frame, group, invalidate, esc, fmt, ago }) {
     const F = new Map();
     const cell = (lat, lon) => { const k = `${Math.floor(lat / 5)}:${Math.floor(lon / 5)}`; let c = F.get(k); if (!c) F.set(k, (c = { k, sig: {}, w: 0, la: 0, lo: 0 })); return c; };
     const vote = (lat, lon, src, txt, w) => { const c = cell(lat, lon); c.la += lat * w; c.lo += lon * w; c.w += w; if (!c.sig[src] || c.sig[src].w < w) c.sig[src] = { txt, w }; };
-    for (const c of W.conflict?.cells || []) if (c.c.z >= 3 && (c.c.ratio ?? 9) >= 1.8 && c.c.now >= 20) vote(c.lat, c.lon, 'conflito', `relatos de conflito ×${c.c.ratio ?? '∞'} (${fmt(c.c.now)}/24 h)`, 1 + Math.min(3, c.c.z / 5));
+    for (const c of W.conflict?.cells || []) if (c.c.z >= 3 && (c.c.ratio ?? 9) >= 1.8 && c.c.now >= 20) vote(c.lat, c.lon, 'conflito', $t`conflict reports ×${c.c.ratio ?? '∞'} (${fmt(c.c.now)}/24 h)`, 1 + Math.min(3, c.c.z / 5));
     for (const c of W.conflict?.cells || []) if (c.p.z >= 3 && (c.p.ratio ?? 9) >= 2 && c.p.now >= 20) vote(c.lat, c.lon, 'protestos', `protestos ×${c.p.ratio ?? '∞'}`, 0.8);
-    for (const jc of A.jamClusters) vote(jc.lat, jc.lon, 'gnss', `${Math.round(jc.share * 100)}% das aeronaves com GPS degradado`, 1 + Math.min(2, jc.bad / 10));
-    for (const a of W.mil?.a || []) if (a.orbit?.orbit) vote(a.orbit.lat, a.orbit.lon, 'isr', `${ROLE_S[a.role]} em órbita (${a.desc || a.t || a.cs})`, 1.2);
+    for (const jc of A.jamClusters) vote(jc.lat, jc.lon, 'gnss', $t`${Math.round(jc.share * 100)}% of aircraft with degraded GPS`, 1 + Math.min(2, jc.bad / 10));
+    for (const a of W.mil?.a || []) if (a.orbit?.orbit) vote(a.orbit.lat, a.orbit.lon, 'isr', $t`${ROLE_S[a.role]} in orbit (${a.desc || a.t || a.cs})`, 1.2);
     const milN = new Map(); for (const [la, lo] of W.mil?.all || []) { const k = `${Math.floor(la / 5)}:${Math.floor(lo / 5)}`; const m = milN.get(k) || { n: 0, la: 0, lo: 0 }; m.n++; m.la += la; m.lo += lo; milN.set(k, m); }
-    for (const m of milN.values()) if (m.n >= 6) vote(m.la / m.n, m.lo / m.n, 'militar', `${m.n} aeronaves militares no ar`, 0.6 + Math.min(1.5, m.n / 15));
-    for (const f of W.fires?.c || []) if (f[3] >= 1500) vote(f[0], f[1], 'fogo', `foco térmico ${fmt(f[3])} MW`, 0.5);
-    for (const o of W.net?.o || []) if (national(o) && o.ongoing) vote(o.lat, o.lon, 'internet', `apagão de Internet nacional (${o.srcs.join(', ')})`, 1.2);
-    for (const e of W.hazards?.eq || []) if (e.mag >= 6) vote(e.lat, e.lon, 'natural', `sismo M${e.mag.toFixed(1)}`, 1);
-    for (const e of W.hazards?.gd || []) if (e.level === 'Red' || e.level === 'Orange') vote(e.lat, e.lon, 'natural', `${GDACS[e.type] || e.type} (alerta ${e.level === 'Red' ? 'vermelho' : 'laranja'})`, e.level === 'Red' ? 1.3 : 0.8);
-    for (const p of W.choke?.p || []) if (p.lat != null && ((Math.abs(p.z ?? 0) >= 2 && Math.abs(p.dBase ?? 0) >= 12) || collapsed(p))) vote(p.lat, p.lon, 'estreito', collapsed(p) ? `${p.name} ${sgn(p.dYoy)}% vs há um ano` : `${p.name} ${sgn(p.dBase)}% trânsitos`, 1);
+    for (const m of milN.values()) if (m.n >= 6) vote(m.la / m.n, m.lo / m.n, 'militar', $t`${m.n} military aircraft airborne`, 0.6 + Math.min(1.5, m.n / 15));
+    for (const f of W.fires?.c || []) if (f[3] >= 1500) vote(f[0], f[1], 'fogo', $t`thermal hotspot ${fmt(f[3])} MW`, 0.5);
+    for (const o of W.net?.o || []) if (national(o) && o.ongoing) vote(o.lat, o.lon, 'internet', $t`national Internet outage (${o.srcs.join(', ')})`, 1.2);
+    for (const e of W.hazards?.eq || []) if (e.mag >= 6) vote(e.lat, e.lon, 'natural', $t`earthquake M${e.mag.toFixed(1)}`, 1);
+    for (const e of W.hazards?.gd || []) if (e.level === 'Red' || e.level === 'Orange') vote(e.lat, e.lon, 'natural', $t`${GDACS[e.type] || e.type} (${e.level === 'Red' ? 'vermelho' : 'laranja'} alert)`, e.level === 'Red' ? 1.3 : 0.8);
+    for (const p of W.choke?.p || []) if (p.lat != null && ((Math.abs(p.z ?? 0) >= 2 && Math.abs(p.dBase ?? 0) >= 12) || collapsed(p))) vote(p.lat, p.lon, 'estreito', collapsed(p) ? $t`${p.name} ${sgn(p.dYoy)}% vs a year ago` : $t`${p.name} ${sgn(p.dBase)}% transits`, 1);
     A.hot = [...F.values()].map((c) => {
       const srcs = Object.keys(c.sig), lat = c.la / c.w, lon = c.lo / c.w;
       return { id: 'h' + c.k, lat, lon, srcs, n: srcs.length, score: Object.values(c.sig).reduce((a, s) => a + s.w, 0), sig: c.sig, name: placeName(lat, lon) };
@@ -225,27 +226,27 @@ export function createWorld({ frame, group, invalidate, esc, fmt, ago }) {
     A.choke = (W.choke?.p || []).slice();
     // ── SITREP ──
     const S = [];
-    if (A.hot.length) S.push({ k: 'hot', d: A.hot[0], lv: A.hot[0].n >= 3 ? 'red' : 'amb', txt: `Convergência de ${A.hot[0].n} fontes perto de ${A.hot[0].name}: ${Object.values(A.hot[0].sig).map((s) => s.txt).join('; ')}.` });
+    if (A.hot.length) S.push({ k: 'hot', d: A.hot[0], lv: A.hot[0].n >= 3 ? 'red' : 'amb', txt: $t`Convergence of ${A.hot[0].n} sources near ${A.hot[0].name}: ${Object.values(A.hot[0].sig).map((s) => s.txt).join('; ')}.` });
     if (A.jamClusters.length) {
       const top = A.jamClusters.slice(0, 3);
-      S.push({ k: 'jam', d: top[0], lv: top[0].share >= 0.4 ? 'red' : 'amb', txt: `GNSS degradado agora em ${A.jamClusters.length} zona${A.jamClusters.length > 1 ? 's' : ''}: ${top.map((c) => `${c.name} ${Math.round(c.share * 100)}% (${c.bad}/${c.n})`).join(', ')}.` });
+      S.push({ k: 'jam', d: top[0], lv: top[0].share >= 0.4 ? 'red' : 'amb', txt: $t`GNSS degraded now in ${A.jamClusters.length} zone${A.jamClusters.length > 1 ? 's' : ''}: ${top.map((c) => `${c.name} ${Math.round(c.share * 100)}% (${c.bad}/${c.n})`).join(', ')}.` });
     }
     const ck = (W.choke?.p || []).filter((p) => p.z != null && Math.abs(p.z) >= 2).sort((a, b) => Math.abs(b.z) - Math.abs(a.z));
-    if (ck.length) S.push({ k: 'choke', d: ck[0], lv: ck[0].z <= -3 ? 'red' : 'amb', txt: `Estreitos fora do normal (semana até ${W.choke.last}): ${ck.slice(0, 3).map((p) => `${p.name} ${sgn(p.dBase)}% vs 12 sem. (z ${p.z.toFixed(1)})`).join(', ')}.` });
-    else if (W.choke) S.push({ k: 'choke', d: null, lv: '', txt: `Estreitos: os 28 dentro do normal das últimas 12 semanas (semana até ${W.choke.last}).` });
+    if (ck.length) S.push({ k: 'choke', d: ck[0], lv: ck[0].z <= -3 ? 'red' : 'amb', txt: $t`Chokepoints out of normal (week to ${W.choke.last}): ${ck.slice(0, 3).map((p) => $t`${p.name} ${sgn(p.dBase)}% vs 12 wk (z ${p.z.toFixed(1)})`).join(', ')}.` });
+    else if (W.choke) S.push({ k: 'choke', d: null, lv: '', txt: $t`Chokepoints: all 28 within the last 12 weeks' normal (week to ${W.choke.last}).` });
     const cy = (W.choke?.p || []).filter(collapsed).sort((a, b) => a.dYoy - b.dYoy);
-    if (cy.length) S.push({ k: 'choke', d: cy[0], lv: 'red', txt: `Tráfego muito abaixo de há um ano: ${cy.slice(0, 4).map((p) => `${p.name} ${fmt(p.wk, 1)}/dia (${sgn(p.dYoy)}%)`).join(', ')}.` });
+    if (cy.length) S.push({ k: 'choke', d: cy[0], lv: 'red', txt: $t`Traffic far below a year ago: ${cy.slice(0, 4).map((p) => $t`${p.name} ${fmt(p.wk, 1)}/day (${sgn(p.dYoy)}%)`).join(', ')}.` });
     const cs = (W.conflict?.k || []).filter((c) => c.conflict.z >= 3 && (c.conflict.ratio ?? 9) >= 1.5 && c.conflict.now >= 30).sort((a, b) => b.conflict.z - a.conflict.z);
-    if (cs.length) S.push({ k: 'conflict', d: cs[0], lv: 'amb', txt: `Relatos de conflito em subida: ${cs.slice(0, 4).map((c) => `${c.name} ×${c.conflict.ratio ?? '∞'}`).join(', ')} (24 h vs média de 7 dias).` });
+    if (cs.length) S.push({ k: 'conflict', d: cs[0], lv: 'amb', txt: $t`Conflict reports rising: ${cs.slice(0, 4).map((c) => `${c.name} ×${c.conflict.ratio ?? '∞'}`).join(', ')} (24 h vs 7-day mean).` });
     if (W.mil) {
       const o = W.mil.a.filter((a) => a.orbit?.orbit), c = W.mil.counts;
-      S.push({ k: 'mil', d: o[0] || null, lv: '', txt: `${fmt(W.mil.total)} aeronaves militares ouvidas (ISR ${c.isr || 0}, reabastecimento ${c.tanker || 0}, transporte ${c.transport || 0}, caças ${c.fighter || 0})${o.length ? `; ${o.length} em órbita: ${o.slice(0, 3).map((a) => `${a.desc?.split(' ').slice(-2).join(' ') || a.t} perto de ${regionName(a.orbit.lat, a.orbit.lon)}`).join(', ')}` : ''}.` });
+      S.push({ k: 'mil', d: o[0] || null, lv: '', txt: $t`${fmt(W.mil.total)} military aircraft heard (ISR ${c.isr || 0}, refuelling ${c.tanker || 0}, transport ${c.transport || 0}, fighters ${c.fighter || 0})${o.length ? $t`; ${o.length} in orbit: ${o.slice(0, 3).map((a) => $t`${a.desc?.split(' ').slice(-2).join(' ') || a.t} near ${regionName(a.orbit.lat, a.orbit.lon)}`).join(', ')}` : ''}.` });
     }
     const nets = (W.net?.o || []).filter(national);
-    if (nets.length) S.push({ k: 'net', d: nets[0], lv: nets.some((o) => o.ongoing) ? 'amb' : '', txt: `Internet: sinal nacional anómalo em ${nets.slice(0, 4).map((o) => `${o.name}${o.ongoing ? ' (em curso)' : ''}`).join(', ')}.` });
+    if (nets.length) S.push({ k: 'net', d: nets[0], lv: nets.some((o) => o.ongoing) ? 'amb' : '', txt: $t`Internet: anomalous national signal in ${nets.slice(0, 4).map((o) => `${o.name}${o.ongoing ? $t(' (ongoing)') : ''}`).join(', ')}.` });
     const big = (W.hazards?.eq || []).filter((e) => e.mag >= 6).sort((a, b) => b.mag - a.mag), red = (W.hazards?.gd || []).filter((e) => e.level === 'Red');
-    if (big.length || red.length) S.push({ k: 'hz', d: big[0] || red[0], lv: red.length ? 'red' : 'amb', txt: `Riscos: ${[...big.slice(0, 2).map((e) => `M${e.mag.toFixed(1)} ${e.place}`), ...red.slice(0, 2).map((e) => `${GDACS[e.type] || e.type} vermelho, ${e.country || e.name}`)].join('; ')}.` });
-    if (W.hazards?.kp && W.hazards.kp.max24 >= 5) S.push({ k: 'kp', d: null, lv: 'amb', txt: `Tempestade geomagnética (Kp máx. 24 h ${W.hazards.kp.max24}): GNSS e HF degradados em latitudes altas.` });
+    if (big.length || red.length) S.push({ k: 'hz', d: big[0] || red[0], lv: red.length ? 'red' : 'amb', txt: $t`Hazards: ${[...big.slice(0, 2).map((e) => `M${e.mag.toFixed(1)} ${e.place}`), ...red.slice(0, 2).map((e) => `${GDACS[e.type] || e.type} vermelho, ${e.country || e.name}`)].join('; ')}.` });
+    if (W.hazards?.kp && W.hazards.kp.max24 >= 5) S.push({ k: 'kp', d: null, lv: 'amb', txt: $t`Geomagnetic storm (24 h max Kp ${W.hazards.kp.max24}): GNSS and HF degraded at high latitudes.` });
     A.sitrep = S;
     paint();
   }
@@ -256,12 +257,12 @@ export function createWorld({ frame, group, invalidate, esc, fmt, ago }) {
   function paint() {
     if (!box) return;
     const lv = (l) => (l === 'red' ? ' red' : l === 'amb' ? ' amb' : '');
-    box.innerHTML = `
-      <h3>Análise global <small>${A.sitrep.length ? 'fusão de fontes abertas' : 'a reunir fontes…'}</small></h3>
+    box.innerHTML = $t`
+      <h3>Global analysis <small>${A.sitrep.length ? $t('open-source fusion') : $t('gathering sources…')}</small></h3>
       <ol class="gw-sitrep">${A.sitrep.map((s, i) => `<li class="${lv(s.lv)}"><button type="button" data-w="s${i}">${esc(s.txt)}</button></li>`).join('')}</ol>
-      ${A.hot.length ? `<h4>Convergências <small>≥ 2 fontes independentes · células 5°</small></h4>
+      ${A.hot.length ? $t`<h4>Convergences <small>≥ 2 independent sources · 5° cells</small></h4>
       <div class="gw-hot">${A.hot.slice(0, 6).map((h) => `<button type="button" class="gw-h${h.n >= 3 ? ' red' : ''}" data-w="${h.id}"><b>${h.n}</b><span>${esc(h.name)}</span><small>${esc(h.srcs.join(' · '))}</small></button>`).join('')}</div>` : ''}
-      ${A.choke.length ? `<h4>Estreitos <small>navios/dia · 7 d vs 12 sem. · vs ano</small></h4>
+      ${A.choke.length ? $t`<h4>Chokepoints <small>ships/day · 7 d vs 12 wk · vs year</small></h4>
       <div class="gw-ck">${A.choke.slice(0, 10).map((p) => `<button type="button" data-w="ck${p.id}" class="${collapsed(p) || (p.z ?? 0) <= -3 ? 'red' : Math.abs(p.z ?? 0) >= 2 ? 'amb' : ''}"><span>${esc(p.name.replace(/ (Strait|Canal|Passage|Channel)$/, ''))}</span><b>${fmt(p.wk, 0)}</b><i>${sgn(p.dBase)}%</i><i>${sgn(p.dYoy)}%</i></button>`).join('')}</div>` : ''}`;
   }
   const byId = (id) => {
@@ -303,11 +304,11 @@ export function createWorld({ frame, group, invalidate, esc, fmt, ago }) {
       const nat = national(o);
       if (!nat && (o.nAsn < 3 || range > 6e6)) continue;
       const lv = nat ? (o.ongoing ? ' red' : ' amb') : '';
-      add('net' + o.iso, 3e6 + (nat ? 2e6 : 0) + o.nAsn, o.lat, o.lon, 0, `gx-mk gw-net${lv}`, `<b>${nat ? 'INTERNET' : 'REDES'}</b><span>${esc(o.iso)}${nat ? '' : ' · ' + o.nAsn}</span>`, 'net', o, 0, 16);
+      add('net' + o.iso, 3e6 + (nat ? 2e6 : 0) + o.nAsn, o.lat, o.lon, 0, `gx-mk gw-net${lv}`, `<b>${nat ? 'INTERNET' : $t('NETWORKS')}</b><span>${esc(o.iso)}${nat ? '' : ' · ' + o.nAsn}</span>`, 'net', o, 0, 16);
     }
     if (L.jam.on) for (const c of A.jamClusters.slice(0, 12)) add(c.id, 7e6 + c.bad * 1e3, c.lat, c.lon, 0, `gx-mk gw-jam${c.share >= 0.4 ? ' red' : ' amb'}`,
       `<b>GNSS ${Math.round(c.share * 100)}%</b>${range < 9e6 ? `<span>${c.bad}/${c.n} aeronaves</span>` : ''}`, 'jamc', c, 0, -16);
-    if (L.mil.on) for (const a of W.mil?.a || []) if (a.orbit?.orbit) add('orb' + a.hex, 6.5e6, a.orbit.lat, a.orbit.lon, 12000, 'gx-mk gw-orb', `<b>ÓRBITA</b><span>${esc(a.cs || a.t)} · ${a.orbit.mins} min</span>`, 'mil', a);
+    if (L.mil.on) for (const a of W.mil?.a || []) if (a.orbit?.orbit) add('orb' + a.hex, 6.5e6, a.orbit.lat, a.orbit.lon, 12000, 'gx-mk gw-orb', $t`<b>ORBIT</b><span>${esc(a.cs || a.t)} · ${a.orbit.mins} min</span>`, 'mil', a);
     if (L.conflict.on && range < 1.4e7) for (const c of (W.conflict?.k || []).filter((k) => k.lat != null && k.conflict.z >= 3 && (k.conflict.ratio ?? 9) >= 1.5 && k.conflict.now >= 30).slice(0, 10))
       add('ck_' + c.cc, 4e6 + c.conflict.z * 1e4, c.lat, c.lon, 0, 'gx-mk gw-cf', `<b>${esc(c.name)}</b><span>conflito ×${c.conflict.ratio ?? '∞'}</span>`, 'conflictk', c, 0, 18);
     for (const h of A.hot) add(h.id, 8e6 + h.n * 1e5, h.lat, h.lon, 0, `gx-mk gw-hotm${h.n >= 3 ? ' red' : ''}`, `<i></i><b>${h.n}</b>`, 'hot', h, -10, 0);
@@ -330,61 +331,61 @@ export function createWorld({ frame, group, invalidate, esc, fmt, ago }) {
   function card(s, row, badge) {
     const d = s.d, z = (v) => (v == null ? '—' : v.toFixed(1));
     const stat = (t, o) => row(t, `${fmt(o.now)}/24 h · base ${o.base == null ? '—' : fmt(o.base)} · ×${o.ratio ?? '—'} · z ${z(o.z)}`);
-    if (s.layer === 'hot') return `<header><span class="gx-cap">CONVERGÊNCIA · ${d.n} FONTES</span><h3>${esc(d.name)}</h3></header>
-      ${d.n >= 3 ? '<p class="gx-alert">TRÊS OU MAIS FONTES INDEPENDENTES</p>' : ''}
+    if (s.layer === 'hot') return $t`<header><span class="gx-cap">CONVERGENCE · ${d.n} SOURCES</span><h3>${esc(d.name)}</h3></header>
+      ${d.n >= 3 ? $t('<p class="gx-alert">THREE OR MORE INDEPENDENT SOURCES</p>') : ''}
       <ol class="gw-list">${Object.entries(d.sig).map(([k, v]) => `<li><b>${esc(k.toUpperCase())}</b>${esc(v.txt)}</li>`).join('')}</ol>
-      <p class="gx-note">Célula de 5° onde fontes independentes assinalam algo fora do normal ao mesmo tempo. Correlação, não causa: abra cada camada para ver a evidência.</p>`;
+      <p class="gx-note">A 5° cell where independent sources flag something out of the ordinary at the same time. Correlation, not cause: open each layer to see the evidence.</p>`;
     if (s.layer === 'jamc' || s.layer === 'jamcell') {
       const share = d.bad / d.n;
-      return `<header><span class="gx-cap">INTERFERÊNCIA GNSS · AO VIVO</span><h3>${esc(d.name || placeName(d.lat, d.lon))}</h3>${badge('jam')}</header>
-        <div class="gx-big ${share >= 0.1 ? 'dn' : 'up'}"><b>${Math.round(share * 100)}%</b><span>${d.bad} de ${d.n} aeronaves</span></div>
-        ${d.cells ? row('Células de 1°', d.cells) : ''}${row('GPS perdido → MLAT', d.lost ?? 0)}${row('Centro', `${d.lat.toFixed(2)}, ${d.lon.toFixed(2)}`)}
-        <p class="gx-note">Aeronaves ADS-B v1/v2 com NACp &lt; 8 (regra do GPSJam; NIC &lt; 7 se não houver NACp), ou posicionadas por multilateração depois de o próprio GPS ter falhado. Interferência intencional (empastelamento ou falsificação) é a causa mais comum onde a percentagem é alta e persistente; uma aeronave só pode ser um equipamento avariado.</p>`;
+      return $t`<header><span class="gx-cap">GNSS INTERFERENCE · LIVE</span><h3>${esc(d.name || placeName(d.lat, d.lon))}</h3>${badge('jam')}</header>
+        <div class="gx-big ${share >= 0.1 ? 'dn' : 'up'}"><b>${Math.round(share * 100)}%</b><span>${d.bad} of ${d.n} aircraft</span></div>
+        ${d.cells ? row($t('1° cells'), d.cells) : ''}${row($t('GPS lost → MLAT'), d.lost ?? 0)}${row($t('Centre'), `${d.lat.toFixed(2)}, ${d.lon.toFixed(2)}`)}
+        <p class="gx-note">ADS-B v1/v2 aircraft with NACp &lt; 8 (the GPSJam rule; NIC &lt; 7 when there is no NACp), or positioned by multilateration after their own GPS failed. Deliberate interference (jamming or spoofing) is the most common cause where the share is high and persistent; a single aircraft may just be faulty equipment.</p>`;
     }
     if (s.layer === 'choke') {
       const sp = d.spark.filter((v) => v != null), lo = Math.min(...sp), hi = Math.max(...sp);
       const path = sp.length > 1 ? d.spark.map((v, i) => (v == null ? null : `${((i / (d.spark.length - 1)) * 300).toFixed(1)},${(46 - ((v - lo) / Math.max(1e-9, hi - lo)) * 42).toFixed(1)}`)).filter(Boolean).join(' ') : '';
-      return `<header><span class="gx-cap">ESTREITO · PORTWATCH</span><h3>${esc(d.name)}</h3>${badge('choke')}</header>
-        <div class="gx-big ${(d.dBase ?? 0) >= 0 ? 'up' : 'dn'}"><b>${fmt(d.wk, 1)}</b><span>navios/dia · ${sgn(d.dBase, 1)}%</span></div>
-        ${path ? `<svg class="gx-spark" viewBox="0 0 300 48" preserveAspectRatio="none"><polyline points="${path}"/></svg><p class="gw-ax"><span>−90 d</span><span>média móvel 7 d</span><span>${esc(W.choke.last)}</span></p>` : ''}
-        ${row('Base 12 semanas', `${fmt(d.base, 1)} ± ${fmt(d.sd, 1)}`)}${row('Desvio (z)', d.z == null ? '—' : d.z.toFixed(2))}${row('Há um ano', `${fmt(d.yoy, 1)}/dia · ${sgn(d.dYoy, 1)}%`)}
-        ${row('Petroleiros', `${fmt(d.tanker, 1)}/dia`)}${row('Tonelagem/dia', d.cap != null ? `${fmt(d.cap / 1000)} kt · ${sgn(d.dCapYoy, 1)}% ano` : '—')}
-        <p class="gx-note">IMF PortWatch: trânsitos diários por AIS de satélite, publicados semanalmente (cerca de uma semana de atraso). z = semana atual contra as 12 anteriores.</p>`;
+      return $t`<header><span class="gx-cap">CHOKEPOINT · PORTWATCH</span><h3>${esc(d.name)}</h3>${badge('choke')}</header>
+        <div class="gx-big ${(d.dBase ?? 0) >= 0 ? 'up' : 'dn'}"><b>${fmt(d.wk, 1)}</b><span>ships/day · ${sgn(d.dBase, 1)}%</span></div>
+        ${path ? $t`<svg class="gx-spark" viewBox="0 0 300 48" preserveAspectRatio="none"><polyline points="${path}"/></svg><p class="gw-ax"><span>−90 d</span><span>7-day moving average</span><span>${esc(W.choke.last)}</span></p>` : ''}
+        ${row($t('12-week baseline'), `${fmt(d.base, 1)} ± ${fmt(d.sd, 1)}`)}${row($t('Deviation (z)'), d.z == null ? '—' : d.z.toFixed(2))}${row($t('A year ago'), $t`${fmt(d.yoy, 1)}/day · ${sgn(d.dYoy, 1)}%`)}
+        ${row($t('Tankers'), $t`${fmt(d.tanker, 1)}/day`)}${row($t('Tonnage/day'), d.cap != null ? `${fmt(d.cap / 1000)} kt · ${sgn(d.dCapYoy, 1)}% ano` : '—')}
+        <p class="gx-note">IMF PortWatch: daily transits from satellite AIS, published weekly (about a week behind). z = current week against the previous 12.</p>`;
     }
     if (s.layer === 'mil') {
       const o = d.orbit;
-      return `<header><span class="gx-cap">MILITAR · ${esc(ROLE[d.role] || '')}</span><h3>${esc(d.cs || d.hex.toUpperCase())}</h3>${badge('mil')}</header>
-        ${o?.orbit ? `<p class="gx-alert amb">EM ÓRBITA HÁ ${o.mins} MIN</p>` : ''}
-        ${row('Tipo', esc(d.desc || d.t))}${row('Matrícula', esc(d.reg))}${row('ICAO 24', esc(d.hex.toUpperCase()))}${row('Altitude', d.alt != null ? `${fmt(d.alt)} ft` : '—')}${row('Velocidade', d.gs != null ? `${fmt(d.gs)} kt` : '—')}
-        ${o ? row('Padrão (90 min)', `${fmt(o.turn)}° de viragem em raio ${o.rad} km`) : ''}${o?.orbit ? row('Centro da órbita', placeName(o.lat, o.lon)) : ''}
-        <p class="gx-note">Rasto das últimas 2 h (adsb.lol). Órbita = ≥ 540° de viragem dentro de ≤ 160 km durante ≥ 40 min: padrão típico de vigilância, reabastecimento ou alerta aéreo. Muitos voos militares não transmitem.</p>`;
+      return $t`<header><span class="gx-cap">MILITARY · ${esc(ROLE[d.role] || '')}</span><h3>${esc(d.cs || d.hex.toUpperCase())}</h3>${badge('mil')}</header>
+        ${o?.orbit ? $t`<p class="gx-alert amb">IN ORBIT FOR ${o.mins} MIN</p>` : ''}
+        ${row($t('Type'), esc(d.desc || d.t))}${row($t('Registration'), esc(d.reg))}${row('ICAO 24', esc(d.hex.toUpperCase()))}${row('Altitude', d.alt != null ? `${fmt(d.alt)} ft` : '—')}${row($t('Speed'), d.gs != null ? `${fmt(d.gs)} kt` : '—')}
+        ${o ? row($t('Pattern (90 min)'), $t`${fmt(o.turn)}° of turning within ${o.rad} km radius`) : ''}${o?.orbit ? row($t('Orbit centre'), placeName(o.lat, o.lon)) : ''}
+        <p class="gx-note">Track of the last 2 h (adsb.lol). Orbit = ≥ 540° of turning within ≤ 160 km for ≥ 40 min: the typical pattern of surveillance, refuelling or air alert. Many military flights don't transmit.</p>`;
     }
-    if (s.layer === 'conflictc') return `<header><span class="gx-cap">CONFLITO · CÉLULA 2°</span><h3>${esc(d.place.split(',')[0])}</h3>${badge('conflict')}</header>
-      ${row('Local mais citado', esc(d.place))}${stat('Conflito material', d.c)}${stat('Protestos', d.p)}
-      <p class="gx-note">GDELT: notícias codificadas por máquina (CAMEO 18–20 agressão, combate, violência em massa; 14 protesto), um artigo = um relato. Amostra de 1 ficheiro em 4 (24 h) e 1 em 8 (7 dias). Mede a atenção dos media, não as baixas.</p>`;
-    if (s.layer === 'conflictk') return `<header><span class="gx-cap">CONFLITO · PAÍS</span><h3>${esc(d.name)}</h3>${badge('conflict')}</header>
-      ${stat('Conflito material', d.conflict)}${stat('Protestos', d.protest)}${row('Tom médio', d.tone)}
+    if (s.layer === 'conflictc') return $t`<header><span class="gx-cap">CONFLICT · 2° CELL</span><h3>${esc(d.place.split(',')[0])}</h3>${badge('conflict')}</header>
+      ${row($t('Most-cited place'), esc(d.place))}${stat($t('Material conflict'), d.c)}${stat($t('Protests'), d.p)}
+      <p class="gx-note">GDELT: machine-coded news (CAMEO 18–20 assault, fighting, mass violence; 14 protest), one article = one report. Sample of 1 file in 4 (24 h) and 1 in 8 (7 days). Measures media attention, not casualties.</p>`;
+    if (s.layer === 'conflictk') return $t`<header><span class="gx-cap">CONFLICT · COUNTRY</span><h3>${esc(d.name)}</h3>${badge('conflict')}</header>
+      ${stat($t('Material conflict'), d.conflict)}${stat($t('Protests'), d.protest)}${row($t('Mean tone'), d.tone)}
       ${d.urls.length ? `<ol class="gx-heads">${d.urls.map((u) => `<li><a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(new URL(u).hostname.replace(/^www\./, ''))}</a></li>`).join('')}</ol>` : ''}
-      <p class="gx-note">GDELT 2.0, 24 h contra a média diária dos 7 dias anteriores. Pistas para investigar, não factos confirmados.</p>`;
-    if (s.layer === 'eq') return `<header><span class="gx-cap">SISMO · USGS</span><h3>M${d.mag.toFixed(1)} · ${esc(d.place)}</h3>${badge('hazards')}</header>
-      ${d.tsunami ? '<p class="gx-alert">BOLETIM DE TSUNAMI</p>' : ''}${row('Hora (UTC)', new Date(d.t * 1000).toISOString().slice(0, 16).replace('T', ' '))}${row('Profundidade', `${fmt(d.depth, 1)} km`)}
-      ${row('PAGER', esc(d.alert || '—'))}${row('Sentido por', d.felt ? `${fmt(d.felt)} relatos` : '—')}${row('Significância', d.sig)}
-      <ol class="gx-heads"><li><a href="${esc(d.url)}" target="_blank" rel="noopener noreferrer">Página do USGS</a></li></ol>`;
+      <p class="gx-note">GDELT 2.0, 24 h against the daily mean of the previous 7 days. Leads to investigate, not confirmed facts.</p>`;
+    if (s.layer === 'eq') return $t`<header><span class="gx-cap">EARTHQUAKE · USGS</span><h3>M${d.mag.toFixed(1)} · ${esc(d.place)}</h3>${badge('hazards')}</header>
+      ${d.tsunami ? $t('<p class="gx-alert">TSUNAMI BULLETIN</p>') : ''}${row($t('Time (UTC)'), new Date(d.t * 1000).toISOString().slice(0, 16).replace('T', ' '))}${row($t('Depth'), `${fmt(d.depth, 1)} km`)}
+      ${row('PAGER', esc(d.alert || '—'))}${row($t('Felt by'), d.felt ? `${fmt(d.felt)} relatos` : '—')}${row($t('Significance'), d.sig)}
+      <ol class="gx-heads"><li><a href="${esc(d.url)}" target="_blank" rel="noopener noreferrer">USGS page</a></li></ol>`;
     if (s.layer === 'gd') return `<header><span class="gx-cap">${esc((GDACS[d.type] || d.type).toUpperCase())} · GDACS</span><h3>${esc(d.name)}</h3>${badge('hazards')}</header>
-      ${d.level !== 'Green' ? `<p class="gx-alert${d.level === 'Orange' ? ' amb' : ''}">ALERTA ${d.level === 'Red' ? 'VERMELHO' : 'LARANJA'}</p>` : ''}
-      ${row('Gravidade', esc(d.sev))}${row('País', esc(d.country))}${row('Desde', esc(d.from?.slice(0, 16).replace('T', ' ')))}${row('Até', esc(d.to?.slice(0, 16).replace('T', ' ')))}
-      ${d.url ? `<ol class="gx-heads"><li><a href="${esc(d.url)}" target="_blank" rel="noopener noreferrer">Relatório GDACS</a></li></ol>` : ''}
-      ${W.hazards.kp ? `<p class="gx-note">Índice Kp agora ${W.hazards.kp.now} (máx. 24 h ${W.hazards.kp.max24}).</p>` : ''}`;
-    if (s.layer === 'net') return `<header><span class="gx-cap">INTERNET · IODA</span><h3>${esc(d.name)}</h3>${badge('net')}</header>
-      ${national(d) ? `<p class="gx-alert${d.ongoing ? '' : ' amb'}">SINAL NACIONAL ANÓMALO${d.ongoing ? ' · EM CURSO' : ''}</p>` : d.country > 0 ? '<p class="gx-note">Sinal nacional só no telescópio de rede (ruidoso): não confirmado por BGP nem sondagem ativa.</p>' : ''}
-      ${row('Fontes do sinal', esc(d.srcs.join(', ') || '—'))}${row('Redes (ASN) afetadas', d.nAsn)}${row('Início', new Date(d.start * 1000).toISOString().slice(0, 16).replace('T', ' '))}
+      ${d.level !== 'Green' ? $t`<p class="gx-alert${d.level === 'Orange' ? ' amb' : ''}">${d.level === 'Red' ? $t('RED') : $t('ORANGE')} ALERT</p>` : ''}
+      ${row($t('Severity'), esc(d.sev))}${row($t('Country'), esc(d.country))}${row($t('Since'), esc(d.from?.slice(0, 16).replace('T', ' ')))}${row($t('Until'), esc(d.to?.slice(0, 16).replace('T', ' ')))}
+      ${d.url ? $t`<ol class="gx-heads"><li><a href="${esc(d.url)}" target="_blank" rel="noopener noreferrer">GDACS report</a></li></ol>` : ''}
+      ${W.hazards.kp ? $t`<p class="gx-note">Kp index now ${W.hazards.kp.now} (24 h max ${W.hazards.kp.max24}).</p>` : ''}`;
+    if (s.layer === 'net') return $t`<header><span class="gx-cap">INTERNET · IODA</span><h3>${esc(d.name)}</h3>${badge('net')}</header>
+      ${national(d) ? $t`<p class="gx-alert${d.ongoing ? '' : ' amb'}">ANOMALOUS NATIONAL SIGNAL${d.ongoing ? $t(' · ONGOING') : ''}</p>` : d.country > 0 ? $t('<p class="gx-note">National signal only on the network telescope (noisy): not confirmed by BGP or active probing.</p>') : ''}
+      ${row($t('Signal sources'), esc(d.srcs.join(', ') || '—'))}${row($t('Affected networks (ASN)'), d.nAsn)}${row($t('Start'), new Date(d.start * 1000).toISOString().slice(0, 16).replace('T', ' '))}
       ${d.asns.length ? `<ol class="gw-list">${d.asns.map((a) => `<li><b>${esc(a.src)}</b>${esc(a.n)}</li>`).join('')}</ol>` : ''}
-      <p class="gx-note">IODA mede alcançabilidade (BGP, sondas ativas, telescópio de rede). Pode ser corte de energia, censura, avaria de cabo ou manutenção.</p>`;
-    if (s.layer === 'fire') return `<header><span class="gx-cap">FOGO ATIVO · VIIRS</span><h3>${esc(placeName(d.lat, d.lon))}</h3>${badge('fires')}</header>
-      ${row('Deteções (0,25°, 24 h)', d.n)}${row('Potência radiativa', `${fmt(d.frp)} MW (máx. ${fmt(d.max)})`)}${row('Noturnas', d.night)}${row('Última', d.t ? `há ${ago(d.t)}` : '—')}
-      <p class="gx-note">NASA FIRMS. Inclui chamas de gás e indústria (fontes fixas); em zonas de conflito, focos novos podem indicar ataques ou incêndios.</p>`;
-    if (s.layer === 'cable') return `<header><span class="gx-cap">CABO SUBMARINO</span><h3>${esc(d.name)}</h3>${badge('cables')}</header>
-      <p class="gx-note">TeleGeography Submarine Cable Map (CC BY-SA 4.0). Traçados aproximados.</p>`;
+      <p class="gx-note">IODA measures reachability (BGP, active probes, network telescope). It may be a power cut, censorship, a cable fault or maintenance.</p>`;
+    if (s.layer === 'fire') return $t`<header><span class="gx-cap">ACTIVE FIRE · VIIRS</span><h3>${esc(placeName(d.lat, d.lon))}</h3>${badge('fires')}</header>
+      ${row($t('Detections (0.25°, 24 h)'), d.n)}${row($t('Radiative power'), $t`${fmt(d.frp)} MW (max ${fmt(d.max)})`)}${row($t('Night-time'), d.night)}${row($t('Latest'), d.t ? $t`${ago(d.t)} ago` : '—')}
+      <p class="gx-note">NASA FIRMS. Includes gas flares and industry (fixed sources); in conflict zones, new hotspots may indicate strikes or fires.</p>`;
+    if (s.layer === 'cable') return $t`<header><span class="gx-cap">SUBMARINE CABLE</span><h3>${esc(d.name)}</h3>${badge('cables')}</header>
+      <p class="gx-note">TeleGeography Submarine Cable Map (CC BY-SA 4.0). Approximate routes.</p>`;
     return null;
   }
 

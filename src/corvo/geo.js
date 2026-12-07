@@ -1,4 +1,5 @@
 // Coordinates the way an analyst writes them: decimal, DMS, MGRS (WGS-84 UTM grid), and a date-time group.
+import { $t } from '../i18n/index.js';
 const D = Math.PI / 180;
 
 export const dms = (v, pos, neg) => {
@@ -30,7 +31,7 @@ export function mgrs(lat, lon) {
 }
 
 // date-time group, NATO style: 071736Z DEZ 26
-const MO = ['JAN', 'FEV', 'MAR', 'ABR', 'MAI', 'JUN', 'JUL', 'AGO', 'SET', 'OUT', 'NOV', 'DEZ'];
+const MO = ['JAN', $t('FEB'), 'MAR', $t('APR'), $t('MAY'), 'JUN', 'JUL', $t('AUG'), $t('SEP'), $t('OCT'), 'NOV', $t('DEC')];
 export function dtg(d = new Date()) {
   const p = (v) => String(v).padStart(2, '0');
   return `${p(d.getUTCDate())}${p(d.getUTCHours())}${p(d.getUTCMinutes())}Z ${MO[d.getUTCMonth()]} ${String(d.getUTCFullYear()).slice(2)}`;

@@ -17,6 +17,7 @@ import './globe.css';
 import { createEarth, createSky, createStars, makeFrame, EARTH_ATTRIB } from './earth.js';
 import { createIntel } from './intel.js';
 import { createSnap } from './snap.js';
+import { $t } from '../i18n/index.js';
 
 const LOG = Math.log, H1 = 85000;   // past this range the globe centres in the free part of the screen
 const ease = (u) => (u < 0.5 ? 4 * u * u * u : 1 - (-2 * u + 2) ** 3 / 2);
@@ -271,7 +272,7 @@ export function initGlobe({ renderer, camera, controls, canvas, origin, sunDir, 
   const calm = () => mode === 'globe' && performance.now() - settledAt > 900;
   function toggle() { if (mode === 'city') toGlobe(); else if (calm()) toCity(); }
   // ─── the rail button ───
-  const act = registerAction?.({ id: 'globo', label: 'Globo', key: 'G', icon: '<circle cx="12" cy="12" r="8.6"/><path d="M3.4 12h17.2M12 3.4c2.6 2.4 3.9 5.3 3.9 8.6s-1.3 6.2-3.9 8.6M12 3.4C9.4 5.8 8.1 8.7 8.1 12s1.3 6.2 3.9 8.6"/>', run: () => toggle() });
+  const act = registerAction?.({ id: 'globo', label: $t('Globe'), key: 'G', icon: '<circle cx="12" cy="12" r="8.6"/><path d="M3.4 12h17.2M12 3.4c2.6 2.4 3.9 5.3 3.9 8.6s-1.3 6.2-3.9 8.6M12 3.4C9.4 5.8 8.1 8.7 8.1 12s1.3 6.2 3.9 8.6"/>', run: () => toggle() });
   hud.addEventListener('click', (e) => { if (e.target.closest('[data-gx="city"]') && calm()) toCity(); if (e.target.closest('[data-gx="north"]')) { pose.head = 0; pose.tilt = 0; touch(); } });
 
   function look(alt) {
@@ -425,7 +426,7 @@ export function initGlobe({ renderer, camera, controls, canvas, origin, sunDir, 
   const read = document.createElement('div'); read.className = 'gx-read'; hud.append(read);
   function readout() {
     const alt = pose.range;
-    read.innerHTML = `<span>${Math.abs(pose.lat).toFixed(2)}°${pose.lat >= 0 ? 'N' : 'S'} ${Math.abs(pose.lon).toFixed(2)}°${pose.lon >= 0 ? 'E' : 'W'}</span><span>ALT ${alt >= 1e6 ? (alt / 1000).toLocaleString('pt-PT', { maximumFractionDigits: 0 }) : (alt / 1000).toFixed(0)} km</span><button type="button" data-gx="north" title="Norte para cima (N)">N</button>`;
+    read.innerHTML = $t`<span>${Math.abs(pose.lat).toFixed(2)}°${pose.lat >= 0 ? 'N' : 'S'} ${Math.abs(pose.lon).toFixed(2)}°${pose.lon >= 0 ? 'E' : 'W'}</span><span>ALT ${alt >= 1e6 ? (alt / 1000).toLocaleString('pt-PT', { maximumFractionDigits: 0 }) : (alt / 1000).toFixed(0)} km</span><button type="button" data-gx="north" title="North up (N)">N</button>`;
   }
 
   // Preload, while the city is idle: the globe along the climb (a few views from the hand-over to the whole disc), built and

@@ -95,6 +95,7 @@
 .cx-vista { gap: 0; padding: 0 12px !important; }
 .cx-vista button { height: 26px; padding: 0 10px !important; border: 1px solid var(--line-2) !important; color: var(--muted) !important; font-size: 9.5px !important; letter-spacing: 0.18em !important; }
 .cx-vista button + button { border-left: 0 !important; }
+.cx-lang { padding-left: 0 !important; }
 .cx-vista button[aria-pressed='true'] { background: var(--hi) !important; color: var(--bg) !important; border-color: var(--hi) !important; }
 .cx-tr > .cx-mute { padding: 0 !important; width: 48px; justify-content: center; }
 .cx-mute:hover { background: var(--hover) !important; color: var(--hi) !important; }
@@ -416,7 +417,8 @@ html body:has(.alf.open) .coords { opacity: 1; transform: none; pointer-events: 
   .cx-search { order: 3; margin: 0 2px 0 auto; flex: none; width: 42px; height: 42px; padding: 0 !important; justify-content: center; border: 0 !important; }
   .cx-search kbd, .cx-search span { display: none; }
   .cx-tr { margin-left: auto; } .cx-tr > * { padding: 0 12px; }
-  .cx-envslot, .cx-feeds, .cx-vista, .cx-tr > .cx-mute { display: none !important; }
+  .cx-envslot, .cx-feeds, .cx-vista:not(.cx-lang), .cx-tr > .cx-mute { display: none !important; }
+  .cx-lang { padding: 0 4px !important; } .cx-lang button[aria-pressed='true'] { display: none; } .cx-lang button { border: 1px solid var(--line-2) !important; }
   .cx-clock { cursor: pointer; } .cx-clock small { display: none; } .cx-clock .lis { font-size: 14px; }
   .cx-ask { padding: 0 14px !important; } .cx-ask span { display: none; }
   .cx-rail { top: auto; bottom: 0; left: 0; right: 0; width: auto; height: calc(var(--cx-tabs) + var(--safe-b)); padding: 0 var(--safe-r) var(--safe-b) var(--safe-l); flex-direction: row; border-right: 0; border-top: 1px solid var(--line-2); }

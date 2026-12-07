@@ -16,23 +16,24 @@ import './shell.css';
 import { listLayers, listActions, setLayer, registerAction, onLayersChange, geo } from '../layers/registry.js';
 import { logo } from './raven.js';
 import { view } from './view.js';
-import { createAlerts, STATE } from './alerts.js';
+import { createAlerts, STATE, kindLabel } from './alerts.js';
 import { svg, I } from './icons.js';
 import { lisHMS, mgrs, esc } from './geo.js';
 import { createPalette } from './palette.js';
 import { createStages } from './stages.js';
 import { createDossier } from './dossier.js';
 import { initDrag } from './drag.js';
+import { $t, lang, LANGS, setLang, LOC, CITY } from '../i18n/index.js';
 
 const typing = () => /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName) || document.activeElement?.isContentEditable;
 const store = (k, v) => { try { localStorage.setItem(k, v); } catch { /* private mode */ } };
 const read = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
 export const STAGES = [
-  { id: 'watch', n: 'I', label: 'Vigiar', icon: I.watch, sub: 'O que a cidade está a dizer agora' },
-  { id: 'alerts', n: 'II', label: 'Alertas', icon: I.alerts, sub: 'O que mudou, por ordem de gravidade' },
-  { id: 'dossier', n: 'III', label: 'Dossiê', icon: I.dossier, sub: 'Um sujeito, tudo o que se sabe dele' },
-  { id: 'analysis', n: 'IV', label: 'Análise', icon: I.analysis, sub: 'Instrumentos para um local ou uma hora' },
-  { id: 'brief', n: 'V', label: 'Briefing', icon: I.brief, sub: 'O relatório, pronto a entregar' },
+  { id: 'watch', n: 'I', label: $t('Watch'), icon: I.watch, sub: $t('What the city is saying right now') },
+  { id: 'alerts', n: 'II', label: $t('Alerts'), icon: I.alerts, sub: $t('What changed, by severity') },
+  { id: 'dossier', n: 'III', label: $t('Dossier'), icon: I.dossier, sub: $t('One subject, everything known about it') },
+  { id: 'analysis', n: 'IV', label: $t('Analysis'), icon: I.analysis, sub: $t('Instruments for a place or an hour') },
+  { id: 'brief', n: 'V', label: 'Briefing', icon: I.brief, sub: $t('The report, ready to hand over') },
 ];
 // entity cards the layers open (they keep their own logic; the console gives them one place to live)
 const CARDS = '.live-card, .lm-card, .map-card, .st-card, .ev-card, .cam-card, .inf-card, .sight-card, .an-card, .pat-card, .seis-card, .reach-card';
@@ -42,25 +43,26 @@ export function createShell() {
   const root = document.documentElement;
   const phone = matchMedia('(max-width: 640px)');
   const top = document.createElement('header'); top.className = 'cx-top';
-  top.innerHTML = `
+  top.innerHTML = $t`
     <div class="cx-brand"><span class="cx-markcell">${logo('cx-mark')}</span><b class="cx-word" data-slot="wordmark">CORVO</b></div>
-    <button type="button" class="cx-threat s0" title="Estado da cidade · abrir alertas"><b>NORMAL</b><span class="cx-say"></span></button>
-    <button type="button" class="cx-search" aria-label="Procurar (⌘K)">${svg(I.search)}<span>Procurar local, alerta, camada…</span><kbd>⌘K</kbd></button>
+    <button type="button" class="cx-threat s0" title="City state · open alerts"><b>NORMAL</b><span class="cx-say"></span></button>
+    <button type="button" class="cx-search" aria-label="Search (⌘K)">${svg(I.search)}<span>Search place, alert, layer…</span><kbd>⌘K</kbd></button>
     <div class="cx-tr">
-      <div class="cx-clock" title="Hora de Lisboa · hora Zulu (UTC)"><b class="lis">--:--:--</b><small>LIS</small><span class="z">--:--Z</span></div>
+      <div class="cx-clock" title="{city} time · Zulu time (UTC)"><b class="lis">--:--:--</b><small>LIS</small><span class="z">--:--Z</span></div>
       <div class="cx-envslot"></div>
-      <button type="button" class="cx-feeds" title="Saúde das fontes"><span class="bars"></span><small>--</small></button>
-      <div class="cx-vista" role="group" aria-label="Vista"><button type="button" data-v="1" title="Vista tática (V)">TÁT</button><button type="button" data-v="0" title="Vista real (V)">REAL</button></div>
-      <button type="button" class="cx-ic cx-mute" aria-label="Som dos alertas"></button>
-      <button type="button" class="cx-ask" aria-label="Analista">${svg(I.ask)}<span>Analista</span></button>
+      <button type="button" class="cx-feeds" title="Source health"><span class="bars"></span><small>--</small></button>
+      <div class="cx-vista" role="group" aria-label="View"><button type="button" data-v="1" title="Tactical view (V)">TAC</button><button type="button" data-v="0" title="Real view (V)">REAL</button></div>
+      <div class="cx-vista cx-lang" role="group" aria-label="Language">${Object.keys(LANGS).map((l) => `<button type="button" data-l="${l}" title="${LANGS[l]}" aria-pressed="${l === lang}">${l.toUpperCase()}</button>`).join('')}</div>
+      <button type="button" class="cx-ic cx-mute" aria-label="Alert sound"></button>
+      <button type="button" class="cx-ask" aria-label="Analyst">${svg(I.ask)}<span>Analyst</span></button>
     </div>`;
-  const rail = document.createElement('nav'); rail.className = 'cx-rail'; rail.setAttribute('aria-label', 'Fluxo de análise');
+  const rail = document.createElement('nav'); rail.className = 'cx-rail'; rail.setAttribute('aria-label', $t('Analysis flow'));
   rail.innerHTML = STAGES.map((s, i) => `<button type="button" class="cx-stage" data-s="${s.id}" title="${s.label} (${i + 1})"><span class="n">${s.n}</span><span class="l">${s.label}</span><b class="badge" hidden></b></button>`).join('')
-    + '<span class="cx-rail-gap"></span><div class="cx-modes" role="group" aria-label="Modos"></div>';
+    + $t('<span class="cx-rail-gap"></span><div class="cx-modes" role="group" aria-label="Modes"></div>');
   const ws = document.createElement('aside'); ws.className = 'cx-ws'; ws.hidden = true;
-  ws.innerHTML = '<i class="cx-grab" aria-hidden="true"></i><header><span class="cx-cap"></span><h2></h2><p></p><button type="button" class="cx-ic x" aria-label="Fechar">' + svg(I.close) + '</button></header><div class="cx-ws-body"></div>';
+  ws.innerHTML = $t('<i class="cx-grab" aria-hidden="true"></i><header><span class="cx-cap"></span><h2></h2><p></p><button type="button" class="cx-ic x" aria-label="Close">') + svg(I.close) + '</button></header><div class="cx-ws-body"></div>';
   const bot = document.createElement('footer'); bot.className = 'cx-time';
-  bot.innerHTML = '<div class="cx-timeslot"></div><div class="cx-pos"><span class="cx-mgrs" title="MGRS (WGS-84) do centro da vista"></span><div class="cx-coordslot"></div><button type="button" class="cx-ic cx-north" title="Apontar a norte" aria-label="Apontar a norte">' + svg(I.north) + '</button></div>';
+  bot.innerHTML = $t('<div class="cx-timeslot"></div><div class="cx-pos"><span class="cx-mgrs" title="MGRS (WGS-84) of the view centre"></span><div class="cx-coordslot"></div><button type="button" class="cx-ic cx-north" title="Face north" aria-label="Face north">') + svg(I.north) + '</button></div>';
   const frame = document.createElement('div'); frame.className = 'cx-frame'; frame.setAttribute('aria-hidden', 'true'); frame.innerHTML = '<i class="tl"></i><i class="tr"></i><i class="bl"></i><i class="br"></i>';
   const edge = document.createElement('div'); edge.className = 'cx-edge'; edge.setAttribute('aria-hidden', 'true');
   const toasts = document.createElement('div'); toasts.className = 'cx-toasts';
@@ -125,14 +127,16 @@ export function createShell() {
     top.querySelector('.cx-search').onclick = () => palette.open();
     top.querySelector('.cx-feeds').onclick = () => open('watch', { focus: 'feeds' });
     const mute = top.querySelector('.cx-mute');
-    const paintMute = () => { mute.innerHTML = svg(alerts.muted ? I.mute : I.sound); mute.title = alerts.muted ? 'Som dos alertas desligado' : 'Som dos alertas ligado'; mute.setAttribute('aria-pressed', String(!alerts.muted)); };
+    const paintMute = () => { mute.innerHTML = svg(alerts.muted ? I.mute : I.sound); mute.title = alerts.muted ? $t('Alert sound off') : $t('Alert sound on'); mute.setAttribute('aria-pressed', String(!alerts.muted)); };
     mute.onclick = () => { alerts.setMuted(!alerts.muted); paintMute(); }; paintMute();
     const vista = top.querySelector('.cx-vista');
     const paintVista = () => { for (const b of vista.children) b.setAttribute('aria-pressed', String(b.dataset.v === (view.tactical ? '1' : '0'))); };
     vista.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) view.set(b.dataset.v === '1'); });
     view.on(paintVista); paintVista();
+    // language: English by default, Portuguese on request; the choice is kept and the page reloads in it (src/i18n)
+    top.querySelector('.cx-lang').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) setLang(b.dataset.l); });
     // the look stays a mode too (palette, key V), as before
-    const vAct = registerAction({ id: 'vista', label: 'Vista tática', key: 'V', icon: I.eye, run: () => view.toggle() });
+    const vAct = registerAction({ id: 'vista', label: $t('Tactical view'), key: 'V', icon: I.eye, run: () => view.toggle() });
     vAct.setActive(view.tactical); view.on((v) => vAct.setActive(v));
     const ask = top.querySelector('.cx-ask');
     ask.onclick = () => (alf?.isOpen ? alf.close() : alf?.open());
@@ -150,14 +154,14 @@ export function createShell() {
       threat.querySelector('b').textContent = STATE[L];
       const r = live.filter((a) => a.sev >= 2).length, w = live.filter((a) => a.sev === 1).length;
       // the answer first: one plain sentence on the state of the city
-      threat.querySelector('.cx-say').textContent = r ? `${r} ${r > 1 ? 'alertas' : 'alerta'} por triar${w ? ` · ${w} em vigia` : ''}` : w ? `${w} ${w > 1 ? 'sinais' : 'sinal'} em vigia, nenhum alerta` : 'A cidade está dentro do normal';
+      threat.querySelector('.cx-say').textContent = r ? $t`${r} ${r > 1 ? 'alertas' : 'alerta'} to triage${w ? $t` · ${w} on watch` : ''}` : w ? $t`${w} ${w > 1 ? 'sinais' : 'sinal'} on watch, no alert` : $t('The city is within normal');
     }
     const feedsBtn = top.querySelector('.cx-feeds');
     function paintFeeds(rows, age) {
       const ok = rows.filter((r) => r.s === 2).length;
       feedsBtn.querySelector('.bars').innerHTML = rows.map((r) => `<i class="f${r.s < 0 ? 0 : r.s}" title="${esc(r.k)}"></i>`).join('');
       feedsBtn.querySelector('small').textContent = `${ok}/${rows.length}`;
-      feedsBtn.title = `Fontes: ${rows.map((r) => `${r.k} ${['sem dados', 'parcial', 'ok'][Math.max(0, r.s)]}`).join(' · ')}${age != null ? ` · ciclo há ${age < 120 ? age + ' s' : Math.round(age / 60) + ' min'}` : ''}`;
+      feedsBtn.title = $t`Sources: ${rows.map((r) => `${r.k} ${['sem dados', 'parcial', 'ok'][Math.max(0, r.s)]}`).join(' · ')}${age != null ? $t` · cycle ${age < 120 ? age + ' s' : Math.round(age / 60) + ' min'} ago` : ''}`;
     }
     alerts.on('feeds', (rows, age) => { paintFeeds(rows, age); if (current === 'watch') paint(); });
     alerts.on('change', () => { paintThreat(); if (current === 'alerts' || current === 'brief' || current === 'dossier') paint(); else paintRail(); });
@@ -179,9 +183,9 @@ export function createShell() {
       alerts.chime();
       if (!a) return;
       const t = document.createElement('div'); t.className = 'cx-toast'; t.setAttribute('role', 'alert');
-      t.innerHTML = `<div class="hd"><b>ALERTA</b><span>${esc(a.kind)}</span><em>${new Intl.DateTimeFormat('pt-PT', { timeZone: 'Europe/Lisbon', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date())} LIS</em></div>
+      t.innerHTML = $t`<div class="hd"><b>ALERT</b><span>${esc(kindLabel(a.kind))}</span><em>${new Intl.DateTimeFormat(LOC, { timeZone: CITY.tz, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date())} LIS</em></div>
         <p class="ti">${esc(a.title)}</p>${a.where ? `<p class="wh">${esc(a.where)}</p>` : ''}${a.why ? `<p class="wy">${esc(a.why)}</p>` : ''}
-        <div class="acts"><button type="button" class="go">${svg(I.dossier)}Investigar</button><button type="button" class="ack">${svg(I.check)}Visto</button></div>`;
+        <div class="acts"><button type="button" class="go">${svg(I.dossier)}Investigate</button><button type="button" class="ack">${svg(I.check)}Seen</button></div>`;
       t.querySelector('.go').onclick = () => { dossier.openAlert(a); t.remove(); };
       t.querySelector('.ack').onclick = () => { alerts.ack(a.id); t.remove(); };
       toasts.prepend(t); while (toasts.children.length > 3) toasts.lastChild.remove();
@@ -243,7 +247,7 @@ export function createShell() {
     const minScan = () => { if (!minRaf) minRaf = requestAnimationFrame(minSync); };
     const paintMinB = (p) => {
       const b = p.querySelector('.cx-min-b'), on = p.classList.contains('cx-min'); if (!b) return;
-      b.innerHTML = on ? ICO_MAX : ICO_MIN; b.title = on ? 'Abrir o painel' : 'Minimizar: a camada fica no mapa'; b.setAttribute('aria-label', on ? 'Abrir o painel' : 'Minimizar');
+      b.innerHTML = on ? ICO_MAX : ICO_MIN; b.title = on ? $t('Open the panel') : $t('Minimise: the layer stays on the map'); b.setAttribute('aria-label', on ? $t('Open the panel') : $t('Minimise'));
     };
     // one panel open at a time: opening one folds the others into the bar stack above it
     const foldOthers = (p) => { for (const q of document.querySelectorAll(BIG)) if (q !== p && !q.hidden && !q.classList.contains('cx-min')) { q.classList.add('cx-min'); paintMinB(q); } };
@@ -260,7 +264,7 @@ export function createShell() {
           h.insertBefore(b, h.querySelector('.smt-x, .x'));
           // a folded bar opens again from anywhere on it, except its own buttons
           h.addEventListener('click', (e) => { if (p.classList.contains('cx-min') && !e.target.closest('button')) setMin(p, false); });
-          const x = h.querySelector('.smt-x, .x'); if (x) x.title = 'Fechar e desligar a camada';
+          const x = h.querySelector('.smt-x, .x'); if (x) x.title = $t('Close and turn the layer off');
         }
         if (p.hidden && p.classList.contains('cx-min')) p.classList.remove('cx-min');   // closed: it opens whole next time
         const vis = !p.hidden && p.isConnected;
