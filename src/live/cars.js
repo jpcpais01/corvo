@@ -166,6 +166,7 @@ export function createCars(ctx) {
 
   // which streets to simulate: in front of the camera, out to where a car is still worth a couple of pixels
   const frustum = new THREE.Frustum(), pm = new THREE.Matrix4(), sph = new THREE.Sphere(), cp = new THREE.Vector3();
+  let viewKey = '', viewList = [], viewClosed;
   function activate(now) {
     lastActive = now; lastCam.copy(camera.position); lastQ.copy(camera.quaternion);
     const { h, weekend } = lisbonNow(), hh = h % 24, i0 = Math.floor(hh), f = hh - i0, T = weekend ? END : DAY;
@@ -175,22 +176,25 @@ export function createCars(ctx) {
     const R = Math.min(mobile ? 6000 : 9000, 1400 + Math.max(0, cp.y) * 4.5);
     for (const l of lanes.values()) l.active = false;
     let want = 0;
-    const cand = [];
-    for (let e = 0; e < info.length; e++) {
-      const I = info[e]; if (!I || scen?.closed?.has(e)) continue;
-      const dx = I.mid[0] - cp.x, dy = I.mid[1] + cp.z, dd = Math.hypot(dx, dy);
-      if (dd - I.rad > R) continue;
-      const gz = ground.at(I.mid[0], I.mid[1]);
-      const d3 = Math.hypot(dd, cp.y - gz);
-      if (d3 - I.rad > 300) { sph.center.set(I.mid[0], gz, -I.mid[1]); sph.radius = I.rad + 40; if (!frustum.intersectsSphere(sph)) continue; }
-      const E = net.edges[e];
-      for (const dir of E.oneway ? [0] : [0, 1]) {
-        const k = (density(e, dir) * E.L) / 1000;
-        cand.push({ e, dir, k, d: d3 }); want += k * I.nl;
+    // which streets are in view only changes with the camera (and closures): a still view (re-run every 4 s for the clock's
+    // demand) reuses the list and its order, and only the densities are new — the same result without the 5-15 ms walk
+    const vk = `${cp.x},${cp.y},${cp.z},${camera.quaternion.toArray()},${camera.projectionMatrix.elements},${R},${scen?.closed?.size ?? -1},${ground.version},${info.length}`;
+    if (vk !== viewKey || scen?.closed !== viewClosed) {
+      viewKey = vk; viewClosed = scen?.closed; viewList = [];
+      for (let e = 0; e < info.length; e++) {
+        const I = info[e]; if (!I || scen?.closed?.has(e)) continue;
+        const dx = I.mid[0] - cp.x, dy = I.mid[1] + cp.z, dd = Math.hypot(dx, dy);
+        if (dd - I.rad > R) continue;
+        const gz = ground.at(I.mid[0], I.mid[1]);
+        const d3 = Math.hypot(dd, cp.y - gz);
+        if (d3 - I.rad > 300) { sph.center.set(I.mid[0], gz, -I.mid[1]); sph.radius = I.rad + 40; if (!frustum.intersectsSphere(sph)) continue; }
+        for (const dir of net.edges[e].oneway ? [0] : [0, 1]) viewList.push({ e, dir, k: 0, d: d3 });
       }
+      viewList.sort((a, b) => a.d - b.d);   // (stable: the order the full walk gave)
     }
+    const cand = viewList;
+    for (const c of cand) { const I = info[c.e]; c.k = (density(c.e, c.dir) * net.edges[c.e].L) / 1000; want += c.k * I.nl; }
     // nearest streets first at their real density, up to 70% of the budget; every street beyond shares the rest
-    cand.sort((a, b) => a.d - b.d);
     const B = BUDGET * Math.max(0.55, lod());
     let used = 0, iFull = cand.length;
     for (let i = 0; i < cand.length; i++) { const w = cand[i].k * info[cand[i].e].nl; if (used + w > B * 0.7) { iFull = i; break; } used += w; }
