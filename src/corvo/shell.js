@@ -237,11 +237,20 @@ export function createShell() {
     let mgLast = '';
     setInterval(() => { const T = controls.target; const [lat, lon] = geo.toLatLon(T.x, -T.z); const s = mgrs(lat, lon); if (s !== mgLast) { mgLast = s; mg.textContent = s; } }, 500);
 
-    // ── right-click (long-press on phones) on the city: a dossier of that place ──
+    // ── a deliberate right-click (a still long-press on phones) on the city: a dossier of that place ──
+    // Right-drag rotates the view, so the dossier opens only for a click that neither moved (< 5 px) nor was held (< 400 ms),
+    // decided on release. Browsers fire 'contextmenu' on press (macOS/Linux) or release (Windows), so it is never the trigger.
+    let rp = null;
+    const openAt = (x, y) => { if (document.body.classList.contains('driving')) return; const p = dossier.pickPlace(x, y); if (p) dossier.openPlace(p.lat, p.lon, { alt: p.alt, roof: p.roof }); };
+    canvas.addEventListener('pointerdown', (e) => { rp = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now(), b: e.button, touch: e.pointerType !== 'mouse', moved: 0 }; }, true);
+    addEventListener('pointermove', (e) => { if (rp && e.pointerId === rp.id) rp.moved = Math.max(rp.moved, Math.hypot(e.clientX - rp.x, e.clientY - rp.y)); }, true);
+    addEventListener('pointerup', (e) => {
+      const r = rp; if (!r || e.pointerId !== r.id) return; rp = null;
+      if (!r.touch && r.b === 2 && r.moved < 5 && performance.now() - r.t < 400) openAt(e.clientX, e.clientY);
+    }, true);
     canvas.addEventListener('contextmenu', (e) => {
-      if (document.body.classList.contains('driving')) return;
-      const p = dossier.pickPlace(e.clientX, e.clientY); if (!p) return;
-      e.preventDefault(); dossier.openPlace(p.lat, p.lon, { alt: p.alt, roof: p.roof });
+      e.preventDefault();
+      if (rp?.touch && rp.moved < 10) { const r = rp; rp = null; openAt(r.x, r.y); }   // phones: long-press without sliding
     });
 
     // ── keys ──

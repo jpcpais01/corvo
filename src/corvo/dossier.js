@@ -26,12 +26,13 @@ export function createDossier(ctx) {
     if (!camera || !ground) return null;
     const r = canvas.getBoundingClientRect(), nx = ((cx - r.left) / r.width) * 2 - 1, ny = -((cy - r.top) / r.height) * 2 + 1;
     const o = camera.position.clone(), d = camera.position.clone().set(nx, ny, 0.5).unproject(camera).sub(o).normalize();
-    let t = 0;
-    for (let n = 0; n < 5000 && t < 40000; n++) {
+    // start where the ray comes within ~1 km of the ground (views from very high up), then march over ground + roofs
+    let t = o.y > 1500 && d.y < 0 ? (o.y - 1500) / -d.y : 0;
+    for (let n = 0; n < 6000 && t < 400000; n++) {
       const x = o.x + d.x * t, y = o.y + d.y * t, z = o.z + d.z * t;
-      const g = ground.at(x, -z), rf = ground.roofAt?.(x, -z) ?? -1e9;
+      const g = ground.at(x, -z) || 0, rf = ground.roofAt?.(x, -z) ?? -1e9;
       if (y <= Math.max(g, rf)) { const [lat, lon] = geo.toLatLon(x, -z); return { lat, lon, x, y: -z, alt: Math.round(Math.max(g, rf)), roof: rf > g + 1 ? Math.round(rf - g) : 0 }; }
-      t += Math.min(10, Math.max(0.6, t * 0.003));
+      t += Math.min(Math.max(10, t * 0.002), Math.max(0.6, t * 0.003));
     }
     return null;
   }
