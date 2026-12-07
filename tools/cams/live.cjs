@@ -7,18 +7,10 @@ const { chromium } = require('playwright'); const fs = require('fs');
   const logs = []; p.on('console', (m) => logs.push(m.type() + ' ' + m.text().slice(0, 300))); p.on('pageerror', (e) => logs.push('pageerror ' + String(e).slice(0, 300)));
   const site = process.env.SITE || 'https://corvo-peach.vercel.app';
   const fr = await (await fetch(`${site}/api/cameras?frame=yt-ilovelx`)).arrayBuffer(); fs.writeFileSync('out/frame.jpg', Buffer.from(fr));
+  await new Promise((r) => setTimeout(r, 150000));   // let Vercel finish deploying
   await p.goto(`${site}/?stats&cam=38.7125,-9.1340,1400,250,62`);
   await p.waitForFunction(() => window.__ready, null, { timeout: 600000 });
-  await p.evaluate(async () => { const m = await import(document.querySelector('script[type=module]')?.src || '/'); });
-  const ok = await p.evaluate(async () => {
-    // the layer registry isn't global in the build: toggle via the hook that opens a camera after loading the list
-    await window.__cams.load(); return !!window.__cams.data;
-  });
-  await p.evaluate(() => { document.querySelector('[data-layer="cams"], [data-id="cams"]')?.click(); });
-  await p.waitForTimeout(2000);
-  const st0 = await p.evaluate(() => window.__cams.on);
-  if (!st0) await p.evaluate(() => { for (const el of document.querySelectorAll('button, [role=button]')) if (/Câmaras/.test(el.textContent)) { el.click(); break; } });
-  await p.waitForTimeout(2000);
+  const ok = await p.evaluate(async () => { await window.__cams.load(); return !!window.__cams.data; });
   await p.evaluate(() => window.__cams.open('yt-ilovelx'));
   await p.waitForFunction(() => window.__cams.live3d?.status.dets || window.__cams.live3d?.status.error, null, { timeout: 300000 }).catch(() => {});
   const st = await p.evaluate(() => ({ on: window.__cams.on, status: window.__cams.live3d?.status, card: document.querySelector('.cam-3d')?.innerText }));
