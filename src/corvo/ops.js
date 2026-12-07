@@ -12,6 +12,7 @@
 import { listLayers, listActions, setLayer, registerAction, geo } from '../layers/registry.js';
 import { logo } from './raven.js';
 import { view } from './view.js';
+import { intelAlerts, onIntel } from '../intel/deep/bus.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const ago = (t) => { const m = Math.round((Date.now() / 1000 - t) / 60); return m < 1 ? 'agora' : m < 60 ? `${m} min` : m < 2880 ? `${Math.round(m / 60)} h` : `${Math.round(m / 1440)} d`; };
@@ -20,6 +21,8 @@ const LIS = [38.7223, -9.1393];
 const STATE = ['NORMAL', 'VIGIA', 'ALERTA'];
 const KIND = { ANOMALIA: 'Anomalias', GNSS: 'GNSS', SISMO: 'Sismos', MULTIDÃO: 'Multidões' };
 const SHORT = { ANOMALIA: 'ANOM', GNSS: 'GNSS', SISMO: 'SISM', MULTIDÃO: 'MULT' };
+// deep-intel engines (src/intel/deep, via the bus): a segment appears only while that engine has something to report
+const DEEP = { ÓRBITA: ['Órbitas', 'ORB'], ENGANO: ['Engano', 'ENG'], INTENÇÃO: ['Intenção', 'INT'], PREVISÃO: ['Previsão', 'PREV'], ATIVIDADE: ['Atividade', 'ATV'], APAGÃO: ['Apagões', 'APG'], SOLO: ['Solo', 'SOLO'] };
 const typing = () => /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName) || document.activeElement?.isContentEditable;
 const store = (k, v) => { try { localStorage.setItem(k, v); } catch { /* private mode */ } };
 
@@ -71,10 +74,7 @@ export function initOps({ marks, alf }) {
       const [lat, lon] = geo.toLatLon(e.x, e.y);
       A.push({ id: 'e:' + e.id, sev: e.n >= 30000 ? 1 : 0, kind: 'MULTIDÃO', title: `${e.t} · ~${e.n >= 10000 ? Math.round(e.n / 1000) + ' mil' : e.n} pessoas`, where: e.s, lat, lon, t: e.a, layer: 'pessoas' });
     }
-    A.sort((a, b) => b.sev - a.sev || (b.t || 0) - (a.t || 0));
-    const fresh = A.filter((a) => a.sev >= 2 && !seenHigh.has(a.id));
-    fresh.forEach((a) => seenHigh.add(a.id));
-    alerts = A;
+    base = A;
     // feeds: the pattern engine reports each collector's health (share of expected samples in its last cycle)
     const f = pat?.feeds || {}, h = (v) => (v == null ? -1 : v >= 0.8 ? 2 : v >= 0.3 ? 1 : 0);
     const age = pat?.age;
@@ -85,8 +85,19 @@ export function initOps({ marks, alf }) {
       ['SISMOS', qk ? (qk.status && qk.status !== 'ok' && typeof qk.status === 'string' ? 1 : 2) : 0, 'IPMA · EMSC · USGS'],
     ];
     paintFeeds(age);
-    render(!first && fresh.length > 0, fresh[0]); first = false;
+    merge(first);
   }
+  // the backend's alerts + whatever the deep-intel engines report now (they push through the bus between polls)
+  let base = [];
+  function merge(quiet) {
+    const A = [...base, ...intelAlerts()];
+    A.sort((a, b) => b.sev - a.sev || (b.t || 0) - (a.t || 0));
+    const fresh = A.filter((a) => a.sev >= 2 && !seenHigh.has(a.id));
+    fresh.forEach((a) => seenHigh.add(a.id));
+    alerts = A;
+    render(!quiet && fresh.length > 0, fresh[0]); first = false;
+  }
+  onIntel(() => { if (!first) merge(false); });
 
   function render(hit, top) {
     level = Math.max(0, ...alerts.map((a) => a.sev));
@@ -96,6 +107,9 @@ export function initOps({ marks, alf }) {
     segs.innerHTML = Object.entries(KIND).map(([k, label]) => {
       const arr = n(k), watch = arr.filter((a) => a.sev >= 1), hi = Math.max(-1, ...arr.map((a) => a.sev));
       return `<button type="button" class="seg s${watch.length ? hi : -1}" data-k="${k}" data-s="${SHORT[k]}" title="${arr.length} no total, ${watch.length} em vigia ou alerta"><b>${watch.length}</b><span>${label}</span></button>`;
+    }).join('') + Object.entries(DEEP).filter(([k]) => n(k).length).map(([k, [label, sh]]) => {
+      const arr = n(k), watch = arr.filter((a) => a.sev >= 1), hi = Math.max(-1, ...arr.map((a) => a.sev));
+      return `<button type="button" class="seg s${watch.length ? hi : -1}" data-k="${k}" data-s="${sh}" title="${arr.length} no total, ${watch.length} em vigia ou alerta"><b>${arr.length}</b><span>${label}</span></button>`;
     }).join('');
     if (hit) strike(top);
     if (!list.hidden) paintList();

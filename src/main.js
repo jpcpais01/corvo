@@ -37,6 +37,7 @@ import { beaconUniforms } from './live/beacons.js';
 import './corvo/theme.css';
 import { initOps } from './corvo/ops.js';
 import { view } from './corvo/view.js';
+import { initDeep } from './intel/deep/index.js';
 
 const isMobile = matchMedia('(pointer: coarse)').matches || Math.min(screen.width, screen.height) < 700;
 const BENCH = new URLSearchParams(location.search).has('bench');   // ?bench: fixed-view benchmark (src/bench.js); pins dpr + detail
@@ -1267,6 +1268,8 @@ window.__sight = initSight({ renderer, scene, camera, controls, canvas, ground: 
 // Alfacinha, the Lisbon guide: a swallow in the corner that opens a chat (src/ui/assistant.js → /api/assistant)
 window.__alf = initAssistant({ camera, controls, canvas, marks, live, hud, ll, mobile: isMobile });
 view.on(() => { renderer.toneMappingExposure = view.sign() * Math.abs(renderer.toneMappingExposure); invalidate(); });   // CORVO tactical/real look: one uniform
+// deep intel (src/intel/deep): orbits, deception, intent, horizon, … each a layer in Análise, alerts into the ops bar
+const deep = initDeep({ scene, camera, controls, canvas, renderer, live, infra, cams, hud, ground: live.ground, mobile: isMobile, invalidate, marks: { flyTo: (...a) => window.__marks?.flyTo(...a) } }); window.__deep = deep;
 try { initOps({ marks: { flyTo: (...a) => window.__marks?.flyTo(...a) }, alf: window.__alf, controls, camera }); } catch (e) { console.error('ops', e); }
 // the corner: live lat/lon · altitude · heading · tilt (a tap copies it with a view link), data credits behind ⓘ, compass round the nest
 const coords = initCoords({ camera, controls, canvas, origin: manifest.origin, waterY: manifest.waterY, curve: country.curve, invalidate, busy: () => chase.busy || drive.active }); window.__coords = coords;
@@ -1374,6 +1377,7 @@ renderer.setAnimationLoop((now) => {
   reach.update();
   infra.update(dt, now);
   cams.update();
+  deep.update(dt, now);
   layers.update(dt, now); analysis.update(now);
   if (shotDraw) { const d = shotDraw; shotDraw = null; d(); wasActive = false; last = performance.now(); needRender = 2; return; }   // (a photo frame is slow by design: not timed)
   renderer.render(scene, camera);

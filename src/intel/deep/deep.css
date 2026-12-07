@@ -1,0 +1,26 @@
+/* CORVO deep-intel panels and pins (on top of the .smt-panel look in ../intel.css) */
+.smt-panel.dp aside { width: 300px; }
+.smt-panel .amb { color: var(--smt-amb) !important; } .smt-panel .red { color: var(--smt-red) !important; } .smt-panel .acc { color: var(--smt-acc) !important; }
+.dp-list button, .orb-row { display: flex; align-items: center; gap: 8px; width: 100%; background: none; border: 0; border-bottom: 1px solid rgba(127, 231, 255, .07); color: #eaf6fa; font: inherit; padding: 5px 0; cursor: pointer; text-align: left; font-variant-numeric: tabular-nums; }
+.orb-row.sel, .dp-list button.sel { background: rgba(127, 231, 255, .08); }
+.orb-row i, .dp-list i { flex: none; width: 8px; height: 8px; border-radius: 2px; }
+.orb-row span, .dp-list span { display: flex; flex-direction: column; min-width: 0; } .orb-row small, .dp-list small { color: #7f9aa4; font-size: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.orb-row em, .dp-list em { margin-left: auto; font-style: normal; text-align: right; color: #cfe3ea; display: flex; flex-direction: column; } .orb-row em small, .dp-list em small { color: #5d7781; }
+.orb-next { margin: 6px 0; color: #8fb0bb; font-size: 11px; } .orb-next b { color: #eaf6fa; }
+.orb-gantt { width: 100%; display: block; overflow: visible; } .orb-gantt text { fill: #5d7781; font-size: 6px; text-anchor: middle; font-family: inherit; }
+.orb-gantt .g { stroke: rgba(127, 231, 255, .08); } .orb-gantt .n { fill: rgba(127, 231, 255, .04); } .orb-gantt .now { stroke: #ff3b3b; stroke-width: 1; }
+.orb-gantt rect[data-k] { cursor: pointer; }
+.orb-rows { display: none; }
+.maplabel.orb-pin { display: flex; align-items: center; gap: 6px; padding: 3px 8px 3px 6px; border: 1px solid rgba(127, 231, 255, .3); border-radius: 4px; background: rgba(5, 7, 10, .82); color: #eaf6fa; font: 500 10px/1.2 var(--mono, monospace); white-space: nowrap; cursor: pointer; }
+.maplabel.orb-pin i { width: 7px; height: 7px; border-radius: 50%; background: #7FE7FF; }
+.maplabel.orb-pin.k-sar i { background: #c9a2ff; } .maplabel.orb-pin.k-mil i { background: #ff7a59; } .maplabel.orb-pin.k-dnb i { background: #ffd27a; } .maplabel.orb-pin.k-wide i { background: #6fa8b8; }
+.maplabel.orb-pin.live i { animation: cv-pulse 1.25s ease-out infinite; }
+.maplabel.orb-pin span { color: #7f9aa4; } .maplabel.orb-pin.sel { border-color: #7FE7FF; }
+.dp-why { margin: 4px 0 8px 16px; padding: 0; color: #8fb0bb; font-size: 11px; } .dp-why li { margin: 2px 0; }
+.dp-card { margin: 8px 0; padding: 8px; border: 1px solid rgba(127, 231, 255, .16); border-radius: 4px; }
+.dp-card b { color: #eaf6fa; } .dp-card .k { color: #7f9aa4; font-size: 10px; letter-spacing: .12em; text-transform: uppercase; }
+.dp-bar { height: 4px; background: rgba(127, 231, 255, .1); border-radius: 2px; overflow: hidden; margin: 3px 0; } .dp-bar i { display: block; height: 100%; background: #7FE7FF; }
+.smt-panel.dp .dp-tabs { display: flex; gap: 4px; flex-wrap: wrap; margin-bottom: 8px; }
+.smt-panel.dp .dp-tabs button { background: none; border: 1px solid rgba(127, 231, 255, .18); color: #8fb0bb; font: inherit; font-size: 10px; padding: 3px 8px; border-radius: 3px; cursor: pointer; }
+.smt-panel.dp .dp-tabs button.on { color: #7FE7FF; border-color: #7FE7FF; }
+@media (max-width: 760px) { .smt-panel.dp aside { width: auto; } }

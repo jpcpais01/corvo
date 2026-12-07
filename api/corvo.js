@@ -5,6 +5,8 @@
 //                 squawk, category, source, NIC, NACp, SIL, seen_pos s, emergency, nav_alt_mcp ft, nav_heading°, mag_heading°, ias kt, rssi]
 //   ?k=routes&cs=TAP123,RYR45 — origin/destination airports per callsign (adsb.lol routeset, cached a day)
 //   ?k=rel&repo=iLisboa&tag=pattern-live[&a=asset] — list a public release's assets, or proxy one (GitHub has no CORS)
+//   ?k=tle     — orbital elements (CelesTrak OMM JSON) of every imaging, radar, weather and military satellite we model, merged
+//                and CDN-cached 4 h so CelesTrak sees one request per group per 4 h, not one per viewer
 //   ?k=ping
 const UA = { 'user-agent': 'CORVO (open-data intel console)' };
 const REPOS = new Set(['iLisboa', 'corvo']);
@@ -45,6 +47,18 @@ async function routes(req, res) {
   return { routes: Object.fromEntries(cs.map((c) => [c, mem.routes.get(c)?.r || null])) };
 }
 
+const TLE_GROUPS = ['resource', 'planet', 'weather', 'military', 'radar'];
+const TLE_NAMES = ['ICEYE', 'CAPELLA', 'UMBRA', 'BLACKSKY', 'CSO', 'HELIOS', 'SAR-LUPE', 'SARAH', 'PAZ', 'SAOCOM', 'JILIN', 'SUPERVIEW', 'RCM', 'NOVASAR', 'KONDOR', 'PERUSAT', 'SENTINEL-1', 'ALOS', 'SATELLOGIC', 'NUSAT', 'HYDRA', 'WORLDVIEW', 'TERRASAR'];
+async function tle(res) {
+  const urls = [...TLE_GROUPS.map((g) => `GROUP=${g}`), ...TLE_NAMES.map((n) => `NAME=${encodeURIComponent(n)}`)];
+  const got = await Promise.allSettled(urls.map((q) => getJson(`https://celestrak.org/NORAD/elements/gp.php?${q}&FORMAT=json`, 12000)));
+  const by = new Map(); let ok = 0;
+  got.forEach((g, i) => { if (g.status !== 'fulfilled' || !Array.isArray(g.value)) return; ok++; for (const o of g.value) if (!by.has(o.NORAD_CAT_ID)) by.set(o.NORAD_CAT_ID, { ...o, _src: urls[i] }); });
+  if (!ok) throw new Error('celestrak unreachable');
+  res.setHeader('Cache-Control', `public, s-maxage=${ok === urls.length ? 14400 : 900}, stale-while-revalidate=86400`);
+  return { t: Date.now() / 1000, ok, of: urls.length, sats: [...by.values()] };
+}
+
 async function rel(req, res) {
   const repo = String(req.query.repo || 'iLisboa'), tag = String(req.query.tag || '');
   if (!REPOS.has(repo) || !/^[\w.-]{1,60}$/.test(tag)) throw new Error('bad release');
@@ -67,7 +81,7 @@ async function rel(req, res) {
 export default async function handler(req, res) {
   try {
     const k = req.query?.k;
-    const out = k === 'planes' ? await planes(res) : k === 'routes' ? await routes(req, res) : k === 'rel' ? await rel(req, res)
+    const out = k === 'planes' ? await planes(res) : k === 'routes' ? await routes(req, res) : k === 'tle' ? await tle(res) : k === 'rel' ? await rel(req, res)
       : k === 'ping' ? { ok: true, t: Date.now() / 1000 } : (() => { throw new Error('unknown k'); })();
     if (out) { res.setHeader('Content-Type', 'application/json'); res.status(200).send(JSON.stringify(out)); }
   } catch (e) {
