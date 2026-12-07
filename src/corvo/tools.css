@@ -74,14 +74,14 @@ html body .inf-sim { right: calc(var(--cx-right) + var(--safe-r) + 18px) !import
   width: 404px !important; max-height: none !important; }
 html.cx-card body .inf-sim { right: calc(var(--cx-right) + var(--safe-r) + 18px + 364px + 10px) !important; }
 html body .dp-replay { bottom: calc(var(--cx-bot) + var(--safe-b) + 18px) !important; left: calc((var(--cx-left) + 100vw - var(--cx-right)) / 2) !important; transform: translateX(-50%) !important; width: min(880px, calc(100vw - var(--cx-left) - var(--cx-right) - 40px)) !important; }
-html body .smt-panel { top: calc(var(--cx-top) + var(--safe-t) + 18px) !important; left: calc(var(--cx-left) + var(--safe-l) + 18px) !important; width: min(1000px, calc(100vw - var(--cx-left) - var(--cx-right) - 36px)) !important;
-  height: min(640px, calc(100dvh - var(--cx-top) - var(--cx-bot) - 36px)) !important; }
+html body .smt-panel { top: calc(var(--cx-top) + var(--safe-t) + 18px + var(--cx-minh, 0px)) !important; left: calc(var(--cx-left) + var(--safe-l) + 18px) !important; width: min(1000px, calc(100vw - var(--cx-left) - var(--cx-right) - 36px)) !important;
+  height: min(640px, calc(100dvh - var(--cx-top) - var(--cx-bot) - 36px - var(--cx-minh, 0px))) !important; }
 html body .reach-ui { z-index: 6; }
 @media (max-width: 640px) {
   html body :is(.measure, .seis-stack) { left: 8px !important; right: 8px !important; width: auto !important; bottom: calc(var(--cx-tabs) + var(--safe-b) + 8px) !important; }
   html body .inf-sim { left: 8px !important; right: 8px !important; width: auto !important; top: auto !important; bottom: calc(var(--cx-tabs) + var(--safe-b) + 8px) !important; max-height: 60dvh !important; }
   html body .dp-replay { left: 50% !important; width: calc(100vw - 16px) !important; bottom: calc(var(--cx-tabs) + var(--safe-b) + 54px) !important; }
-  html body .smt-panel { left: 0 !important; right: 0 !important; top: auto !important; bottom: calc(var(--cx-tabs) + var(--safe-b)) !important; width: 100% !important; height: 72dvh !important; }
+  html body .smt-panel { left: 0 !important; right: 0 !important; top: auto !important; bottom: calc(var(--cx-tabs) + var(--safe-b) + var(--cx-minh, 0px)) !important; width: 100% !important; height: calc(72dvh - var(--cx-minh, 0px)) !important; }
 }
 
 /* ═════════ legends: small plaques, bottom left of the map ═════════ */
@@ -303,3 +303,51 @@ html body .cam-card .cam-3d .tg[aria-pressed='true'] i { background: var(--acc);
 html body .cam-card .cam-3d .st { flex-basis: 100%; margin: 4px 0 0; font-size: 12px; line-height: 1.5; color: var(--muted) !important; }
 html body .cam-card .cam-3d .st .num { font-family: var(--mono) !important; color: var(--hi) !important; font-weight: 500; }
 html body .cam-card .cam-3d .st small { color: var(--faint) !important; }
+
+/* ═════════ minimise: a big panel folds to a slim bar, its layer stays on the map ═════════ */
+html body .cx-min-b { flex: none; display: grid; place-items: center; width: 30px; height: 30px; padding: 0 !important; margin-left: auto; border: 0 !important; border-radius: 0 !important;
+  background: none !important; color: var(--muted) !important; cursor: pointer; }
+html body .cx-min-b:hover { background: var(--hover) !important; color: var(--hi) !important; }
+html body .cx-min-b svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; }
+html body .smt-panel header .cx-min-b { margin-left: 0; }
+html body .smt-panel header .smt-seg { margin-left: auto; }
+html body .smt-panel.cx-min header .cx-min-b { margin-left: auto; }
+html body .inf-sim header .cx-min-b { position: absolute; top: 12px; right: 44px; }
+/* the folded bar: header only, stacked in the top-left of the free map area */
+html body :is(.smt-panel, .inf-sim).cx-min { top: calc(var(--cx-top) + var(--safe-t) + 18px + var(--mi, 0) * 58px) !important; bottom: auto !important;
+  left: calc(var(--cx-left) + var(--safe-l) + 18px) !important; right: auto !important; width: 460px !important; max-width: calc(100vw - var(--cx-left) - var(--cx-right) - 36px) !important;
+  height: auto !important; min-height: 0 !important; max-height: none !important; box-shadow: inset 3px 0 0 var(--hi), 0 14px 40px rgba(0, 0, 0, 0.55) !important; }
+html body :is(.smt-panel, .inf-sim).cx-min > :not(header) { display: none !important; }
+html body :is(.smt-panel, .inf-sim).cx-min header { cursor: pointer; border-bottom: 0 !important; padding: 0 6px 0 16px !important; height: 50px; box-sizing: border-box;
+  display: flex !important; align-items: center; gap: 12px !important; }
+html body :is(.smt-panel, .inf-sim).cx-min header :is(.smt-seg, em, .dp-tabs) { display: none !important; }
+html body :is(.smt-panel, .inf-sim).cx-min header b { font-size: 14px !important; line-height: 1.4 !important; padding-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+html body :is(.smt-panel, .inf-sim).cx-min header .smt-tag { white-space: nowrap; flex: none; }
+html body .inf-sim.cx-min header .cap { font-size: 9.5px !important; letter-spacing: 0.24em !important; white-space: nowrap; }
+html body .inf-sim.cx-min header :is(.cx-min-b, .x) { position: static !important; }
+html body .inf-sim.cx-min header .cx-min-b { margin-left: auto; }
+html body :is(.smt-panel, .inf-sim).cx-min header :is(.smt-x, .x) { flex: none; width: 30px; height: 30px; }
+/* the quake panels already fold to their header: same look for their button */
+html body .seis-panel .hd .fold { color: var(--muted) !important; border-radius: 0 !important; background: none !important; }
+html body .seis-panel .hd .fold:hover { color: var(--hi) !important; background: var(--hover) !important; }
+
+/* ═════════ the follow card: what the camera rides with, bottom centre of the free map, clear of rail and time bar ═════════ */
+html body .live-card.follow { position: fixed !important; top: auto !important; right: auto !important;
+  bottom: calc(var(--cx-bot) + var(--safe-b) + 18px) !important; left: calc((var(--cx-left) + 100vw - var(--cx-right)) / 2) !important;
+  transform: translateX(-50%) !important; width: min(460px, calc(100vw - var(--cx-left) - var(--cx-right) - 36px)) !important; max-width: none !important;
+  box-sizing: border-box; padding: 14px 14px 14px 16px !important; gap: 14px !important; align-items: center !important; animation: cx-rise 0.2s ease-out;
+  box-shadow: inset 3px 0 0 var(--acc), 0 18px 50px rgba(0, 0, 0, 0.6) !important; }
+html body:has(.dp-replay:not([hidden])) .live-card.follow { bottom: calc(var(--cx-bot) + var(--safe-b) + 18px + 74px) !important; }
+html body .live-card.follow .ti { font-size: 17px !important; }
+html body .live-card.follow .ln { gap: 2px !important; margin-top: 6px !important; }
+html body .live-card.follow .ln span { font-size: 12.5px; color: var(--ink) !important; }
+html body .live-card .exit { position: static !important; flex: none; align-self: center; display: inline-flex !important; align-items: center; gap: 8px; height: 38px; min-height: 0;
+  padding: 0 14px 0 12px !important; border: 0 !important; border-radius: 0 !important; background: var(--hi) !important; color: var(--bg) !important;
+  font: 600 10.5px/1 var(--mono) !important; letter-spacing: 0.18em !important; text-transform: uppercase; cursor: pointer; }
+html body .live-card .exit span { color: var(--bg) !important; font: inherit !important; letter-spacing: inherit !important; }
+html body .live-card .exit:hover { background: #fff !important; }
+html body .live-card .exit svg { width: 13px; height: 13px; stroke: currentColor; stroke-width: 2.2; }
+@media (max-width: 640px) {
+  html body :is(.smt-panel, .inf-sim).cx-min { top: auto !important; bottom: calc(var(--cx-tabs) + var(--safe-b) + 8px + var(--mi, 0) * 56px) !important; left: 8px !important; right: 8px !important; width: auto !important; max-width: none !important; }
+  html body .live-card.follow { left: 8px !important; right: 8px !important; transform: none !important; width: auto !important; bottom: calc(var(--cx-tabs) + var(--safe-b) + 8px + var(--cx-minh, 0px)) !important; }
+}

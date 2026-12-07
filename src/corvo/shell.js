@@ -233,6 +233,44 @@ export function createShell() {
     new MutationObserver((ms) => { for (const m of ms) for (const n of m.addedNodes) if (n.nodeType === 1 && n.matches?.(CARDS)) watchCard(n); }).observe(document.body, { childList: true });
     document.querySelectorAll(CARDS).forEach(watchCard);
 
+    // ── minimise: a big tool panel folds to a slim bar and its layer stays on the map (✕ still closes = layer off) ──
+    const BIG = '.smt-panel, .inf-sim', ICO_MIN = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 12.5h10"/></svg>', ICO_MAX = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 3.5h9v9h-9z"/></svg>';
+    const minSeen = new WeakSet();
+    let minRaf = 0;
+    const minScan = () => { if (!minRaf) minRaf = requestAnimationFrame(minSync); };
+    const paintMinB = (p) => {
+      const b = p.querySelector('.cx-min-b'), on = p.classList.contains('cx-min'); if (!b) return;
+      b.innerHTML = on ? ICO_MAX : ICO_MIN; b.title = on ? 'Abrir o painel' : 'Minimizar: a camada fica no mapa'; b.setAttribute('aria-label', on ? 'Abrir o painel' : 'Minimizar');
+    };
+    // one panel open at a time: opening one folds the others into the bar stack above it
+    const foldOthers = (p) => { for (const q of document.querySelectorAll(BIG)) if (q !== p && !q.hidden && !q.classList.contains('cx-min')) { q.classList.add('cx-min'); paintMinB(q); } };
+    function setMin(p, on) { p.classList.toggle('cx-min', on); if (!on) foldOthers(p); paintMinB(p); minSync(); }
+    const shown = new WeakMap();
+    function minSync() {
+      minRaf = 0; let i = 0;
+      for (const p of document.querySelectorAll(BIG)) {
+        if (!minSeen.has(p)) { minSeen.add(p); new MutationObserver(minScan).observe(p, { childList: true, attributes: true, attributeFilter: ['hidden'] }); }
+        const h = p.querySelector(':scope > header');
+        if (h && !h.querySelector('.cx-min-b')) {
+          const b = document.createElement('button'); b.type = 'button'; b.className = 'cx-min-b';
+          b.onclick = (e) => { e.stopPropagation(); setMin(p, !p.classList.contains('cx-min')); };
+          h.insertBefore(b, h.querySelector('.smt-x, .x'));
+          // a folded bar opens again from anywhere on it, except its own buttons
+          h.addEventListener('click', (e) => { if (p.classList.contains('cx-min') && !e.target.closest('button')) setMin(p, false); });
+          const x = h.querySelector('.smt-x, .x'); if (x) x.title = 'Fechar e desligar a camada';
+        }
+        if (p.hidden && p.classList.contains('cx-min')) p.classList.remove('cx-min');   // closed: it opens whole next time
+        const vis = !p.hidden && p.isConnected;
+        if (vis && !shown.get(p) && !p.classList.contains('cx-min')) foldOthers(p);         // a panel that just opened takes the stage
+        shown.set(p, vis);
+        paintMinB(p);
+      }
+      for (const p of document.querySelectorAll(BIG)) if (p.classList.contains('cx-min')) p.style.setProperty('--mi', i++);
+      root.style.setProperty('--cx-minh', `${i * 58}px`);
+    }
+    new MutationObserver((ms) => { for (const m of ms) for (const n of [...m.addedNodes, ...m.removedNodes]) if (n.nodeType === 1 && n.matches?.(BIG)) return minScan(); }).observe(document.body, { childList: true });
+    minScan();
+
     // ── the timeline's right side: the view's position (the coords readout) + MGRS + north ──
     if (coords?.el) bot.querySelector('.cx-coordslot').appendChild(coords.el);
     bot.querySelector('.cx-north').onclick = () => coords?.faceNorth?.();
@@ -271,7 +309,8 @@ export function createShell() {
     // desktop opens on the last stage used (Vigiar the first time); phones start on the map
     const last = read('corvo.stage');
     if (!phone.matches) { if (last !== '') open(last || 'watch'); }
-    window.__ops = { poll: alerts.poll, get alerts() { return alerts.list; }, get level() { return alerts.level; }, openPalette: () => palette.open(), openList: () => open('alerts'), strike: (a) => (a ? strike(a) : alerts.test()), view, open, close, dossier, engine: alerts };
+    window.__ops = { poll: alerts.poll, get alerts() { return alerts.list; }, get level() { return alerts.level; }, openPalette: () => palette.open(), openList: () => open('alerts'), strike: (a) => (a ? strike(a) : alerts.test()), view, open, close, dossier, engine: alerts,
+      minimise: (sel, on = true) => { const p = document.querySelector(sel); if (p) setMin(p, on); } };
     return ctx;
   }
   return { slots, start };
