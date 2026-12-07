@@ -29,7 +29,7 @@
     </div>
     <div id="loading"><img class="cv-logo" src="/icons/logo.svg" width="132" height="136" alt="" /><b class="cv-title">CORVO</b><div class="bar"><i id="progress"></i></div><span>a ligar sensores · Lisboa</span></div>
     <script>
-      // the animated angel-and-raven entrance (3.9 s, CSS inside the SVG; swap the file public/icons/logo-entrance.svg to change it).
+      // the animated angel-and-raven entrance (4.2 s, CSS inside the SVG; swap the file public/icons/logo-entrance.svg to change it).
       // Off by default until approved: ?intro=1 turns it on. The loading screen stays up until the entrance has played.
       (function () {
         if (new URLSearchParams(location.search).get('intro') !== '1') return;
@@ -37,7 +37,7 @@
           var img = document.querySelector('#loading .cv-logo'); if (!img) return;
           var box = document.createElement('span'); box.className = 'cv-logo cv-intro'; box.innerHTML = svg; img.replaceWith(box);
           var el = box.querySelector('svg');
-          return new Promise(function (res) { setTimeout(function () { if (el) el.classList.add('idle'); res(); }, 3900); });
+          return new Promise(function (res) { setTimeout(function () { if (el) el.classList.add('idle'); res(); }, 4200); });
         }).catch(function () {});
       })();
     </script>
