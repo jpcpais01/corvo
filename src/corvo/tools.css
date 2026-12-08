@@ -388,3 +388,16 @@ html body .photo-ui :is(.ph-hint, .ph-bar, .ph-work, .ph-done, .ph-views) { back
   background: var(--panel) !important; border: 1px solid var(--line-2) !important; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55) !important; border-radius: 0 !important; }
 html body .photo-ui .ph-hud { font: 600 11px/1 var(--serif) !important; letter-spacing: 0.16em; color: var(--muted); opacity: 1; }
 html body .photo-ui .ph-hud[aria-pressed='true'] { background: var(--hi) !important; color: var(--bg) !important; }
+/* tracking demo card (src/cameras/sim.js) */
+html body .st-card .ic.cam.track { background: none; border: 1px solid #7fe7ff; color: #7fe7ff; }
+html body .cam-card .trk-radar { position: relative; margin: 10px 0 6px; border: 1px solid var(--line-2); background: #05070a; }
+html body .cam-card .trk-radar canvas { display: block; width: 100%; height: auto; }
+html body .cam-card .trk-radar span { position: absolute; top: 7px; font: 600 9px/1 var(--mono); letter-spacing: 0.16em; padding: 4px 6px; }
+html body .cam-card .trk-live { left: 7px; color: #7fe7ff; border: 1px solid rgba(127,231,255,0.5); }
+html body .cam-card .trk-live i { display: inline-block; width: 6px; height: 6px; margin-right: 6px; background: #7fe7ff; animation: trkp 1.25s ease-in-out infinite; }
+html body .cam-card .trk-sim { right: 7px; color: #ffb02e; border: 1px solid rgba(255,176,46,0.45); }
+@keyframes trkp { 50% { opacity: 0.25; } }
+html body .cam-card .trk-list { width: 100%; border-collapse: collapse; margin: 4px 0 2px; font: 500 11px/1.5 var(--mono); }
+html body .cam-card .trk-list td { padding: 2px 4px; border-top: 1px solid var(--line-1, rgba(255,255,255,0.05)); color: var(--ink); }
+html body .cam-card .trk-list td.num:first-child { color: #7fe7ff; }
+html body .cam-card .trk-list td.dim { opacity: 0.55; text-align: right; }

@@ -12,7 +12,7 @@ import { cvClass, CV } from '../corvo/plate.js';
 const box = (w, h, l, x = 0, y = 0, z = 0) => new THREE.BoxGeometry(w, h, l).translate(x, y + h / 2, z);
 const cyl = (r, h, y = 0, n = 8) => new THREE.CylinderGeometry(r, r, h, n).translate(0, y + h / 2, 0);
 // models along -z = forward (three.js), unit colour on the body, darker glass/tyres baked as a second colour channel
-function model(kind) {
+export function model(kind) {
   const parts = [];
   const add = (g, shade) => { const n = g.attributes.position.count, c = new Float32Array(n).fill(shade); g.setAttribute('shade', new THREE.BufferAttribute(c, 1)); parts.push(g.toNonIndexed()); };
   if (kind === 'car') { add(box(1.8, 0.75, 4.4, 0, 0.3), 1); add(box(1.6, 0.55, 2.3, 0, 1.05, 0.2), 0.25); add(box(1.84, 0.34, 0.7, 0, 0, -1.35), 0.12); add(box(1.84, 0.34, 0.7, 0, 0, 1.35), 0.12); }
@@ -23,7 +23,7 @@ function model(kind) {
   else { add(cyl(0.2, 0.85, 0.0), 0.3); add(cyl(0.24, 0.62, 0.85), 1); add(new THREE.SphereGeometry(0.12, 8, 6).translate(0, 1.6, 0), 0.6); }
   return mergeGeometries(parts);
 }
-const SIZE = { car: [4.4, 1.8], van: [5, 2], truck: [9.4, 2.5], bus: [12, 2.55], motorcycle: [1.9, 0.7], bicycle: [1.8, 0.6], person: [0.5, 0.5] };
+export const SIZE = { car: [4.4, 1.8], van: [5, 2], truck: [9.4, 2.5], bus: [12, 2.55], motorcycle: [1.9, 0.7], bicycle: [1.8, 0.6], person: [0.5, 0.5] };
 const KINDS = Object.keys(SIZE);
 
 export function createStandins({ scene, ground }) {

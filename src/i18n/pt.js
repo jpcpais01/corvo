@@ -2127,5 +2127,14 @@ export default {
   "Satellites, orbits and launches": "Satélites, órbitas e lançamentos",
   "Base map": "Mapa base",
   "WORLD": "MUNDO",
-  "World stages": "Etapas do mundo"
+  "World stages": "Etapas do mundo",
+  "car": "carro",
+  "van": "carrinha",
+  "bus": "autocarro",
+  "motorbike": "mota",
+  "person": "pessoa",
+  "stopped": "parado",
+  "moving": "em movimento",
+  "See in 3D": "Ver em 3D",
+  "<b class=\"num\">{0}</b> vehicles · <b class=\"num\">{1}</b> people · flow <b class=\"num\">{2}</b> km/h · <b class=\"num\">{3}</b> stopped": "<b class=\"num\">{0}</b> viaturas · <b class=\"num\">{1}</b> pessoas · fluxo <b class=\"num\">{2}</b> km/h · <b class=\"num\">{3}</b> paradas"
 };

@@ -10,18 +10,23 @@ import { createBeacons } from '../live/beacons.js';
 import { registerLayer, setLayer } from '../layers/registry.js';
 import { claimTap, tapClaimed, setProbe } from '../pick.js';
 import { createLive3D } from './live3d.js';
+import { createTrackSim, SENSOR } from './sim.js';
 import { $t, CITY, LOC } from '../i18n/index.js';
 
 const R_PIN = 60000, R_CONE = 9000;   // m from the camera
-const COL = { road: new THREE.Color(0xf0a020), city: new THREE.Color(0x7c4dd8), stale: new THREE.Color(0x9a948c), hover: new THREE.Color(0xffffff) };
+const COL = { road: new THREE.Color(0xf0a020), city: new THREE.Color(0x7c4dd8), track: new THREE.Color(0x7fe7ff), stale: new THREE.Color(0x9a948c), hover: new THREE.Color(0xffffff) };
 const CONE_LEN = 170, CONE_HALF = (26 * Math.PI) / 180, SEG = 10;
-const OPS = { lusoponte: 'Lusoponte', brisa: 'Brisa', windy: 'Windy', youtube: 'YouTube' };
+const OPS = { lusoponte: 'Lusoponte', brisa: 'Brisa', windy: 'Windy', youtube: 'YouTube', corvo: 'CORVO' };
 
 export function initCameras({ renderer, scene, camera, controls, canvas, live, mobile = false, invalidate = () => {} }) {
   const ground = live.ground;
   // live 3D (cameras with a solved pose): the picture painted onto the city, vehicles/people as 3D stand-ins
   const l3d = renderer && controls ? createLive3D({ renderer, scene, camera, controls, ground, mobile, invalidate }) : null;
   let l3dOn = true, l3dBusy = false;
+  // tracking demo at Martim Moniz (simulated tracks on the real street graph; see sim.js)
+  const sim = createTrackSim({ scene, ground });
+  let simBusy = false, simPaint = 0;
+  const TRACK_CAM = { id: 'trk-mm', name: 'Martim Moniz', src: 'corvo', place: 'Rua da Palma', x: SENSOR.x, y: SENSOR.y, lat: SENSOR.lat, lon: SENSOR.lon, head: SENSOR.head, look: 'Martim Moniz', status: 'live', every: 0, img: null, sim: true };
   if (l3d) l3d.onChange = () => { const el = card.querySelector('.cam-3d .st'); if (el) el.innerHTML = l3dLine(); const b = card.querySelector('.cam-3d .from'); if (b) b.disabled = l3d.status.state !== 'live'; };
   const group = new THREE.Group(); group.visible = false; scene.add(group);
   const pins = createBeacons(600, { size: 13, lift: 9 });
@@ -54,12 +59,13 @@ export function initCameras({ renderer, scene, camera, controls, canvas, live, m
       const keep = selected?.id;
       data = d; loadedAt = Date.now(); err = '';
       for (const c of d.cams) c.at = d.t;   // ages are as of the listing
+      if (!d.cams.some((c) => c.id === TRACK_CAM.id)) d.cams.push(Object.assign(TRACK_CAM, { at: d.t }));
       if (keep) { const s = d.cams.find((c) => c.id === keep); if (s) { selected = s; renderCard(); } }
       lastCam.set(1e9, 0, 0); handle.refresh();
       return d;
-    }).catch((e) => { err = $t('no connection to the camera list'); handle.refresh(); return data; }).finally(() => { loading = null; }));
+    }).catch((e) => { err = $t('no connection to the camera list'); if (!data) { const t = Date.now() / 1000; data = { cams: [Object.assign(TRACK_CAM, { at: t })], t, sources: {} }; } handle.refresh(); return data; }).finally(() => { loading = null; }));
   }
-  const kind = (c) => ((c.src === 'windy' && !c.traffic) || c.src === 'youtube' ? 'city' : 'road');
+  const kind = (c) => (c.sim ? 'track' : (c.src === 'windy' && !c.traffic) || c.src === 'youtube' ? 'city' : 'road');
   const colour = (c) => (c === hover || c === selected ? COL.hover : c.status === 'stale' || c.status === 'down' ? COL.stale : COL[kind(c)]);
 
   function place() {
@@ -168,6 +174,7 @@ export function initCameras({ renderer, scene, camera, controls, canvas, live, m
 
   function renderCard() {
     const c = selected; if (!c) return;
+    if (c.sim) return renderTrackCard(c);
     const meta = [OPS[c.src], c.road, c.place].filter(Boolean).join(' · ');
     const dir = c.head != null ? $t`Facing ${DIRS[Math.round(c.head / 45) % 8]}${c.look ? ` (${esc(c.look)})` : ''}` : c.src !== 'windy' ? $t('Direction not published: it may rotate') : '';
     const media = c.src === 'windy' && playing && c.player
@@ -193,6 +200,47 @@ export function initCameras({ renderer, scene, camera, controls, canvas, live, m
     const tg = card.querySelector('.cam-3d .tg');
     if (tg) tg.onclick = () => { l3dOn = !l3dOn; tg.setAttribute('aria-pressed', l3dOn); if (l3dOn) l3d.attach(c, c.every || 60); else l3d.detach(); const el = card.querySelector('.cam-3d .st'); if (el) el.innerHTML = l3dLine(); invalidate(); };
     const fb = card.querySelector('.cam-3d .from'); if (fb) fb.onclick = () => { if (l3d.viewing) l3d.leaveView(); else l3d.viewFrom(); fb.textContent = l3d.viewing ? $t('Back to the map') : $t('See from the camera'); };
+  }
+  const KN = { car: $t('car'), van: $t('van'), bus: $t('bus'), motorcycle: $t('motorbike'), person: $t('person') };
+  function renderTrackCard(c) {
+    card.innerHTML = $t`<header><b class="ic cam track">${camIcon}</b><div><b class="ti">${esc(c.name)}</b><small>CORVO · camera tracking · Rua da Palma</small></div></header><button type="button" class="x" aria-label="Close">×</button>
+      <div class="trk-radar"><canvas width="600" height="330"></canvas><span class="trk-live"><i></i>TRACKING</span><span class="trk-sim">SIMULATED</span></div>
+      <p class="cam-line trk-count"></p><table class="trk-list"></table>
+      <div class="cam-3d"><button type="button" class="fly">See in 3D</button></div>
+      <p class="src">Simulated demo: tracks generated on the real street graph and square. Once this camera's pose is solved, live detections take their place with the same drawing. Never faces or plates.</p>`;
+    card.querySelector('.x').onclick = close;
+    card.querySelector('.fly').onclick = flyToSquare;
+    paintTrack();
+  }
+  const flyToSquare = () => window.__marks?.flyTo?.(300, 250, 430, { orbit: true });
+  const COMPASS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+  function paintTrack() {
+    const cv = card.querySelector('.trk-radar canvas'); if (!cv) return;
+    const T = sim.tracks(), g = cv.getContext('2d'), W = cv.width, H = cv.height;
+    // plan of the footprint, turned so the camera looks "up" the panel (heading 215°)
+    const a = (-SENSOR.head * Math.PI) / 180, ca = Math.cos(a), sa = Math.sin(a), cx = 300, cy = 245, k = 1.45;
+    const P = (x, y) => { const dx = x - cx, dy = y - cy; return [W / 2 + (dx * ca - dy * sa) * k, H / 2 - (dx * sa + dy * ca) * k]; };
+    g.clearRect(0, 0, W, H); g.fillStyle = '#05070a'; g.fillRect(0, 0, W, H);
+    g.strokeStyle = 'rgba(127,231,255,0.08)'; g.lineWidth = 1;
+    for (let i = 0; i <= W; i += 30) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i, H); g.stroke(); }
+    for (let i = 0; i <= H; i += 30) { g.beginPath(); g.moveTo(0, i); g.lineTo(W, i); g.stroke(); }
+    const poly = (pts, st, fill) => { g.beginPath(); pts.forEach(([x, y], i) => { const [u, v] = P(x, y); i ? g.lineTo(u, v) : g.moveTo(u, v); }); g.closePath(); if (fill) { g.fillStyle = fill; g.fill(); } g.strokeStyle = st; g.stroke(); };
+    poly(sim.FOOT, 'rgba(127,231,255,0.55)', 'rgba(127,231,255,0.04)');
+    poly(sim.PLAZA, 'rgba(232,236,240,0.25)', 'rgba(232,236,240,0.05)');
+    for (const t of T) {
+      const [u, v] = P(t.x, t.y);
+      if (t.kind === 'person') { g.fillStyle = 'rgba(232,236,240,0.85)'; g.fillRect(u - 1.5, v - 1.5, 3, 3); continue; }
+      const stop = t.kmh < 2, col = stop ? '#ffb02e' : '#7fe7ff', h = (t.head * Math.PI) / 180 + a;
+      g.save(); g.translate(u, v); g.rotate(h); g.strokeStyle = col; g.lineWidth = 1.5;
+      const L = t.kind === 'bus' ? 16 : 8; g.strokeRect(-3, -L / 2, 6, L); g.beginPath(); g.moveTo(0, -L / 2); g.lineTo(0, -L / 2 - 6); g.stroke(); g.restore();
+      g.fillStyle = col; g.font = '600 15px "JetBrains Mono", ui-monospace, monospace'; g.fillText(`T${t.id}`, u + 8, v - 6);
+    }
+    const veh = T.filter((t) => t.kind !== 'person'), ppl = T.length - veh.length, moving = veh.filter((t) => t.kmh > 2);
+    const avg = moving.length ? moving.reduce((s, t) => s + t.kmh, 0) / moving.length : 0;
+    const cnt = card.querySelector('.trk-count');
+    if (cnt) cnt.innerHTML = $t`<b class="num">${veh.length}</b> vehicles · <b class="num">${ppl}</b> people · flow <b class="num">${Math.round(avg)}</b> km/h · <b class="num">${veh.length - moving.length}</b> stopped`;
+    const tb = card.querySelector('.trk-list');
+    if (tb) tb.innerHTML = veh.sort((p, q) => p.id - q.id).slice(0, 7).map((t) => `<tr><td class="num">T${t.id}</td><td>${KN[t.kind] || t.kind}</td><td class="num">${Math.round(t.kmh)} km/h</td><td class="num">${COMPASS[Math.round(t.head / 45) % 8]}</td><td class="num dim">${t.kmh < 2 ? $t('stopped') : $t('moving')}</td></tr>`).join('');
   }
   function l3dBlock(c) {
     if (!l3d?.has(c.id)) return '';
@@ -220,6 +268,7 @@ export function initCameras({ renderer, scene, camera, controls, canvas, live, m
 
   function open(c) {
     if (selected !== c) l3d?.detach();
+    if (c.sim) { sim.start().then(() => { invalidate(); }); flyToSquare(); } else sim.stop();
     selected = c; playing = false; shownAt = 0;
     if (l3dOn && l3d?.has(c.id)) l3d.attach(c, c.every || 60);
     document.querySelector('.lm-card')?.setAttribute('hidden', '');
@@ -230,9 +279,9 @@ export function initCameras({ renderer, scene, camera, controls, canvas, live, m
     if (card.hidden) { card.hidden = false; requestAnimationFrame(() => card.classList.add('in')); }
     clearInterval(tick);
     // the operators refresh about once a minute: ask again every 20 s so a new picture shows within ~20 s of its upload
-    tick = setInterval(() => { if (!selected) return; reload(); if (Date.now() - loadedAt > 5 * 60e3) load(true); const l = card.querySelector('.cam-line'); if (l && !playing) l.innerHTML = statusLine(selected); }, 20000);
+    tick = setInterval(() => { if (!selected || selected.sim) return; reload(); if (Date.now() - loadedAt > 5 * 60e3) load(true); const l = card.querySelector('.cam-line'); if (l && !playing) l.innerHTML = statusLine(selected); }, 20000);
   }
-  function close() { l3d?.detach(); selected = null; playing = false; clearInterval(tick); card.hidden = true; card.classList.remove('in'); card.innerHTML = ''; place(); invalidate(); }
+  function close() { l3d?.detach(); sim.stop(); selected = null; playing = false; clearInterval(tick); card.hidden = true; card.classList.remove('in'); card.innerHTML = ''; place(); invalidate(); }
   // another card opening closes this one
   new MutationObserver(() => {
     if (selected && [...document.querySelectorAll('.lm-card, .st-card:not(.cam-card), .live-card:not(.follow)')].some((o) => !o.hidden)) close();
@@ -282,11 +331,14 @@ export function initCameras({ renderer, scene, camera, controls, canvas, live, m
   return {
     update() {
       l3dBusy = l3d ? l3d.update() : false;
+      simBusy = sim.update();
+      if (simBusy && selected?.sim && performance.now() - simPaint > 250) { simPaint = performance.now(); paintTrack(); }
       if (!on || !data) return;
       if (placedV !== ground.version || camera.position.distanceToSquared(lastCam) > 30 * 30) place();
     },
     get on() { return on; },
-    get busy() { return l3dBusy; },
+    get busy() { return l3dBusy || simBusy; },
+    sim,
     live3d: l3d,
     // test hooks
     open: (q) => { if (!on) setLayer('cams', true); const c = data?.cams.find((x) => x.id === q || x.name.toLowerCase().includes(String(q).toLowerCase())); if (c) open(c); return !!c; },
