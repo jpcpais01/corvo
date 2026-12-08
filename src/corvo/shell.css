@@ -97,7 +97,7 @@
 .cx-vista button + button { border-left: 0 !important; }
 .cx-lang { padding-left: 0 !important; }
 .cx-vista button[aria-pressed='true'] { background: var(--hi) !important; color: var(--bg) !important; border-color: var(--hi) !important; }
-.cx-tr > .cx-mute { padding: 0 !important; width: 48px; justify-content: center; }
+.cx-tr > .cx-mute { padding: 0 !important; width: 48px; justify-content: center; }   /* (inside .cx-set on desktop: see the narrower-desktops block) */
 .cx-mute:hover { background: var(--hover) !important; color: var(--hi) !important; }
 .cx-mute[aria-pressed='false'] { color: var(--faint) !important; }
 .cx-ask { gap: 10px; color: var(--hi) !important; padding: 0 20px !important; font: 600 11px/1 var(--serif) !important; letter-spacing: 0.26em !important; text-transform: uppercase; }
@@ -405,8 +405,33 @@ html .alf-src a { border-radius: 0 !important; font-family: var(--mono); }
 html body:has(.alf.open) .coords { opacity: 1; transform: none; pointer-events: auto; }
 
 /* ═════════ narrower desktops: the bar sheds detail before it collides ═════════ */
-@media (max-width: 1440px) { .cx-search span { display: none; } .cx-search { flex: 0 0 auto; margin-right: auto; } .cx-env .hud-day { display: none; } }
-@media (max-width: 1180px) { .cx-threat .cx-say, .cx-word { display: none; } .cx-clock .z, .cx-feeds small, .cx-ask span { display: none; } .cx-mgrs { display: none; } :root { --cx-wsw: 344px; } }
+/* Every reading keeps its place: pairs are stacked in two lines (state over its sentence, time over zone + Zulu, weather over
+   the date) and the three switches share one cell, so the search box keeps a real width. Desktop only (:not(.cx-compact)). */
+:root:not(.cx-compact) .cx-threat { display: grid; grid-template-columns: 8px minmax(0, 1fr); grid-template-rows: auto auto; column-gap: 12px; row-gap: 6px; overflow: hidden;
+  align-content: center; justify-items: start; text-align: left; flex: 0 2 300px; min-width: 150px; max-width: 300px; padding: 0 20px !important; }
+:root:not(.cx-compact) .cx-threat::before { grid-row: 1 / span 2; align-self: center; }
+:root:not(.cx-compact) .cx-threat b { grid-column: 2; font-size: 11px; letter-spacing: 0.28em; }
+:root:not(.cx-compact) .cx-threat .cx-say { grid-column: 2; display: block; max-width: 100%; font-size: 11px; line-height: 1.15; min-width: 0; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:root:not(.cx-compact) .cx-search { flex: 1 1 440px; max-width: 480px; min-width: 170px; margin: 0 18px; }
+:root:not(.cx-compact) .cx-tr { margin-left: auto; flex: none; }
+:root:not(.cx-compact) .cx-tr > * { padding: 0 14px; }
+:root:not(.cx-compact) .cx-clock { display: grid; grid-template-columns: auto auto auto; grid-template-rows: auto auto; column-gap: 6px; row-gap: 5px; align-content: center; }
+:root:not(.cx-compact) .cx-clock::before { grid-row: 1 / span 2; grid-column: 1; align-self: center; margin-right: 4px; }
+:root:not(.cx-compact) .cx-clock .lis { grid-row: 1; grid-column: 2 / span 2; font-size: 14px; line-height: 1; }
+:root:not(.cx-compact) .cx-clock small { grid-row: 2; grid-column: 2; font-size: 8px; line-height: 1; }
+:root:not(.cx-compact) .cx-clock .z { grid-row: 2; grid-column: 3; margin-left: 0; font-size: 9.5px; line-height: 1; }
+:root:not(.cx-compact) .cx-env { display: grid !important; grid-auto-flow: row; justify-items: start; align-content: center; row-gap: 5px; padding: 0 14px !important; }
+:root:not(.cx-compact) .cx-env .hud-day { order: 2; font-size: 8.5px; line-height: 1; letter-spacing: 0.16em; }
+:root:not(.cx-compact) .cx-env .hud-wx svg { width: 15px; height: 15px; }
+:root:not(.cx-compact) .cx-env .hud-temp { font-size: 12px; }
+:root:not(.cx-compact) .cx-feeds { gap: 8px; }
+.cx-set { gap: 6px; }
+.cx-set > .cx-vista { padding: 0 !important; height: auto; border: 0 !important; }
+.cx-set > .cx-mute { width: 30px; height: 26px; padding: 0 !important; justify-content: center; border: 1px solid var(--line-2) !important; color: var(--ink); }
+.cx-set > .cx-mute svg { width: 14px; height: 14px; }
+:root.cx-compact .cx-set { display: none; }
+@media (max-width: 1180px) { :root:not(.cx-compact) .cx-search span { display: none; } :root:not(.cx-compact) .cx-search { flex: 0 0 auto; min-width: 44px; } }
+@media (max-width: 1180px) { .cx-word { display: none; } :root:not(.cx-compact) .cx-threat { flex-basis: 220px; } .cx-ask span { display: none; } .cx-mgrs { display: none; } :root { --cx-wsw: 344px; } }
 
 /* ═════════ phones: rail → tab bar, workspace → sheet, timeline folds into the clock ═════════ */
 @media (max-width: 640px) {

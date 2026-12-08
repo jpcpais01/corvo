@@ -54,9 +54,7 @@ export function createShell() {
       <div class="cx-clock" title="{city} time · Zulu time (UTC)"><b class="lis">--:--:--</b><small>{code}</small><span class="z">--:--Z</span></div>
       <div class="cx-envslot"></div>
       <button type="button" class="cx-feeds" title="Source health"><span class="bars"></span><small>--</small></button>
-      <div class="cx-vista" role="group" aria-label="View"><button type="button" data-v="1" title="Tactical view (V)">TAC</button><button type="button" data-v="0" title="Real view (V)">REAL</button></div>
-      <div class="cx-vista cx-lang" role="group" aria-label="Language">${Object.keys(LANGS).map((l) => `<button type="button" data-l="${l}" title="${LANGS[l]}" aria-pressed="${l === lang}">${l.toUpperCase()}</button>`).join('')}</div>
-      <button type="button" class="cx-ic cx-mute" aria-label="Alert sound"></button>
+      <div class="cx-set"><div class="cx-vista" role="group" aria-label="View"><button type="button" data-v="1" title="Tactical view (V)">TAC</button><button type="button" data-v="0" title="Real view (V)">REAL</button></div><div class="cx-vista cx-lang" role="group" aria-label="Language">${Object.keys(LANGS).map((l) => `<button type="button" data-l="${l}" title="${LANGS[l]}" aria-pressed="${l === lang}">${l.toUpperCase()}</button>`).join('')}</div><button type="button" class="cx-ic cx-mute" aria-label="Alert sound"></button></div>
       <button type="button" class="cx-ask" aria-label="Analyst">${svg(I.ask)}<span>Analyst</span></button>
     </div>`;
   const rail = document.createElement('nav'); rail.className = 'cx-rail'; rail.setAttribute('aria-label', $t('Analysis flow'));
@@ -172,6 +170,7 @@ export function createShell() {
         threat.className = `cx-threat s${L}`; root.dataset.threat = L; threat.title = $t('World state · open the overview');
         threat.querySelector('b').textContent = STATE[L];
         threat.querySelector('.cx-say').textContent = wd?.say || $t('Reading the world…');
+        threat.title = `${threat.querySelector('.cx-say').textContent} · ${threat.title}`;   // (the sentence whole, when the bar cuts it)
         return;
       }
       threat.title = $t('City state · open alerts');
@@ -181,6 +180,7 @@ export function createShell() {
       const r = live.filter((a) => a.sev >= 2).length, w = live.filter((a) => a.sev === 1).length;
       // the answer first: one plain sentence on the state of the city
       threat.querySelector('.cx-say').textContent = r ? $t`${r} ${r > 1 ? $t('alerts') : $t('alert')} to triage${w ? $t` · ${w} on watch` : ''}` : w ? $t`${w} ${w > 1 ? $t('signals') : $t('signal')} on watch, no alert` : $t('The city is within normal');
+      threat.title = `${threat.querySelector('.cx-say').textContent} · ${threat.title}`;
     }
     const feedsBtn = top.querySelector('.cx-feeds');
     function paintFeeds(rows, age) {

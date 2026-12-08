@@ -8,6 +8,7 @@ import { registerAction } from '../layers/registry.js';
 import './photo.css';
 import { captureDepth, prepare, enhance, fidelity } from './aiphoto.js';
 import { overlayUniforms as OU } from '../materials.js';
+import { paintDom } from './domshot.js';
 import { loadPlaces, describe } from './place.js';
 import { $t, MONTHS as MON_I18N, DP, CITY } from '../i18n/index.js';
 
@@ -23,7 +24,7 @@ export function initPhoto({ renderer, camera, canvas, controls, mobile, hooks })
     <div class="ph-hint">Photo mode · frame the view</div>
     <div class="ph-bar" role="toolbar" aria-label="Photo">
       ${SIZES.map((z) => `<button type="button" class="ph-go" data-s="${z.s}" data-id="${z.id}"><b>${z.id}</b><small></small></button>`).join('')}
-      <button type="button" class="ph-hud" aria-pressed="false" ><svg viewBox="0 0 24 24"><path d="M12 4l9 4.5-9 4.5-9-4.5z"/><path d="M3 13l9 4.5 9-4.5"/></svg><span>HUD</span></button>
+      <button type="button" class="ph-hud" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M12 4l9 4.5-9 4.5-9-4.5z"/><path d="M3 13l9 4.5 9-4.5"/></svg><span>HUD</span></button>
       <button type="button" class="ph-vw" aria-label="Saved views" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M7 3.5h10a1 1 0 0 1 1 1v16l-6-4-6 4v-16a1 1 0 0 1 1-1z"/></svg><i class="ph-n" hidden></i></button>
       <button type="button" class="ph-x" aria-label="Leave photo mode"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     </div>
@@ -65,7 +66,7 @@ export function initPhoto({ renderer, camera, canvas, controls, mobile, hooks })
   }
   function exit() {
     if (!on) return; cancel(); closeDone(); showViews(false); on = false;
-    document.body.classList.remove('photo', 'photo-hud'); ui.hidden = true; btn.setActive(false); hooks.invalidate();
+    document.body.classList.remove('photo', 'photo-hud', 'photo-full'); ui.hidden = true; btn.setActive(false); hooks.invalidate();
   }
   const btn = registerAction({ id: 'photo', label: $t('Photo'), key: 'P', icon: ICON, run: () => (on ? exit() : enter()) });
   addEventListener('photo', () => (on ? exit() : enter()));   // other UI (the drive HUD) asks for it with an event
@@ -80,11 +81,16 @@ export function initPhoto({ renderer, camera, canvas, controls, mobile, hooks })
   // top-level object not tagged userData.world; a group tagged userData.mixed is sorted child by child) and put back right
   // after, so no layer's own state is touched. On: they stay, and the HTML ones (labels, pins, measurements) are painted
   // into the picture too.
-  const HUDK = 'corvo.photo.hud';
-  let hudOn = (() => { try { return localStorage.getItem(HUDK) === '1'; } catch { return false; } })();
-  hudBtn.title = $t('Keep the map overlays (labels, markers, tracks, analysis) on screen and in the picture');
-  function paintHud() { hudBtn.setAttribute('aria-pressed', String(hudOn)); document.body.classList.toggle('photo-hud', on && hudOn); }
-  hudBtn.onclick = () => { hudOn = !hudOn; try { localStorage.setItem(HUDK, hudOn ? '1' : '0'); } catch {} paintHud(); hooks.invalidate(); wake(); };
+  // A third state, full UI (João Dec 8): the whole screen as it is, console and popups included, on screen and in the picture.
+  const HUDK = 'corvo.photo.hud', MODES = [$t('Clean'), 'HUD', $t('Full UI')];
+  let mode = (() => { try { return Math.min(2, Math.max(0, +localStorage.getItem(HUDK) || 0)); } catch { return 0; } })(), hudOn = mode > 0;
+  hudBtn.title = $t('What the picture shows: Clean (the city alone) · HUD (with the map overlays) · Full UI (the whole screen)');
+  function paintHud() {
+    hudBtn.setAttribute('aria-pressed', String(hudOn)); hudBtn.dataset.mode = mode; hudBtn.querySelector('span').textContent = MODES[mode];
+    document.body.classList.toggle('photo-hud', on && mode === 1); document.body.classList.toggle('photo-full', on && mode === 2);
+  }
+  const setMode = (m) => { mode = m; hudOn = m > 0; try { localStorage.setItem(HUDK, String(m)); } catch {} paintHud(); hooks.invalidate(); wake(); };
+  hudBtn.onclick = () => setMode((mode + 1) % 3);
   const hid = [], OVU = { k: 0, vs: 0 };   // (the ground overlay and line-of-sight tint live in the city's shaders: their strength goes to 0)
   const sweep = (o) => {
     if (!o.visible || o.isLight || o.userData.world) return;
@@ -155,7 +161,7 @@ export function initPhoto({ renderer, camera, canvas, controls, mobile, hooks })
       if (G?.owns()) {
         const out = await shootGlobe(G, W, H, id, job);
         if (!out) return;
-        if (hudOn) await paintOverlays(out, W, H);
+        if (hudOn) await paintOverlays(out);
         const blob = await new Promise((r) => out.toBlob(r, 'image/jpeg', 0.94));
         out.width = out.height = 0;
         if (!blob) throw new Error('encode failed');
@@ -187,7 +193,7 @@ export function initPhoto({ renderer, camera, canvas, controls, mobile, hooks })
       await new Promise((r) => requestAnimationFrame(r));   // (lets the message paint before the GPU is busy)
       const out = await new Promise((res, rej) => hooks.shoot(() => { try { res(render(W, H)); } catch (e) { rej(e); } }));
       if (job.cancelled) return;
-      if (hudOn) await paintOverlays(out, W, H);
+      if (hudOn) await paintOverlays(out);
       // 3. encode and hand it over
       const blob = await new Promise((r) => out.toBlob(r, 'image/jpeg', 0.94));
       out.width = out.height = 0;   // (frees the 2D canvas now: phones count canvas memory)
@@ -416,61 +422,14 @@ export function initPhoto({ renderer, camera, canvas, controls, mobile, hooks })
     window.__photo.tiles = n; window.__photo.tileSize = T;
   }
 
-  // ─── the HTML overlays, painted onto the picture at its own scale (boxes, text, measurement lines) ───
+  // ─── the HTML on top, painted onto the picture at its own scale (src/ui/domshot.js) ───
   const OVERLAYS = '.maplabels, .placenames, .reach-pin, .measure-layer, .gx-hud:not([hidden]) .gx-marks';
-  const alpha = (c) => { const m = /rgba?\(([^)]+)\)/.exec(c); if (!m) return 0; const p = m[1].split(/[ ,/]+/).filter(Boolean); return p.length > 3 ? parseFloat(p[3]) : 1; };
-  async function paintOverlays(out, W, H) {
-    const ctx = out.getContext('2d'), r0 = canvas.getBoundingClientRect(), k = H / Math.max(1, r0.height);
-    ctx.save(); ctx.scale(W / Math.max(1, r0.width), k); ctx.translate(-r0.left, -r0.top);
-    try {
-      for (const root of document.querySelectorAll(OVERLAYS)) {
-        if (root.hidden || getComputedStyle(root).display === 'none') continue;
-        for (const svg of root.querySelectorAll('svg')) await paintSvg(ctx, svg);
-        paintEl(ctx, root, 1, k);
-      }
-    } catch (e) { console.warn('photo overlays', e); }
-    ctx.restore();
-  }
-  function paintEl(ctx, el, op, k) {
-    const cs = getComputedStyle(el);
-    if (el.hidden || cs.display === 'none' || cs.visibility === 'hidden') return;
-    op *= +cs.opacity; if (op < 0.02) return;
-    const r = el.getBoundingClientRect();
-    ctx.globalAlpha = op;
-    if (r.width && r.height) {
-      if (alpha(cs.backgroundColor) > 0) { ctx.fillStyle = cs.backgroundColor; ctx.fillRect(r.left, r.top, r.width, r.height); }
-      const bw = parseFloat(cs.borderTopWidth) || 0;
-      if (bw && alpha(cs.borderTopColor) > 0) { ctx.strokeStyle = cs.borderTopColor; ctx.lineWidth = bw; ctx.strokeRect(r.left + bw / 2, r.top + bw / 2, r.width - bw, r.height - bw); }
-      const ring = /(rgba?\([^)]+\))\s+0px\s+0px\s+0px\s+([\d.]+)px/.exec(cs.boxShadow);
-      if (ring) { const w = +ring[2]; ctx.strokeStyle = ring[1]; ctx.lineWidth = w; ctx.strokeRect(r.left - w / 2, r.top - w / 2, r.width + w, r.height + w); }
-    }
-    for (const n of el.childNodes) {
-      if (n.nodeType === 1) { if (n.namespaceURI === 'http://www.w3.org/1999/xhtml') paintEl(ctx, n, op, k); continue; }
-      if (n.nodeType !== 3 || !n.data.trim()) continue;
-      const rg = document.createRange(); rg.selectNodeContents(n);
-      const tr = rg.getBoundingClientRect(); if (!tr.width) continue;
-      let t = n.data.replace(/\s+/g, ' ').trim();
-      if (cs.textTransform === 'uppercase') t = t.toUpperCase();
-      ctx.globalAlpha = op;
-      ctx.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
-      if ('letterSpacing' in ctx) ctx.letterSpacing = cs.letterSpacing === 'normal' ? '0px' : cs.letterSpacing;
-      ctx.textBaseline = 'middle'; ctx.textAlign = 'left'; ctx.fillStyle = cs.color;
-      if (cs.textShadow && cs.textShadow !== 'none') { ctx.shadowColor = 'rgba(0,0,0,0.9)'; ctx.shadowBlur = 3 * k; }
-      ctx.fillText(t, tr.left, tr.top + tr.height / 2);
-      ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0;
-    }
-    ctx.globalAlpha = 1;
-  }
-  async function paintSvg(ctx, svg) {   // (styled by CSS classes: copy each shape's computed paint inline, then draw it as an image)
-    const r = svg.getBoundingClientRect(); if (!r.width || !r.height) return;
-    const c = svg.cloneNode(true), src = svg.querySelectorAll('*'), dst = c.querySelectorAll('*');
-    src.forEach((e, i) => { const cs = getComputedStyle(e); dst[i].setAttribute('style', ['fill', 'fill-opacity', 'stroke', 'stroke-width', 'stroke-opacity', 'stroke-dasharray', 'stroke-linecap', 'opacity', 'display', 'visibility', 'font', 'text-anchor'].map((p) => `${p}:${cs.getPropertyValue(p)}`).join(';')); });
-    c.setAttribute('xmlns', 'http://www.w3.org/2000/svg'); c.setAttribute('width', r.width); c.setAttribute('height', r.height);
-    const url = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(c)], { type: 'image/svg+xml' }));
-    try { const img = new Image(); img.src = url; await img.decode(); ctx.drawImage(img, r.left, r.top, r.width, r.height); }
-    catch (e) { console.warn('photo svg', e); } finally { URL.revokeObjectURL(url); }
+  async function paintOverlays(out) {
+    const roots = mode === 2 ? [...document.body.children].filter((e) => e !== canvas && !e.classList.contains('photo-ui') && !/^(SCRIPT|STYLE|LINK|TEMPLATE)$/.test(e.tagName))
+      : [...document.querySelectorAll(OVERLAYS)];
+    await paintDom(out, roots);
   }
 
-  window.__photo = { enter, exit, shoot: (id = '1080p') => shoot(SIZES.find((z) => z.id === id).s, id), get busy() { return !!busy; }, get on() { return on; }, hud: (v) => { if (v != null && !!v !== hudOn) hudBtn.onclick(); return hudOn; }, last: null, result: () => result, makeReal: () => result && makeReal(result), lastAI: null, place: () => result?.place, real: (on) => { realMode = !!on; }, views: () => views, save: () => $('.pv-add').onclick(), go: (i) => go(views[i]), link: (i) => linkOf(views[i]), panel: showViews };
+  window.__photo = { enter, exit, shoot: (id = '1080p') => shoot(SIZES.find((z) => z.id === id).s, id), get busy() { return !!busy; }, get on() { return on; }, hud: (m) => { if (m != null) setMode(+m); return mode; }, last: null, result: () => result, makeReal: () => result && makeReal(result), lastAI: null, place: () => result?.place, real: (on) => { realMode = !!on; }, views: () => views, save: () => $('.pv-add').onclick(), go: (i) => go(views[i]), link: (i) => linkOf(views[i]), panel: showViews };
   return { enter, exit, get on() { return on; } };
 }

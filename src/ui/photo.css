@@ -1,5 +1,6 @@
 /* Photo mode: the canvas alone, plus a small bar that steps aside when the view is still */
-body.photo > :not(#c):not(.photo-ui) { visibility: hidden !important; opacity: 0 !important; pointer-events: none !important; }
+body.photo:not(.photo-full) > :not(#c):not(.photo-ui) {   /* (full UI: the screen as it is) */
+   visibility: hidden !important; opacity: 0 !important; pointer-events: none !important; }
 .photo-ui { position: fixed; inset: 0; pointer-events: none; z-index: 30; color: #fff; font: 600 13px/1.2 ui-sans-serif, -apple-system, "SF Pro Text", "Inter", "Segoe UI", Roboto, sans-serif; }
 .photo-ui[hidden], .photo-ui [hidden] { display: none !important; }
 .photo-ui button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; pointer-events: auto; -webkit-tap-highlight-color: transparent; }
