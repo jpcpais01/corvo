@@ -36,17 +36,18 @@ const OWN = { US: $t('United States'), PRC: $t('China'), CIS: $t('Russia'), UK: 
   ORB: 'Orbcomm', O3B: 'O3b (SES)', IRID: 'Iridium', AB: 'Arabsat', LUXE: $t('Luxembourg'), NETH: $t('Netherlands'), FIN: $t('Finland'), TWN: $t('Taiwan'), KAZ: $t('Kazakhstan'), INDO: $t('Indonesia'),
   SING: $t('Singapore'), THAI: $t('Thailand'), MEX: $t('Mexico'), EGYP: $t('Egypt'), ALG: $t('Algeria'), PAKI: $t('Pakistan'), NOR: $t('Norway'), SWE: $t('Sweden'), SWTZ: $t('Switzerland'),
   DEN: $t('Denmark'), BEL: $t('Belgium'), AUT: $t('Austria'), POL: $t('Poland'), LTU: $t('Lithuania'), UKR: $t('Ukraine'), ISS: $t('ISS partners'), NZ: $t('New Zealand'), CHLE: $t('Chile'),
-  PER: $t('Peru'), VTNM: $t('Vietnam'), MALA: $t('Malaysia'), PHIL: $t('Philippines'), BGD: $t('Bangladesh'), NIG: $t('Nigeria'), SAFR: $t('South Africa'), QAT: $t('Qatar'), GREC: $t('Greece'), CZE: $t('Czechia') };
+  PER: $t('Peru'), VTNM: $t('Vietnam'), MALA: $t('Malaysia'), PHIL: $t('Philippines'), BGD: $t('Bangladesh'), NIG: $t('Nigeria'), SAFR: $t('South Africa'), QAT: $t('Qatar'), GREC: $t('Greece'), CZE: $t('Czechia'), ROC: $t('Taiwan'), TBD: $t('Unknown') };
 const own = (c) => OWN[c] || c || '—';
 
 // ─── what a satellite is (name, owner, catalogue groups) ───
 const RE_STN = /^(ISS|CSS|TIANHE|WENTIAN|MENGTIAN|SHENZHOU|TIANZHOU|CREW DRAGON|DRAGON|CYGNUS|PROGRESS|SOYUZ|STARLINER|HTV|AXIOM|HAVEN)/;
 const RE_GNSS = /^(NAVSTAR|GPS |GSAT0|GALILEO|BEIDOU|QZS|IRNSS|NVS-|GLONASS)/;
-const RE_MIL = /^(USA \d|NROL|YAOGAN|TJS|SHIYAN|SHIJIAN|OFEQ|OFEK|CSO|HELIOS|SAR-LUPE|SARAH|SYRACUSE|SKYNET|WGS|MUOS|AEHF|SBIRS|DSP |MILSTAR|LUCH|OLYMP|KOSMOS|COSMOS|GSSAP|XTJS|KONDOR|BARS|PERSONA|LOTOS|TUNDRA|GONETS|MERIDIAN|BLAGOVEST|RODNIK|GOKTURK|SICRAL|COMSATBW|SPAINSAT|ATHENA-FIDUS|CERES|ELISA|PRAETORIAN|STPSAT|X-37|OTV|DMSP|TRANCHE|SDA)/;
+const RE_MIL = /^(USA \d|NROL|YAOGAN|TJS|SHIYAN|SHIJIAN|OFEQ|OFEK|CSO|HELIOS|SAR-LUPE|SARAH|SYRACUSE|SKYNET|WGS|MUOS|AEHF|SBIRS|DSP |MILSTAR|LUCH|OLYMP|KOSMOS|COSMOS|GSSAP|XTJS|KONDOR|BARS|PERSONA|LOTOS|TUNDRA|GONETS|MERIDIAN|BLAGOVEST|RODNIK|GOKTURK|SICRAL|COMSATBW|SPAINSAT|ATHENA-FIDUS|CERES|ELISA|PRAETORIAN|STPSAT|X-37|OTV|DMSP|TRANCHE|SDA|YUNHAI|TIANHUI|LKW|NAOS)/;
 const RE_INSPECT = /^(LUCH|OLYMP|TJS|SHIJIAN|USA (270|271|283|324|325)|GSSAP)/;
-const RE_WX = /^(GOES|METEOSAT|MTG|HIMAWARI|FENGYUN|ELEKTRO|NOAA |METOP|GK-2|INSAT-3D|ARKTIKA-M|COSMIC|METEOR-M|JPSS|SUOMI NPP|DMSP)/;
-const RE_COM = /^(IRIDIUM|GLOBALSTAR|ORBCOMM|INTELSAT|IS-|SES|O3B|EUTELSAT|ASTRA|INMARSAT|VIASAT|ECHOSTAR|DIRECTV|SIRIUS|XM-|TELSTAR|HISPASAT|ARABSAT|YAMAL|EXPRESS|CHINASAT|ZHONGXING|APSTAR|ASIASAT|THAICOM|NILESAT|TURKSAT|AMAZONAS|SKY|GALAXY|TDRS|AST |BLUEBIRD|LYNK|SWARM|SPACEBEE|HYLAS|KA-SAT|JCSAT|SUPERBIRD|BSAT|MEASAT|NSS-|ABS-|AMC-|ANIK|NIMIQ|EUTE|AL YAH|YAHSAT|THURAYA|EKSPRESS|TIANLIAN|TIANTONG)/;
-const MEGA = [[/^STARLINK/, 'Starlink', 'sl'], [/^ONEWEB/, 'OneWeb', 'mega'], [/^KUIPER/, 'Kuiper', 'mega'], [/^(QIANFAN|QIANSAN|G60|SPACESAIL)/, 'Qianfan', 'mega'], [/^(GUOWANG|SATNET|HULIANWANG)/, 'Guowang', 'mega']];
+const RE_ISR = /^(HAWK|IRIDE|PIESAT|GRUS|ICEYE|UMBRA|CAPELLA|SKYSAT|BLACKSKY|PELICAN|LEGION|WORLDVIEW|SUPERVIEW|JILIN|GAOFEN|SATELLOGIC|NUSAT)/;
+const RE_WX = /^(TIANMU|GOES|METEOSAT|MTG|HIMAWARI|FENGYUN|ELEKTRO|NOAA |METOP|GK-2|INSAT-3D|ARKTIKA-M|COSMIC|METEOR-M|JPSS|SUOMI NPP|DMSP)/;
+const RE_COM = /^(IRIDIUM|GLOBALSTAR|ORBCOMM|INTELSAT|IS-|SES|O3B|EUTELSAT|ASTRA|INMARSAT|VIASAT|ECHOSTAR|DIRECTV|SIRIUS|XM-|TELSTAR|HISPASAT|ARABSAT|YAMAL|EXPRESS|CHINASAT|ZHONGXING|APSTAR|ASIASAT|THAICOM|NILESAT|TURKSAT|AMAZONAS|SKY|GALAXY|TDRS|AST |BLUEBIRD|LYNK|SWARM|SPACEBEE|HYLAS|KA-SAT|KINEIS|JCSAT|SUPERBIRD|BSAT|MEASAT|NSS-|ABS-|AMC-|ANIK|NIMIQ|EUTE|AL YAH|YAHSAT|THURAYA|EKSPRESS|TIANLIAN|TIANTONG)/;
+const MEGA = [[/^STARLINK/, 'Starlink', 'sl'], [/^ONEWEB/, 'OneWeb', 'mega'], [/^(KUIPER|AMAZON)/, 'Kuiper', 'mega'], [/^(QIANFAN|QIANSAN|G60|SPACESAIL)/, 'Qianfan', 'mega'], [/^(GUOWANG|SATNET|HULIANWANG)/, 'Guowang', 'mega']];
 // families whose orbits are worth drawing together (≤ ~200 satellites)
 const FAM = [[/^NAVSTAR|^GPS /, 'GPS'], [/^GSAT0|^GALILEO/, 'Galileo'], [/^BEIDOU/, 'BeiDou'], [/^QZS/, 'QZSS'], [/^IRNSS|^NVS-/, 'NavIC'], [/^IRIDIUM/, 'Iridium'], [/^ONEWEB/, 'OneWeb'],
   [/^GLOBALSTAR/, 'Globalstar'], [/^O3B/, 'O3b'], [/^(SENTINEL)/, 'Sentinel'], [/^(WORLDVIEW|LEGION)/, 'Maxar'], [/^(ICEYE)/, 'ICEYE'], [/^CAPELLA/, 'Capella'], [/^YAOGAN/, 'Yaogan'], [/^(TJS|XTJS)/, 'TJS'],
@@ -59,7 +60,7 @@ function classify(r) {
   else if (f & 2 || RE_GNSS.test(name) || (o === 'CIS' && /^COSMOS/.test(name) && n > 2 && n < 2.3)) cat = 'gnss';   // (GLONASS fly as Cosmos at ~2.13 rev/day)
   else if (f & 1 || RE_MIL.test(name) || s?.kind === 'mil') cat = 'mil';
   else if (mg) { cat = mg[2]; fam = mg[1]; }
-  else if (s && (s.kind === 'opt' || s.kind === 'sar')) cat = 'eo';
+  else if ((s && (s.kind === 'opt' || s.kind === 'sar')) || RE_ISR.test(name)) cat = 'eo';
   else if ((s && (s.kind === 'wide' || s.kind === 'dnb')) || RE_WX.test(name)) cat = 'wx';
   else if (RE_COM.test(name) || (n > 0.9 && n < 1.1)) cat = 'com';
   else cat = 'oth';
@@ -190,7 +191,7 @@ void main() {
     try {
       const j = await getJ('/api/globe?k=launches');
       D.launches = j.l.filter((x) => x.net > Date.now() - 36 * 3600e3).sort((a, b) => a.net - b.net); D.lt = j.t; D.lsrc = j.src;
-      for (const l of D.launches) l.milf = isMil(l);
+      for (const l of D.launches) { l.milf = isMil(l); l.undis = !l.milf && undis(l); l.exact = exact(l); }
       buildLaunch(); paint(true);
       st('launches', { state: 'ok', t: j.t, n: D.launches.filter((l) => l.net > Date.now()).length, note: j.src === 'rll' ? $t('fallback: RocketLaunch.live (next 5)') : '' });
     } catch (e) { st('launches', { state: D.launches.length ? 'ok' : 'err', note: e.message }); }
@@ -341,6 +342,9 @@ void main() {
   }
 
   // ─── launches ───
+  // a launch time known to the hour or better gets a countdown; NET-month/quarter/year placeholders don't
+  const exact = (l) => !l.prec || /^(SEC|MIN|HR|SECOND|MINUTE|HOUR)$/i.test(l.prec);
+  const undis = (l) => /unknown payload|classified|undisclosed/i.test(l.mission) || (/^unknown$/i.test(l.mtype) && /china|russia|iran|korea/i.test(l.loc));
   const isMil = (l) => /secret|military|defen[cs]e/i.test(`${l.mtype} ${l.provType}`) || /\b(NROL|USSF|USA[- ]\d|YAOGAN|KOSMOS|COSMOS|SDA|TRANCHE|GPS III|OFEK|OFEQ|CSO-|SARAH|SHIYAN|TJS|X-37|OTV|SKYNET|SYRACUSE|WGS|SBIRS|NGG|MUOS|GOKTURK|NOUR|QAEM|CHOLLIMA|MALLIGYONG)/i.test(`${l.name} ${l.mission}`);
   // the target orbit's inclination: a guess from the orbit class, mission and pad (ESTIMATE, said so in the card)
   function incOf(l) {
@@ -382,7 +386,7 @@ void main() {
   function buildLaunch() {
     const P = [], C = [];
     if (L?.launches.on) {
-      const t = Date.now(), soon = D.launches.filter((l) => l.lat != null && l.net > t - 3 * 3600e3 && l.net < t + 72 * 3600e3).slice(0, 4);
+      const t = Date.now(), soon = D.launches.filter((l) => l.lat != null && l.exact && l.net > t - 3 * 3600e3 && l.net < t + 72 * 3600e3).slice(0, 4);
       for (const l of new Set([...soon, ...(lsel ? [lsel] : [])])) {
         l._path ??= path(l);
         const c = hex(l.milf ? '#E8A93A' : '#7FE7FF'), on = l === lsel;
@@ -397,6 +401,9 @@ void main() {
     const p2 = (v) => String(v).padStart(2, '0');
     return `T${s > 0 ? '−' : '+'}${d ? `${d}d ` : ''}${p2(h)}:${p2(m)}:${p2(x)}`;
   };
+  const net = (l) => (l.exact ? T(l.net - Date.now()) : /^DAY$/i.test(l.prec) ? new Date(l.net).toLocaleDateString(LOC, { day: '2-digit', month: 'short', timeZone: 'UTC' }) : `NET ${netTxt(l)}`);
+  const netTxt = (l) => { const d = new Date(l.net), y = d.getUTCFullYear(), p = (l.prec || '').toUpperCase(); return /^[QH][1-4]$/.test(p) ? `${p} ${y}` : /^(Y|FY|YEAR)$/.test(p) ? String(y) : d.toLocaleDateString(LOC, { month: 'short', year: 'numeric', timeZone: 'UTC' }); };
+  const dn = (l) => (l.exact ? ` data-net="${l.net}"` : '');
   const when = (t) => new Date(t).toLocaleString(LOC, { weekday: 'short', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', timeZoneName: 'short' });
   const stCls = (l) => (/^(Go|In Flight)$/i.test(l.st) || /go for launch/i.test(l.stName) ? 'go' : /success/i.test(l.st + l.stName) ? 'ok' : /fail/i.test(l.st + l.stName) ? 'red' : /hold/i.test(l.st + l.stName) ? 'amb' : '');
 
@@ -467,11 +474,11 @@ void main() {
     if (L.launches.on) {
       const t = Date.now(), seen = new Set();
       for (const l of D.launches) {
-        if (l.lat == null || (l.net < t - 6 * 3600e3)) continue;
+        if (l.lat == null || l.net < t - 6 * 3600e3 || !(l.exact || /^DAY$/i.test(l.prec))) continue;
         const k = `${l.lat.toFixed(1)},${l.lon.toFixed(1)}`; if (seen.has(k)) continue; seen.add(k);   // (next one per pad)
         const soon = l.net - t < 24 * 3600e3;
-        add('ln' + l.id, (soon ? 9.5e6 : 4e6) - (l.net - t) / 1e3, l.lat, l.lon, 0, `gx-mk gsp-launch${l.milf ? ' amb' : ''}${soon ? ' soon' : ''} ${stCls(l)}`,
-          `<i></i><b data-net="${l.net}">${T(l.net - t)}</b>${range < 1.2e7 || soon ? `<span>${esc(l.rocket || l.name.split('|')[0])}</span>` : ''}`, 'launch', l, 0, 0);
+        add('ln' + l.id, (soon ? 9.5e6 : 4e6) - (l.net - t) / 1e3, l.lat, l.lon, 0, `gx-mk gsp-launch${l.milf || l.undis ? ' amb' : ''}${soon ? ' soon' : ''} ${stCls(l)}`,
+          `<i></i><b${dn(l)}>${net(l)}</b>${range < 1.2e7 || soon ? `<span>${esc(l.rocket || l.name.split('|')[0])}</span>` : ''}`, 'launch', l, 0, 0);
       }
     }
   }
@@ -516,8 +523,8 @@ void main() {
     if (s.layer === 'launch') {
       const t = Date.now(), pth = d._path ?? (d.lat != null ? (d._path = path(d)) : null);
       return $t`<header><span class="gx-cap">LAUNCH · ${esc((d.provAbbr || d.prov || '').toUpperCase())}</span><h3>${esc(d.mission || d.name)}</h3>${badge('launches')}</header>
-        <div class="gx-big ${d.net > t ? 'up' : 'dn'}"><b data-net="${d.net}">${T(d.net - t)}</b><span>${esc(d.stName || d.st)}${d.prob != null ? $t` · ${d.prob}% weather go` : ''}</span></div>
-        ${d.milf ? $t('<p class="gx-alert amb">MILITARY / GOVERNMENT-CLASSIFIED PAYLOAD</p>') : ''}${d.hold ? `<p class="gx-alert amb">${esc(d.hold)}</p>` : ''}${d.fail ? `<p class="gx-alert">${esc(d.fail)}</p>` : ''}
+        <div class="gx-big ${d.net > t ? 'up' : 'dn'}"><b${dn(d)}>${net(d)}</b><span>${esc(d.stName || d.st)}${d.prob != null ? $t` · ${d.prob}% weather go` : ''}</span></div>
+        ${d.milf ? $t('<p class="gx-alert amb">MILITARY / GOVERNMENT-CLASSIFIED PAYLOAD</p>') : d.undis ? $t('<p class="gx-alert amb">UNDISCLOSED PAYLOAD</p>') : ''}${d.hold ? `<p class="gx-alert amb">${esc(d.hold)}</p>` : ''}${d.fail ? `<p class="gx-alert">${esc(d.fail)}</p>` : ''}
         ${row($t('Rocket'), esc(d.rocket))}${row($t('Provider'), esc(d.prov))}${row($t('Mission type'), esc(d.mtype))}${row($t('Target orbit'), esc(d.orbitName || d.orbit || '—'))}
         ${row($t('Time'), `${esc(when(d.net))}${d.prec && !/^(SEC|MIN)$/i.test(d.prec) ? ` (${esc(d.prec)})` : ''}`)}${d.ws && d.we && d.we > d.ws ? row($t('Window'), `${hm(d.ws)}–${hm(d.we)}`) : ''}
         ${row($t('Pad'), esc(`${d.pad}${d.loc ? ' · ' + d.loc : ''}`))}${pth ? row($t('Est. trajectory'), $t`azimuth ${Math.round(pth.az)}° → ${pth.inc.toFixed(1)}° inclination`) : ''}
@@ -560,16 +567,16 @@ void main() {
     if (!box) return;
     box.hidden = tab !== 6; if (tab !== 6) return;
     if (!force && Date.now() - painted < 9000) return; painted = Date.now();
-    const t = Date.now(), up = D.launches.filter((l) => l.net > t - 3 * 3600e3), next = up.find((l) => l.net > t - 600e3);
+    const t = Date.now(), up = D.launches.filter((l) => l.net > t - 3 * 3600e3), next = up.find((l) => l.exact && l.net > t - 600e3);
     const notableNow = W.now.filter((w) => notable(D.info[w.i]));
     const bar = (o) => `<div class="gsp-own"><span>${esc(own(o.own))}</span><b>${fmt(o.n)}</b><i>${K.filter((k) => o.k[k]).map((k) => `<em style="flex:${o.k[k]};background:${KC[k]}" title="${esc(KL[k])}: ${o.k[k]}"></em>`).join('')}</i></div>`;
     const top = S.by.slice(0, 8), mx = top[0]?.n || 1;
     let h = $t`<h3>Space <small>${D.n ? $t`${fmt(D.n)} active satellites · elements ${ago(D.t)} old` : $t('loading the catalogue…')}</small></h3>`;
     h += `<div class="gsp-chips">${['all', ...K].map((k) => `<button type="button" data-s="k:${k}" class="${chip === k ? 'on' : ''}"${k !== 'all' ? ` style="--c:${KC[k]}"` : ''}>${k === 'all' ? $t('ALL') : esc(KLS[k])}${k !== 'all' && S.kinds[k] ? ` <small>${fmt(S.kinds[k])}</small>` : ''}</button>`).join('')}</div>`;
     if (next) h += $t`<h4>Next launch <small>${esc(next.prov)}</small></h4>
-      <button type="button" class="gsp-next${next.milf ? ' amb' : ''}" data-s="l:${next.id}"><b class="gsp-t" data-net="${next.net}">${T(next.net - t)}</b><span>${esc(next.rocket)} · ${esc(next.mission || next.name)}</span><small>${esc(next.loc || next.pad)} · ${esc(when(next.net))} · <em class="gsp-st ${stCls(next)}">${esc(next.st)}</em></small></button>`;
+      <button type="button" class="gsp-next${next.milf || next.undis ? ' amb' : ''}" data-s="l:${next.id}"><b class="gsp-t"${dn(next)}>${net(next)}</b><span>${esc(next.rocket)} · ${esc(next.mission || next.name)}</span><small>${esc(next.loc || next.pad)} · ${esc(when(next.net))} · <em class="gsp-st ${stCls(next)}">${esc(next.st)}</em></small></button>`;
     if (up.length > 1) h += $t`<h4>Launch schedule <small>${D.lsrc === 'rll' ? 'RocketLaunch.live' : 'Launch Library 2'} · ${ago(D.lt)}</small></h4>
-      <div class="gsp-ls">${up.filter((l) => l !== next).slice(0, 12).map((l) => `<button type="button" data-s="l:${l.id}" class="${l.milf ? 'amb' : ''}"><span><b>${esc(l.rocket || l.name.split('|')[0])}</b> ${esc(l.mission || '')}</span><i data-net="${l.net}">${T(l.net - t)}</i><small>${esc(l.cc || '')} · ${esc(l.orbit || '—')} · <em class="gsp-st ${stCls(l)}">${esc(l.st)}</em></small></button>`).join('')}</div>`;
+      <div class="gsp-ls">${up.filter((l) => l !== next).slice(0, 12).map((l) => `<button type="button" data-s="l:${l.id}" class="${l.milf || l.undis ? 'amb' : ''}"><span><b>${esc(l.rocket || l.name.split('|')[0])}</b> ${esc(l.mission || '')}</span><i${dn(l)}>${net(l)}</i><small>${esc(l.cc || '')} · ${esc(l.orbit || '—')} · <em class="gsp-st ${stCls(l)}">${esc(l.st)}</em></small></button>`).join('')}</div>`;
     h += $t`<h4>Overhead ${esc(W.name)} <small>≥ 10° now</small></h4>`;
     if (pos) {
       h += `<div class="gw-roles gsp-oh"><div><b>${W.total}</b><span>${$t('in view')}</span></div>${['mil', 'eo', 'stn', 'sl', 'gnss'].map((k) => `<div><b style="color:${KC[k]}">${W.counts[k] || 0}</b><span>${esc(KL[k])}</span></div>`).join('')}</div>`;
