@@ -6,8 +6,8 @@ jobs:
     timeout-minutes: 8
     steps:
       - run: |
-          sleep 120
-          for k in sats launches; do curl -s -m 90 -o $k.json -w "$k %{http_code} %{size_download} B %{time_total}s\n" "https://corvo-peach.vercel.app/api/globe?k=$k"; done
+          sleep 5
+          for k in sats launches; do curl -sL -m 90 -o $k.json -w "$k %{http_code} %{size_download} B %{time_total}s\n" "https://corvo-peach.vercel.app/api/globe?k=$k"; done
           node -e '
             const s=require("./sats.json"); if(s.error){console.log("SATS ERROR",s.error);} else {
             console.log("n",s.n,"satcat",s.satcat,"groups",s.groups,"stale",s.stale||0);
