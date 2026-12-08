@@ -220,3 +220,29 @@
 .gx-close:hover { border-color: var(--line-3); }
 @media (max-width: 640px) { .gx-close { display: none; } .gx-panel.closed { transform: translateY(100%); } }
 
+
+/* ─── Satellite watch (sites.js): strategic-site markers + the picture card ─── */
+.gs-m { gap: 0; border: 1px solid var(--line-3); background: rgba(6, 8, 11, 0.86); font: 500 9.5px/1 var(--mono); letter-spacing: 0.08em; }
+.gs-m > i { width: 7px; height: 7px; margin: 4px 5px; border: 1px solid var(--hi); flex: none; }
+.gs-m > b { padding: 4px 6px; color: var(--muted); font-weight: 500; border-left: 1px solid var(--line-2); }
+.gs-m > span { padding: 4px 6px; border-left: 1px solid var(--line-2); color: var(--ink); font-family: var(--sans); letter-spacing: 0.02em; }
+.gs-m.amb { border-color: var(--amb); } .gs-m.amb > i { border-color: var(--amb); background: var(--amb); }
+.gx-card.gs-wide { width: 420px; max-height: calc(100dvh - var(--cx-top, 46px) - 120px); overflow-y: auto; }
+.gs-why { margin: 0 0 10px; color: var(--ink); font-size: 12px; line-height: 1.45; }
+.gs-tabs, .gs-strip { display: flex; flex-wrap: wrap; gap: 0; margin: 0 0 6px; }
+.gs-tabs button, .gs-strip button { background: none; border: 1px solid var(--line-2); margin: 0 -1px -1px 0; color: var(--muted); cursor: pointer; font: 500 10px/1 var(--mono); letter-spacing: 0.12em; text-transform: uppercase; padding: 6px 8px; }
+.gs-strip button { padding: 4px 5px; letter-spacing: 0.04em; font-variant-numeric: tabular-nums; }
+.gs-tabs button[aria-pressed='true'], .gs-strip button[aria-pressed='true'] { background: var(--hi); color: var(--bg); border-color: var(--hi); }
+.gs-tabs button:not([aria-pressed='true']):hover, .gs-strip button:not([aria-pressed='true']):hover { color: var(--hi); }
+.gs-fig { position: relative; aspect-ratio: 1; background: #000; border: 1px solid var(--line-2); margin: 0 0 6px; overflow: hidden; }
+.gs-fig img, .gs-fig canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.gs-fig img { object-fit: cover; }
+.gs-fig canvas { pointer-events: none; }
+.gs-stamp, .gs-scale { position: absolute; bottom: 0; padding: 3px 6px; background: rgba(6, 8, 11, 0.8); font: 500 9.5px/1.2 var(--mono); letter-spacing: 0.08em; color: var(--hi); }
+.gs-stamp { left: 0; } .gs-scale { right: 0; color: var(--muted); }
+.gs-wait { display: grid; place-items: center; padding: 24px; text-align: center; }
+.gs-wait span { color: var(--muted); font-size: 12px; line-height: 1.5; max-width: 30ch; }
+.gs-spark { height: 36px; margin: 2px 0 4px; }
+.gs-list button { grid-template-columns: 1fr auto minmax(40px, 40%); }
+.gs-list .amb i { color: var(--amb); }
+@media (max-width: 640px) { .gx-card.gs-wide { width: auto; max-height: 60dvh; } .gs-m > span { display: none; } }

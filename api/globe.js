@@ -9,7 +9,9 @@
 //              (its most-mentioned event), clustered by place; headline read from the article's address (GDELT has no
 //              titles). CDN 10 min.
 //   ?k=jam|choke|hazards|fires|outages|conflict|cables|milpat|trace — world analysis feeds, api/_lib/world.js
+//   ?k=site&id= Satellite watch: one strategic site's Sentinel-1/2 scenes + what we measure on them, api/_lib/sites.js
 import zlib from 'node:zlib';
+import { site } from './_lib/sites.js';   // satellite watch of strategic sites (shared/sites.js)
 import * as W from './_lib/world.js';   // jam, choke, hazards, fires, outages, conflict, cables, milpat, trace (see that file)
 
 const UA = { 'user-agent': 'Mozilla/5.0 (compatible; CORVO open-data console)' };
@@ -148,7 +150,7 @@ export default async function handler(req, res) {
   try {
     const k = req.query?.k;
     const K = { air, markets, news, jam: W.jam, choke: W.choke, hazards: W.hazards, fires: W.fires, outages: W.outages, conflict: W.conflict, cables: W.cables, milpat: W.milpat };
-    const out = k === 'trace' ? await W.trace(req, res) : K[k] ? await K[k](res) : (() => { throw new Error('unknown k'); })();
+    const out = k === 'trace' ? await W.trace(req, res) : k === 'site' ? await site(req, res) : K[k] ? await K[k](res) : (() => { throw new Error('unknown k'); })();
     res.setHeader('Content-Type', 'application/json'); res.status(200).send(JSON.stringify(out));
   } catch (e) {
     res.setHeader('Cache-Control', 'public, s-maxage=10');
