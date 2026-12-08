@@ -468,6 +468,11 @@ export function initGlobe({ renderer, camera, controls, canvas, origin, sunDir, 
     earth.update(gcam, f);
     renderer.toneMappingExposure = Math.abs(exp);
     const gl = renderer.getContext(), one = W <= T && H <= T, M = one ? 0 : 48, step = T - 2 * M;
+    const sh = { x: 0, y: 0 };
+    if (document.body.classList.contains('photo-full')) {
+      const k = sstep(LOG(H1), LOG(H1 * 30), LOG(pose.range)), fa = freeArea();
+      sh.x = -fa.dx * k * (W / innerWidth); sh.y = -fa.dy * k * (H / innerHeight);
+    }
     try {
       renderer.setPixelRatio(1);
       for (let iy = 0; iy < H; iy += step) for (let ix = 0; ix < W; ix += step) {
@@ -475,7 +480,9 @@ export function initGlobe({ renderer, camera, controls, canvas, origin, sunDir, 
         const rx = Math.max(0, ix - M), ry = Math.max(0, iy - M), rw = Math.min(W, ix + iw + M) - rx, rh = Math.min(H, iy + ih + M) - ry;
         renderer.setSize(rw, rh, false);
         if (gl.drawingBufferWidth !== rw || gl.drawingBufferHeight !== rh) throw new Error('small');
-        if (one) gcam.clearViewOffset(); else gcam.setViewOffset(W, H, rx, ry, rw, rh);
+        // (with the whole interface painted into the photo, the globe keeps its place in the free area, as on screen)
+        if (sh.x || sh.y) gcam.setViewOffset(W, H, rx + sh.x, ry + sh.y, rw, rh);
+        else if (one) gcam.clearViewOffset(); else gcam.setViewOffset(W, H, rx, ry, rw, rh);
         gcam.updateProjectionMatrix();
         look(pose.range); intel.beforeRender(pose.range);
         stars.material.uniforms.uPx.value = 1; stars.material.uniforms.uFade.value = sstep(2e5, 2e6, pose.range); sun.material.uniforms.uFade.value = sstep(1.5e5, 1.5e6, pose.range);
