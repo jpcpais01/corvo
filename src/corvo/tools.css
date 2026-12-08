@@ -383,3 +383,8 @@ html body .co-sheet li { font-size: 12px !important; color: var(--ink) !importan
 html body .co-sheet small { font: 500 9px/1.5 var(--mono) !important; letter-spacing: 0.18em !important; color: var(--faint) !important; }
 html body .co-sheet em { font: 500 10px/1.5 var(--mono) !important; font-style: normal !important; letter-spacing: 0.06em !important; color: var(--hi) !important; }
 html .cx-time .co-i[aria-expanded='true'] { background: var(--hi) !important; color: var(--bg) !important; }
+/* photo bar: a stone slab like the rest (no blur), the HUD toggle a cream slab when on */
+html body .photo-ui :is(.ph-hint, .ph-bar, .ph-work, .ph-done, .ph-views) { backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
+  background: var(--panel) !important; border: 1px solid var(--line-2) !important; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55) !important; border-radius: 0 !important; }
+html body .photo-ui .ph-hud { font: 600 11px/1 var(--serif) !important; letter-spacing: 0.16em; color: var(--muted); opacity: 1; }
+html body .photo-ui .ph-hud[aria-pressed='true'] { background: var(--hi) !important; color: var(--bg) !important; }

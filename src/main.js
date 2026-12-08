@@ -220,7 +220,7 @@ function splitWet(geo, a, mw) {   // → [dry, wet] triangle counts; the index i
 // every area starts with its water, its skirt and its far level of detail (a coarse terrain and plain blocks per tile)
 // static things (tiles, far level, trees, cars, lamps…: thousands of objects, most of them hidden) are placed once: their world
 // matrices are computed when they arrive and the per-frame scene walk skips them (it used to recompose ~8,000 matrices a frame)
-const still = (o) => { o.updateMatrixWorld(true); o.traverse((x) => { x.matrixAutoUpdate = false; x.matrixWorldAutoUpdate = false; }); return o; };
+const still = (o) => { o.userData.world = true; o.updateMatrixWorld(true); o.traverse((x) => { x.matrixAutoUpdate = false; x.matrixWorldAutoUpdate = false; }); return o; };
 const tileAt = new Map();
 
 // The far level of detail is one draw per area and kind, not ~100 small meshes: every tile's far ground goes into one mesh over an
@@ -1046,7 +1046,7 @@ let sunDay = 135, sunUtc = 1;   // the date's real sun (the HUD sets them: today
 let overcast = 0, lastH = 12;
 // the weather's scenery (the HUD's pick, or the real weather): rain streaks and a thicker haze in rain, a sea fog in fog
 let rainK = 0, fogK = 0, wxTarget = { rain: 0, fog: 0 };
-const rain = createRain({ mobile: isMobile }); scene.add(rain.mesh);
+const rain = createRain({ mobile: isMobile }); rain.mesh.userData.world = true; scene.add(rain.mesh);
 const _rainLight = new THREE.Color();
 const cloudLight = new THREE.AmbientLight(0xe9edf2, 0); scene.add(cloudLight);   // always present: a light count change recompiles every shader
 const _bounce = new THREE.Color(), CITY_TINT = new THREE.Color(1.0, 0.92, 0.82);

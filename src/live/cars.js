@@ -42,7 +42,7 @@ export function createCars(ctx) {
   const mat = carMaterial(night);
   const mk = (n, plain, name) => {
     const g = carGeometry(n, plain), m = new THREE.Mesh(g, mat);
-    m.frustumCulled = false; m.receiveShadow = !plain; m.name = name; g.instanceCount = 0; scene.add(m);
+    m.frustumCulled = false; m.receiveShadow = !plain; m.name = name; m.userData.world = true; g.instanceCount = 0; scene.add(m);
     return { g, pose: g.attributes.aPose, ext: g.attributes.aExt, max: n };
   };
   const near = mk(NEAR_MAX, false, 'ambient-cars'), far = mk(BUDGET, true, 'ambient-cars-far');

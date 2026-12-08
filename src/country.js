@@ -162,7 +162,7 @@ ${cut ? `  { vec2 cu = (vec2(vWPos.x, -vWPos.z) - uCovBox.xy) / uCovBox.zw;
     invalidate();
   }
 
-  const group = new THREE.Group(); group.name = 'country'; group.userData.farMerged = true; scene.add(group);
+  const group = new THREE.Group(); group.name = 'country'; group.userData.farMerged = true; group.userData.world = true; scene.add(group);
   function tileOf(z, x, y) {
     const k = keyOf(z, x, y);
     let t = tiles.get(k);

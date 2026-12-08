@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { registerAction } from '../layers/registry.js';
 import './photo.css';
 import { captureDepth, prepare, enhance, fidelity } from './aiphoto.js';
+import { overlayUniforms as OU } from '../materials.js';
 import { loadPlaces, describe } from './place.js';
 import { $t, MONTHS as MON_I18N, DP, CITY } from '../i18n/index.js';
 
@@ -22,6 +23,7 @@ export function initPhoto({ renderer, camera, canvas, controls, mobile, hooks })
     <div class="ph-hint">Photo mode · frame the view</div>
     <div class="ph-bar" role="toolbar" aria-label="Photo">
       ${SIZES.map((z) => `<button type="button" class="ph-go" data-s="${z.s}" data-id="${z.id}"><b>${z.id}</b><small></small></button>`).join('')}
+      <button type="button" class="ph-hud" aria-pressed="false" ><svg viewBox="0 0 24 24"><path d="M12 4l9 4.5-9 4.5-9-4.5z"/><path d="M3 13l9 4.5 9-4.5"/></svg><span>HUD</span></button>
       <button type="button" class="ph-vw" aria-label="Saved views" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M7 3.5h10a1 1 0 0 1 1 1v16l-6-4-6 4v-16a1 1 0 0 1 1-1z"/></svg><i class="ph-n" hidden></i></button>
       <button type="button" class="ph-x" aria-label="Leave photo mode"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     </div>
@@ -42,7 +44,7 @@ export function initPhoto({ renderer, camera, canvas, controls, mobile, hooks })
     </div>`;
   document.body.appendChild(ui);
   const $ = (s) => ui.querySelector(s);
-  const bar = $('.ph-bar'), work = $('.ph-work'), msg = $('.ph-msg'), done = $('.ph-done'), panel = $('.ph-views');
+  const bar = $('.ph-bar'), hudBtn = $('.ph-hud'), work = $('.ph-work'), msg = $('.ph-msg'), done = $('.ph-done'), panel = $('.ph-views');
 
   const dims = (s) => {   // the screen's shape, s pixels on the short side (even numbers: some encoders and players want them)
     const a = canvas.clientWidth / Math.max(1, canvas.clientHeight), even = (v) => Math.max(2, Math.round(v / 2) * 2);
@@ -57,13 +59,13 @@ export function initPhoto({ renderer, camera, canvas, controls, mobile, hooks })
   function enter() {
     if (on) return;
     on = true; loadPlaces();   // (small: names and outlines, ready by the time a shot is taken)
-    document.body.classList.add('photo'); ui.hidden = false; paintSizes();
+    document.body.classList.add('photo'); ui.hidden = false; paintSizes(); paintHud();
     ui.classList.remove('hinted'); void ui.offsetWidth; ui.classList.add('hinted');
     btn.setActive(true); wake(); hooks.invalidate();
   }
   function exit() {
     if (!on) return; cancel(); closeDone(); showViews(false); on = false;
-    document.body.classList.remove('photo'); ui.hidden = true; btn.setActive(false); hooks.invalidate();
+    document.body.classList.remove('photo', 'photo-hud'); ui.hidden = true; btn.setActive(false); hooks.invalidate();
   }
   const btn = registerAction({ id: 'photo', label: $t('Photo'), key: 'P', icon: ICON, run: () => (on ? exit() : enter()) });
   addEventListener('photo', () => (on ? exit() : enter()));   // other UI (the drive HUD) asks for it with an event
@@ -73,6 +75,36 @@ export function initPhoto({ renderer, camera, canvas, controls, mobile, hooks })
     if (e.code === 'KeyP' && !e.metaKey && !e.ctrlKey && !e.altKey) { on ? exit() : enter(); return; }
     if (on && e.code === 'Escape') { e.stopImmediatePropagation(); e.preventDefault(); if (renaming) return; if (!done.hidden) closeDone(); else if (!panel.hidden) showViews(false); else if (busy) cancel(); else exit(); }
   }, true);   // (capture: Esc closes photo mode before drive mode sees it)
+  // ─── HUD or not: the things drawn on top of the city (labels, markers, tracks, beacons, analysis surfaces) ───
+  // Off (the default): a clean city, on screen and in the picture. 3D overlays are hidden for each render of the scene (any
+  // top-level object not tagged userData.world; a group tagged userData.mixed is sorted child by child) and put back right
+  // after, so no layer's own state is touched. On: they stay, and the HTML ones (labels, pins, measurements) are painted
+  // into the picture too.
+  const HUDK = 'corvo.photo.hud';
+  let hudOn = (() => { try { return localStorage.getItem(HUDK) === '1'; } catch { return false; } })();
+  hudBtn.title = $t('Keep the map overlays (labels, markers, tracks, analysis) on screen and in the picture');
+  function paintHud() { hudBtn.setAttribute('aria-pressed', String(hudOn)); document.body.classList.toggle('photo-hud', on && hudOn); }
+  hudBtn.onclick = () => { hudOn = !hudOn; try { localStorage.setItem(HUDK, hudOn ? '1' : '0'); } catch {} paintHud(); hooks.invalidate(); wake(); };
+  const hid = [], OVU = { k: 0, vs: 0 };   // (the ground overlay and line-of-sight tint live in the city's shaders: their strength goes to 0)
+  const sweep = (o) => {
+    if (!o.visible || o.isLight || o.userData.world) return;
+    if (o.userData.mixed) { for (const c of o.children) sweep(c); return; }
+    o.visible = false; hid.push(o);
+  };
+  { const S = hooks.scene, ob = S.onBeforeRender, oa = S.onAfterRender;
+    let off = false;
+    S.onBeforeRender = function (...a) {
+      if (on && !hudOn && !off) {
+        off = true; for (const o of S.children) sweep(o);
+        OVU.k = OU.uOvK.value; OVU.vs = OU.uVsP?.value.x ?? 0; OU.uOvK.value = 0; if (OU.uVsP) OU.uVsP.value.x = 0;
+      }
+      return ob.apply(this, a);
+    };
+    S.onAfterRender = function (...a) {
+      if (off) { off = false; for (const o of hid) o.visible = true; hid.length = 0; OU.uOvK.value = OVU.k; if (OU.uVsP) OU.uVsP.value.x = OVU.vs; }
+      return oa.apply(this, a);
+    }; }
+
   $('.ph-x').onclick = exit;
   $('.ph-cancel').onclick = () => cancel();
   for (const b of ui.querySelectorAll('.ph-go')) b.onclick = () => { showViews(false); shoot(+b.dataset.s, b.dataset.id); };
@@ -123,6 +155,7 @@ export function initPhoto({ renderer, camera, canvas, controls, mobile, hooks })
       if (G?.owns()) {
         const out = await shootGlobe(G, W, H, id, job);
         if (!out) return;
+        if (hudOn) await paintOverlays(out, W, H);
         const blob = await new Promise((r) => out.toBlob(r, 'image/jpeg', 0.94));
         out.width = out.height = 0;
         if (!blob) throw new Error('encode failed');
@@ -154,6 +187,7 @@ export function initPhoto({ renderer, camera, canvas, controls, mobile, hooks })
       await new Promise((r) => requestAnimationFrame(r));   // (lets the message paint before the GPU is busy)
       const out = await new Promise((res, rej) => hooks.shoot(() => { try { res(render(W, H)); } catch (e) { rej(e); } }));
       if (job.cancelled) return;
+      if (hudOn) await paintOverlays(out, W, H);
       // 3. encode and hand it over
       const blob = await new Promise((r) => out.toBlob(r, 'image/jpeg', 0.94));
       out.width = out.height = 0;   // (frees the 2D canvas now: phones count canvas memory)
@@ -382,6 +416,61 @@ export function initPhoto({ renderer, camera, canvas, controls, mobile, hooks })
     window.__photo.tiles = n; window.__photo.tileSize = T;
   }
 
-  window.__photo = { enter, exit, shoot: (id = '1080p') => shoot(SIZES.find((z) => z.id === id).s, id), get busy() { return !!busy; }, get on() { return on; }, last: null, result: () => result, makeReal: () => result && makeReal(result), lastAI: null, place: () => result?.place, real: (on) => { realMode = !!on; }, views: () => views, save: () => $('.pv-add').onclick(), go: (i) => go(views[i]), link: (i) => linkOf(views[i]), panel: showViews };
+  // ─── the HTML overlays, painted onto the picture at its own scale (boxes, text, measurement lines) ───
+  const OVERLAYS = '.maplabels, .placenames, .reach-pin, .measure-layer, .gx-hud:not([hidden]) .gx-marks';
+  const alpha = (c) => { const m = /rgba?\(([^)]+)\)/.exec(c); if (!m) return 0; const p = m[1].split(/[ ,/]+/).filter(Boolean); return p.length > 3 ? parseFloat(p[3]) : 1; };
+  async function paintOverlays(out, W, H) {
+    const ctx = out.getContext('2d'), r0 = canvas.getBoundingClientRect(), k = H / Math.max(1, r0.height);
+    ctx.save(); ctx.scale(W / Math.max(1, r0.width), k); ctx.translate(-r0.left, -r0.top);
+    try {
+      for (const root of document.querySelectorAll(OVERLAYS)) {
+        if (root.hidden || getComputedStyle(root).display === 'none') continue;
+        for (const svg of root.querySelectorAll('svg')) await paintSvg(ctx, svg);
+        paintEl(ctx, root, 1, k);
+      }
+    } catch (e) { console.warn('photo overlays', e); }
+    ctx.restore();
+  }
+  function paintEl(ctx, el, op, k) {
+    const cs = getComputedStyle(el);
+    if (el.hidden || cs.display === 'none' || cs.visibility === 'hidden') return;
+    op *= +cs.opacity; if (op < 0.02) return;
+    const r = el.getBoundingClientRect();
+    ctx.globalAlpha = op;
+    if (r.width && r.height) {
+      if (alpha(cs.backgroundColor) > 0) { ctx.fillStyle = cs.backgroundColor; ctx.fillRect(r.left, r.top, r.width, r.height); }
+      const bw = parseFloat(cs.borderTopWidth) || 0;
+      if (bw && alpha(cs.borderTopColor) > 0) { ctx.strokeStyle = cs.borderTopColor; ctx.lineWidth = bw; ctx.strokeRect(r.left + bw / 2, r.top + bw / 2, r.width - bw, r.height - bw); }
+      const ring = /(rgba?\([^)]+\))\s+0px\s+0px\s+0px\s+([\d.]+)px/.exec(cs.boxShadow);
+      if (ring) { const w = +ring[2]; ctx.strokeStyle = ring[1]; ctx.lineWidth = w; ctx.strokeRect(r.left - w / 2, r.top - w / 2, r.width + w, r.height + w); }
+    }
+    for (const n of el.childNodes) {
+      if (n.nodeType === 1) { if (n.namespaceURI === 'http://www.w3.org/1999/xhtml') paintEl(ctx, n, op, k); continue; }
+      if (n.nodeType !== 3 || !n.data.trim()) continue;
+      const rg = document.createRange(); rg.selectNodeContents(n);
+      const tr = rg.getBoundingClientRect(); if (!tr.width) continue;
+      let t = n.data.replace(/\s+/g, ' ').trim();
+      if (cs.textTransform === 'uppercase') t = t.toUpperCase();
+      ctx.globalAlpha = op;
+      ctx.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+      if ('letterSpacing' in ctx) ctx.letterSpacing = cs.letterSpacing === 'normal' ? '0px' : cs.letterSpacing;
+      ctx.textBaseline = 'middle'; ctx.textAlign = 'left'; ctx.fillStyle = cs.color;
+      if (cs.textShadow && cs.textShadow !== 'none') { ctx.shadowColor = 'rgba(0,0,0,0.9)'; ctx.shadowBlur = 3 * k; }
+      ctx.fillText(t, tr.left, tr.top + tr.height / 2);
+      ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0;
+    }
+    ctx.globalAlpha = 1;
+  }
+  async function paintSvg(ctx, svg) {   // (styled by CSS classes: copy each shape's computed paint inline, then draw it as an image)
+    const r = svg.getBoundingClientRect(); if (!r.width || !r.height) return;
+    const c = svg.cloneNode(true), src = svg.querySelectorAll('*'), dst = c.querySelectorAll('*');
+    src.forEach((e, i) => { const cs = getComputedStyle(e); dst[i].setAttribute('style', ['fill', 'fill-opacity', 'stroke', 'stroke-width', 'stroke-opacity', 'stroke-dasharray', 'stroke-linecap', 'opacity', 'display', 'visibility', 'font', 'text-anchor'].map((p) => `${p}:${cs.getPropertyValue(p)}`).join(';')); });
+    c.setAttribute('xmlns', 'http://www.w3.org/2000/svg'); c.setAttribute('width', r.width); c.setAttribute('height', r.height);
+    const url = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(c)], { type: 'image/svg+xml' }));
+    try { const img = new Image(); img.src = url; await img.decode(); ctx.drawImage(img, r.left, r.top, r.width, r.height); }
+    catch (e) { console.warn('photo svg', e); } finally { URL.revokeObjectURL(url); }
+  }
+
+  window.__photo = { enter, exit, shoot: (id = '1080p') => shoot(SIZES.find((z) => z.id === id).s, id), get busy() { return !!busy; }, get on() { return on; }, hud: (v) => { if (v != null && !!v !== hudOn) hudBtn.onclick(); return hudOn; }, last: null, result: () => result, makeReal: () => result && makeReal(result), lastAI: null, place: () => result?.place, real: (on) => { realMode = !!on; }, views: () => views, save: () => $('.pv-add').onclick(), go: (i) => go(views[i]), link: (i) => linkOf(views[i]), panel: showViews };
   return { enter, exit, get on() { return on; } };
 }

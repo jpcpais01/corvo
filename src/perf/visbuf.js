@@ -188,7 +188,7 @@ export function createVisBuf({ renderer, scene, camera, makeMaterial }) {
   // the hook: first in the opaque list of the main render
   const hg = new THREE.BufferGeometry(); hg.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, 0, 0, 0, 0, 0, 0], 3));
   const hook = new THREE.Mesh(hg, new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, depthTest: false }));
-  hook.frustumCulled = false; hook.renderOrder = -1e9; hook.name = 'visbuf-hook';
+  hook.frustumCulled = false; hook.renderOrder = -1e9; hook.name = 'visbuf-hook'; hook.userData.world = true;
   scene.add(hook);
   const jcam = camera.clone(false), vp = new THREE.Vector4();
   let active = false, swapped = [];

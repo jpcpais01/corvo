@@ -43,14 +43,14 @@ function rng(seed) { let s = (seed >>> 0) || 1; return () => ((s = Math.imul(s ^
 
 export function createShips(ctx) {
   const { scene, camera, waterY = 0 } = ctx;
-  const group = new THREE.Group(); group.visible = false; scene.add(group);
+  const group = new THREE.Group(); group.visible = false; group.userData.mixed = true; scene.add(group);   // (mixed: photo mode's clean view keeps the hulls, drops the trail)
   const mat = boatMaterial(cityUniforms.uNight);
   const meshes = {};
   for (const [k, def] of Object.entries(BOAT_KINDS)) {
     const m = new THREE.InstancedMesh(def.build(), mat, MAXK[k]);
     m.count = 0; m.frustumCulled = false; m.receiveShadow = true; m.castShadow = SHIPS_SHADOW.has(k);
     m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(MAXK[k] * 3).fill(1), 3);
-    meshes[k] = m; group.add(m);
+    m.userData.world = true; meshes[k] = m; group.add(m);
   }
   const vessels = new Map();   // id → vessel
   let on = false, data = null, ferry = null, ais = { state: 'off', n: 0, t: 0 }, timer = 0, ambientDay = -1;

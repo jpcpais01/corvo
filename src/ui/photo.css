@@ -130,3 +130,13 @@ body.photo > :not(#c):not(.photo-ui) { visibility: hidden !important; opacity: 0
 .ph-real[aria-pressed="true"] { opacity: 1; background: rgba(120, 190, 255, 0.22) !important; border-color: rgba(140, 200, 255, 0.55); }
 .ph-real[hidden], .ph-airow:has(.ph-ai[hidden]) { display: none; }
 .ph-real:disabled { opacity: 0.4; }
+
+/* HUD on: the overlays drawn on top of the city stay (the console around and the popups still step aside) */
+body.photo.photo-hud > :is(.maplabels, .placenames, .reach-pin, .measure-layer):not(#_) { visibility: visible !important; opacity: 1 !important; }
+.ph-hud { display: flex; align-items: center; gap: 6px; height: 40px; padding: 0 12px; border-radius: 999px; font-size: 12px; letter-spacing: 0.08em; opacity: 0.6; }
+.ph-hud svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; }
+.ph-hud:hover { background: rgba(255, 255, 255, 0.14); opacity: 1; }
+.ph-hud[aria-pressed="true"] { opacity: 1; background: #fff; color: #14161c; }
+/* on the globe: its marks are the overlay, its panels and readouts stay away */
+body.photo.photo-hud > .gx-hud:not([hidden]):not(#_) { visibility: visible !important; opacity: 1 !important; }
+body.photo.photo-hud > .gx-hud > :not(.gx-marks):not(#_) { visibility: hidden !important; }

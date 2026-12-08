@@ -12,11 +12,11 @@ const POLL = 8000, TRAIL = 48, MAX = 160;
 
 export function createPlanes(ctx) {
   const { scene, ground } = ctx;
-  const group = new THREE.Group(); scene.add(group);
+  const group = new THREE.Group(); group.userData.mixed = true; scene.add(group);   // (mixed: photo mode's clean view keeps the aircraft, drops marks)
   const marks = new THREE.Group(); marks.visible = false; group.add(marks);   // dot + trail, the only part the toggle hides
   const mat = cvClass(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, metalness: 0.15 }), CV.LIVE);
   const mesh = new THREE.InstancedMesh(planeGeometry(), mat, MAX);
-  mesh.count = 0; mesh.frustumCulled = false;
+  mesh.count = 0; mesh.frustumCulled = false; mesh.userData.world = true;
   group.add(mesh);
   const beacons = createBeacons(MAX, { size: 12 });
   marks.add(beacons.obj);

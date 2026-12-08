@@ -21,10 +21,10 @@ const OP = { bus: 'Carris', cm: 'Carris Metropolitana', tram: 'Carris', lift: 'C
 
 export function createTransit(ctx) {
   const { scene, ground } = ctx;
-  const group = new THREE.Group(); group.visible = false; scene.add(group);
+  const group = new THREE.Group(); group.visible = false; group.userData.mixed = true; scene.add(group);   // (mixed: photo mode's clean view keeps buses and trams)
   const mat = cvClass(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55 }), CV.LIVE);
   const buses = new THREE.InstancedMesh(busGeometry(), mat, MAXV), trams = new THREE.InstancedMesh(tramGeometry(), mat, 200);
-  for (const x of [buses, trams]) { x.count = 0; x.frustumCulled = false; x.receiveShadow = true; /* no shadow casting: the viewer caches its shadow map */ group.add(x); }
+  for (const x of [buses, trams]) { x.count = 0; x.frustumCulled = false; x.receiveShadow = true; x.userData.world = true; /* no shadow casting: the viewer caches its shadow map */ group.add(x); }
   const beacons = createBeacons(MAXV + 400, { size: 11, lift: 4 });
   group.add(beacons.obj);
   const vehicles = new Map();

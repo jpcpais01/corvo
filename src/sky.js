@@ -452,7 +452,7 @@ export function createSky(renderer, scene, { mobile = false } = {}) {
   dome.frustumCulled = false; dome.renderOrder = 1e6; dome.name = 'sky'; dome.userData.farMerged = true;   // (walkers skip it)
   const _vp = new THREE.Matrix4();
   dome.onBeforeRender = (r, s, cam) => { _vp.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse).invert(); dome.material.uniforms.uInvVP.value.copy(_vp); };
-  scene.add(dome);
+  dome.userData.world = true; scene.add(dome);
 
   // environment: the same sky without sun or clouds, baked into a PMREM
   const envMat = new THREE.ShaderMaterial({ uniforms: { ...common, uGround: { value: new THREE.Color() } }, side: THREE.BackSide, depthWrite: false,

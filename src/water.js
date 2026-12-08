@@ -55,7 +55,7 @@ export async function addOcean(scene, waterY = 0) {
     t.repeat.set(S / bw, -S / bh); t.offset.set((cxm - S / 2 - o.minX) / bw, (o.maxY - (cym - S / 2)) / bh);
     t.needsUpdate = true;
     const mesh = new THREE.Mesh(new THREE.PlaneGeometry(S, S, 1, 1).rotateX(-Math.PI / 2), waterMaterial(t));
-    mesh.position.set(cxm, waterY - 0.3, -cym); mesh.receiveShadow = true; mesh.name = 'ocean';
+    mesh.position.set(cxm, waterY - 0.3, -cym); mesh.receiveShadow = true; mesh.name = 'ocean'; mesh.userData.world = true;
     scene.add(mesh);
     return mesh;
   } catch (e) { console.warn('ocean', e); return null; }

@@ -38,6 +38,7 @@ export function initGlobe({ renderer, camera, controls, canvas, origin, sunDir, 
   const earth = createEarth({ frame, mobile, invalidate: touch });
   const sky = createSky({ frame, earthUniforms: earth.uniforms });
   const stars = createStars(mobile ? 2600 : 4200);
+  for (const o of [stars, earth.group, sky]) o.userData.world = true;   // (photo mode's clean view keeps these: src/ui/photo.js)
   scene.add(stars, earth.group, sky);
 
   // ─── DOM: input layer + HUD ───
