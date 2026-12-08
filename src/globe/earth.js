@@ -552,3 +552,37 @@ void main() { vec2 q = gl_PointCoord - .5; float a = smoothstep(.5, .1, length(q
   const pts = new THREE.Points(g, m); pts.frustumCulled = false; pts.renderOrder = -1; pts.name = 'globe-stars';
   return pts;
 }
+
+// The Sun from space: its disc (0.53°, white) with the glare a camera sees round it, drawn at infinity like the stars, so the
+// Earth (nearer, depth-tested) hides it behind the limb. From inside the air the sky shell draws the disc itself: this
+// fades in above the atmosphere. In TÁTICA a plain cream disc with a faint ring, no glare.
+export function createSun(earthUniforms) {
+  const R = 7 * Math.PI / 180;   // the quad's half-size: 7° of sky (the wide glare)
+  const m = new THREE.ShaderMaterial({
+    uniforms: { uSun: earthUniforms.uSun, uTac: earthUniforms.uTac, uFade: { value: 0 }, uT: { value: Math.tan(R) } },
+    vertexShader: /* glsl */ `
+uniform vec3 uSun; uniform float uT; varying vec2 vQ;
+void main() {
+  vQ = position.xy;
+  vec3 dv = mat3(viewMatrix) * uSun;
+  vec4 p = projectionMatrix * vec4(dv, 1.);
+  p.xy += position.xy * uT * vec2(projectionMatrix[0][0], projectionMatrix[1][1]) * p.w;
+  gl_Position = p; gl_Position.z = p.w * .99998;
+}`,
+    fragmentShader: /* glsl */ `
+uniform float uFade, uTac; varying vec2 vQ;
+void main() {
+  float a = length(vQ) * 7.;   // degrees from the Sun's centre
+  float disc = smoothstep(.3, .24, a);
+  vec3 c;
+  if (uTac > .5) c = vec3(.96, .96, .92) * (disc + .06 * exp(-a / .9));
+  else c = vec3(1., .97, .9) * (disc * 1.4 + .55 * exp(-a / .35) + .16 * exp(-a / 1.6) + .05 * exp(-a / 4.5));
+  c *= uFade * smoothstep(7., 5.5, a);
+  if (max(c.r, max(c.g, c.b)) < .002) discard;
+  gl_FragColor = vec4(c, 1.);
+}`,
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false,
+  });
+  const q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), m); q.frustumCulled = false; q.renderOrder = 6; q.name = 'globe-sun';
+  return q;
+}

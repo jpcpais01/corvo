@@ -14,7 +14,7 @@
 // so the city's pickers never see a globe click. The globe redraws on demand (motion, tiles, data), at a slow tick otherwise.
 import * as THREE from 'three';
 import './globe.css';
-import { createEarth, createSky, createStars, makeFrame, EARTH_ATTRIB } from './earth.js';
+import { createEarth, createSky, createStars, createSun, makeFrame, EARTH_ATTRIB } from './earth.js';
 import { createIntel } from './intel.js';
 import { createSnap } from './snap.js';
 import { $t, LOC } from '../i18n/index.js';
@@ -38,7 +38,8 @@ export function initGlobe({ renderer, camera, controls, canvas, origin, sunDir, 
   const earth = createEarth({ frame, mobile, invalidate: touch });
   const sky = createSky({ frame, earthUniforms: earth.uniforms });
   const stars = createStars(mobile ? 2600 : 4200);
-  for (const o of [stars, earth.group, sky]) o.userData.world = true;   // (photo mode's clean view keeps these: src/ui/photo.js)
+  const sun = createSun(earth.uniforms); scene.add(sun);
+  for (const o of [stars, earth.group, sky, sun]) o.userData.world = true;   // (photo mode's clean view keeps these: src/ui/photo.js)
   scene.add(stars, earth.group, sky);
 
   // ─── DOM: input layer + HUD ───
@@ -318,6 +319,7 @@ export function initGlobe({ renderer, camera, controls, canvas, origin, sunDir, 
     const alt = pose.range;
     look(alt);
     stars.material.uniforms.uPx.value = renderer.getPixelRatio(); stars.material.uniforms.uFade.value = sstep(2e5, 2e6, alt);
+    sun.material.uniforms.uFade.value = sstep(1.5e5, 1.5e6, alt);   // (from space; inside the air the sky draws the disc)
     intel.beforeRender(alt);
     const ac = renderer.autoClear, cc = renderer.getClearColor(new THREE.Color()), ca = renderer.getClearAlpha();
     renderer.setClearColor(0x020304, 1); renderer.autoClear = true;
@@ -476,7 +478,7 @@ export function initGlobe({ renderer, camera, controls, canvas, origin, sunDir, 
         if (one) gcam.clearViewOffset(); else gcam.setViewOffset(W, H, rx, ry, rw, rh);
         gcam.updateProjectionMatrix();
         look(pose.range); intel.beforeRender(pose.range);
-        stars.material.uniforms.uPx.value = 1; stars.material.uniforms.uFade.value = sstep(2e5, 2e6, pose.range);
+        stars.material.uniforms.uPx.value = 1; stars.material.uniforms.uFade.value = sstep(2e5, 2e6, pose.range); sun.material.uniforms.uFade.value = sstep(1.5e5, 1.5e6, pose.range);
         const cc = renderer.getClearColor(new THREE.Color()), ca = renderer.getClearAlpha(), ac = renderer.autoClear;
         renderer.setClearColor(0x020304, 1); renderer.autoClear = true; renderer.setRenderTarget(null);
         renderer.render(scene, gcam);
