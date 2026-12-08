@@ -81,6 +81,8 @@ export function registerLayer(def) {
 
 export const listLayers = () => [...layers.values()].sort((a, b) => a.rank - b.rank);
 export const getLayer = (id) => layers.get(id);
+// test/automation hook (frame-exact renders, probes): switch a layer without the console UI
+globalThis.__layer = { set: (id, v) => setLayer(id, v), on: (id) => !!layers.get(id)?.on, ids: () => [...layers.keys()] };
 export function onLayersChange(cb) { subs.add(cb); return () => subs.delete(cb); }
 
 // Actions ("Fotografia", "Conduzir") are modes, not layers: each gets a button on the console's rail (src/corvo/shell.js)
