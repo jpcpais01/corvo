@@ -76,7 +76,7 @@ export function initGlobe({ renderer, camera, controls, canvas, origin, sunDir, 
     if (k > 0) gcam.setViewOffset(innerWidth, innerHeight, -fa.dx * k, -fa.dy * k, innerWidth, innerHeight); else if (gcam.view?.enabled) gcam.clearViewOffset();
     // depth: from a fraction of the range to past the horizon
     const alt = gcam.position.distanceTo(frame.center) - frame.R;
-    const near = Math.max(200, Math.min(alt, p.range) * 0.25), far = Math.sqrt(Math.max(0, (frame.R + alt) ** 2 - frame.R ** 2)) + 2.6e6 + p.range;
+    const near = Math.max(200, Math.min(alt, p.range) * 0.25), far = Math.sqrt(Math.max(0, (frame.R + alt) ** 2 - frame.R ** 2)) + 2.6e6 + p.range + (intel?.farExtra?.() || 0);   // (+ satellites out to GEO: space.js)
     gcam.near = near; gcam.far = far; gcam.aspect = camera.aspect; gcam.fov = camera.fov; gcam.updateProjectionMatrix();
     gcam.updateMatrixWorld();
   }

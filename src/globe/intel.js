@@ -15,7 +15,8 @@
 import * as THREE from 'three';
 import { createWorld } from './world.js';
 import { createSites } from './sites.js';
-import { $t, LOC, localNames } from '../i18n/index.js';
+import { createSpace } from './space.js';
+import { $t, LOC, CITY, localNames } from '../i18n/index.js';
 
 const NE = 'https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/';
 const D2R = Math.PI / 180;
@@ -38,6 +39,7 @@ export function createIntel({ frame, gcam, scene, hud, mobile, invalidate, enter
   const read = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
   const world = createWorld({ frame, group, invalidate, esc, fmt, ago });   // world analysis layers + fusion (world.js)
   const sites = createSites({ esc, fmt, ago });   // satellite watch of strategic sites (sites.js)
+  const space = createSpace({ frame, gcam, group, invalidate, esc, fmt, ago, home: { lat: 38.7223, lon: -9.1393, name: CITY.name } });   // stage VI: satellites + launches (space.js)
   const L = {
     air: { label: $t('Notable flights'), src: 'ADS-B · adsb.lol', fresh: 'live', def: false, tab: 3 },
     sea: { label: $t('Ships'), src: $t('Terrestrial AIS · aisstream.io'), fresh: 'live', def: false, tab: 3 },
@@ -49,6 +51,7 @@ export function createIntel({ frame, gcam, scene, hud, mobile, invalidate, enter
     borders: { label: $t('Borders'), src: 'Natural Earth', fresh: 'static', def: true, tab: 1 },
     clouds: { label: $t('Clouds'), src: 'NASA GIBS · NOAA-20', fresh: 'day', def: false, tab: 1 },
     lights: { label: $t('Night lights'), src: 'NASA Black Marble', fresh: 'static', def: true, tab: 1 },
+    ...space.layers,
   };
   // the globe's stages, like the city's (rail I–V, keys 1–5 while the globe is up): one question each
   const TABS = [
@@ -57,8 +60,9 @@ export function createIntel({ frame, gcam, scene, hud, mobile, invalidate, enter
     { n: 'III', label: $t('Movement'), sub: $t('Military, aircraft and ships') },
     { n: 'IV', label: $t('Infrastructure'), sub: $t('Chokepoints, Internet, cables') },
     { n: 'V', label: $t('Markets'), sub: $t('Markets and news') },
+    { n: 'VI', label: $t('Space'), sub: $t('Satellites, orbits and launches') },
   ];
-  let tab = Math.min(5, Math.max(1, +read('corvo.globe.tab') || 1));
+  let tab = Math.min(6, Math.max(1, +read('corvo.globe.tab') || 1));
   const saved = JSON.parse(read('corvo.globe.layers') || '{}');
   for (const [k, l] of Object.entries(L)) { l.on = saved[k] ?? l.def; l.st = { state: 'wait', n: 0, t: 0, note: '' }; }
 
@@ -78,11 +82,11 @@ export function createIntel({ frame, gcam, scene, hud, mobile, invalidate, enter
     <div class="gx-marks" aria-hidden="true"></div>
     <article class="gx-card" hidden></article>`;
   const panel = hud.querySelector('.gx-panel'), marks = hud.querySelector('.gx-marks'), card = hud.querySelector('.gx-card');
-  hud.querySelector('.gx-src').textContent = $t`Sources: ${attrib}; Natural Earth; adsb.lol (ODbL); aisstream.io; GDELT; Yahoo Finance.`;
+  hud.querySelector('.gx-src').textContent = $t`Sources: ${attrib}; Natural Earth; adsb.lol (ODbL); aisstream.io; GDELT; Yahoo Finance; CelesTrak; The Space Devs.`;
   hud.querySelector('.gx-fold').onclick = () => panel.classList.toggle('folded');
   hud.querySelector('.gx-close').onclick = () => setOpen(false);
   if (mobile) panel.classList.add('folded');
-  const FRESH = { live: $t('LIVE'), delay: $t('DELAY ≤15 MIN'), '15m': $t('EVERY 15 MIN'), static: $t('STATIC'), day: $t('YESTERDAY'), ...world.FRESH, ...sites.FRESH };
+  const FRESH = { live: $t('LIVE'), delay: $t('DELAY ≤15 MIN'), '15m': $t('EVERY 15 MIN'), static: $t('STATIC'), day: $t('YESTERDAY'), ...world.FRESH, ...sites.FRESH, ...space.FRESH };
   function paintLayers() {
     hud.querySelector('.gx-layers').innerHTML = (tab === 1 ? `<h3>${$t('Base map')}</h3>` : '') + Object.entries(L).filter(([, l]) => l.tab === tab).map(([k, l]) => {
       const s = l.st, live = l.fresh === 'live' && s.state === 'ok';
@@ -99,8 +103,8 @@ export function createIntel({ frame, gcam, scene, hud, mobile, invalidate, enter
     apply(); paintLayers(); paintSites(); invalidate();
   });
   function apply() {
-    airPts.visible = L.air.on; seaPts.visible = L.sea.on; borders.visible = L.borders.on; world.apply(L);
-    const lk = sel ? (sel.layer === 'site' ? 'sites' : sel.layer in world.owner ? world.owner[sel.layer] : sel.layer) : null;
+    airPts.visible = L.air.on; seaPts.visible = L.sea.on; borders.visible = L.borders.on; world.apply(L); space.apply(L);
+    const lk = sel ? (sel.layer === 'site' ? 'sites' : sel.layer in world.owner ? world.owner[sel.layer] : sel.layer in space.owner ? space.owner[sel.layer] : sel.layer) : null;
     if (sel && lk && !L[lk]?.on) select(null);
   }
 
@@ -271,9 +275,9 @@ void main() {
     catch (e) { L.news.st = { ...L.news.st, state: D.news.length ? 'ok' : 'err', note: e.message }; }
     paintLayers(); invalidate();
   }
-  const polls = [[pollAir, 20000], [pollSea, 120000], [pollMkt, 60000], [pollNews, 300000], ...world.polls].map(([f, every]) => ({ f, every, at: 0 }));
+  const polls = [[pollAir, 20000], [pollSea, 120000], [pollMkt, 60000], [pollNews, 300000], ...world.polls, ...space.polls].map(([f, every]) => ({ f, every, at: 0 }));
   let active = false;
-  function setActive(v) { active = v; if (v) { mountRail(); for (const p of polls) if (Date.now() - p.at > p.every * 0.5) { p.at = Date.now(); p.f(); } } else select(null); }
+  function setActive(v) { active = v; space.setActive(v); if (v) { mountRail(); for (const p of polls) if (Date.now() - p.at > p.every * 0.5) { p.at = Date.now(); p.f(); } } else select(null); }
   setInterval(() => { if (!active) return; for (const p of polls) if (Date.now() - p.at > p.every) { p.at = Date.now(); p.f(); } }, 2000);
   setInterval(() => { if (active) paintLayers(); }, 10000);
 
@@ -293,7 +297,8 @@ void main() {
     }
   }
   let rT = 0;
-  function update(dt) {
+  function update(dt) { const a = update0(dt), b = active && space.update(); return a || b; }
+  function update0(dt) {
     if (!active) return false;
     const goal = open ? 1 : 0; let moved = false;
     if (openK !== goal) { openK += (goal - openK) * Math.min(1, dt * 7); if (Math.abs(goal - openK) < 0.002) openK = goal; moved = true; }
@@ -339,9 +344,11 @@ void main() {
       const s = screen(lat, lon, h, _sp); if (!s) return;
       want.push({ id, pri, x: s.x + dx, y: s.y + dy, cls, html, layer, d });
     };
+    const addXY = (id, pri, x, y, cls, html, layer, d, dx = 0, dy = 0) => want.push({ id, pri, x: x + dx, y: y + dy, cls, html, layer, d });
     add(LIS.id, 1e12, LIS.lat, LIS.lon, 0, 'gx-mk gx-lis', $t`<i></i><b>{CITY}</b><small>ENTER THE 3D CITY</small>`, 'lisboa', LIS);
     world.labels(add, range, L);
     sites.labels(add, range, L);
+    space.labels(add, addXY, range);
     if (L.news.on) for (const c of D.news) {
       const big = c.score > 12 || c.conflict;
       add(c.id, 3e6 + c.score * 1e4, c.lat, c.lon, 0, `gx-mk gx-news${c.conflict ? ' amb' : ''}${big ? ' big' : ''}`,
@@ -383,7 +390,7 @@ void main() {
     const scan = (rows, layer, h) => { for (const r of rows) { const s = screen(r.lat, r.lon, h(r), _sp); if (!s) continue; const d = (s.x - x) ** 2 + (s.y - y) ** 2; if (d < bd) { bd = d; best = { layer, d: r }; } } };
     if (L.air.on) scan(D.air, 'air', (r) => Math.max(1500, (r.alt > 0 ? r.alt : 0) * 0.3048));
     if (!best && L.sea.on) scan(D.sea, 'sea', () => 400);
-    return best || world.pick(x, y, screen, groundAt, L);
+    return best || space.pick(x, y) || world.pick(x, y, screen, groundAt, L);
   }
   function click(x, y) {
     const p = pickAt(x, y);
@@ -399,7 +406,7 @@ void main() {
   const row = (k, v) => (v == null || v === '' ? '' : `<div class="kv"><span>${k}</span><b>${v}</b></div>`);
   const badge = (l) => { const s = L[l].st; return `<span class="gx-badge ${L[l].fresh}">${L[l].fresh === 'live' ? '<i class="gx-live"></i>' : ''}${FRESH[L[l].fresh]}${s.t ? ` · ${ago(s.t)}` : ''}</span>`; };
   function select(s) {
-    sel = s;
+    sel = s; space.onSelect(s);
     airPts.material.uniforms.uSel.value = s?.layer === 'air' ? D.air.indexOf(s.d) : -1;
     seaPts.material.uniforms.uSel.value = s?.layer === 'sea' ? D.sea.indexOf(s.d) : -1;
     if (!s) { card.hidden = true; invalidate(); return; }
@@ -434,6 +441,8 @@ void main() {
       h = sites.card(s, row, badge);
     } else if (world.card(s, row, badge)) {
       h = world.card(s, row, badge);
+    } else if (space.card(s, row, badge)) {
+      h = space.card(s, row, badge);
     } else if (s.layer === 'cities') {
       h = `<header><span class="gx-cap">${d.cap ? 'CAPITAL' : $t('CITY')}</span><h3>${esc(d.name)}</h3></header>${row($t('Country'), esc(d.country))}${row($t('Population (urban area)'), fmt(d.pop))}${row($t('Coordinates'), `${d.lat.toFixed(2)}, ${d.lon.toFixed(2)}`)}`;
     }
@@ -457,6 +466,7 @@ void main() {
     const sst = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
     coastLn.material.uniforms.uA.value = (uniforms.uTac.value > 0.5 ? 0.75 : 0.3) * sst(1.2e6, 3e6, range);
     world.beforeRender(range);
+    space.beforeRender(range, uniforms.uSun?.value);
     void pr;
   }
 
@@ -472,6 +482,10 @@ void main() {
     setState: (k, st) => { L[k].st = { ...L[k].st, ...st }; paintLayers(); paintSites(); },
     select: (x) => select(x), flyTo: (...a) => flyTo(...a), get selected() { return sel; },
   });
+  { const sec = document.createElement('section'); sec.className = 'gx-sec gx-world gx-world-space'; sec.hidden = true; hud.querySelector('.gx-world').after(sec);
+    space.bind({ setState: (k, st) => { L[k].st = { ...L[k].st, ...st }; paintLayers(); }, select: (x) => select(x), flyTo: (...a) => flyTo(...a), get selected() { return sel; },
+      centre: () => groundAt((freeLeft() + innerWidth) / 2, innerHeight / 2) });
+    space.mount(sec); }
   // the panel closes and opens like the city's stages: click (or key) the open stage again, or the panel's ✕. The globe
   // recentres in the free space as it slides (index.js freeArea reads freeLeft(), animated in update()).
   let open = read('corvo.globe.open') !== '0', openK = open ? 1 : 0;
@@ -492,7 +506,7 @@ void main() {
     panel.querySelector('header h2').textContent = T.label; panel.querySelector('header p').textContent = T.sub;
     panel.querySelector('.gx-body').scrollTop = 0;
     for (const b of document.querySelectorAll('.gx-stage')) b.setAttribute('aria-current', String(+b.dataset.t === t));
-    world.setTab(t); paintLayers(); paintSites(); panel.classList.remove('folded');
+    world.setTab(t); space.setTab(t); paintLayers(); paintSites(); panel.classList.remove('folded');
   }
   // the stages sit in the console's rail (the city's own stages step aside while the globe is up)
   function mountRail() {
@@ -505,10 +519,10 @@ void main() {
   // keys 1–5 belong to the globe while it is up (capture: before the console's own stage keys)
   addEventListener('keydown', (e) => {
     if (!active || e.metaKey || e.ctrlKey || e.altKey || /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName)) return;
-    if (/^[1-5]$/.test(e.key)) { e.preventDefault(); e.stopImmediatePropagation(); toggleTab(+e.key); }
+    if (/^[1-6]$/.test(e.key)) { e.preventDefault(); e.stopImmediatePropagation(); toggleTab(+e.key); }
   }, true);
   addEventListener('corvo:globe-tab', (e) => { if (active) { setTab(e.detail || 1); setOpen(true); } });
   mountRail(); setTab(tab); setOpen(open);
   paintLayers(); apply();
-  return { setActive, update, freeLeft, get panelOpen() { return open; }, layout, click, hover, select, groundAt, beforeRender, get selected() { return sel; }, data: D, layers: L, world };
+  return { setActive, update, farExtra: space.farExtra, freeLeft, get panelOpen() { return open; }, layout, click, hover, select, groundAt, beforeRender, get selected() { return sel; }, data: D, layers: L, world };
 }
